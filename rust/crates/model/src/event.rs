@@ -3,6 +3,7 @@
 use crate::{
     floating::{Floating, Followed},
     update::AppUpdate,
+    window::LeftWindow,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -37,4 +38,6 @@ pub enum ServerEvent {
     UpdateChanged { update: Option<AppUpdate> },
     /// The app has been started again by an update. If the versions are the same, it did not work.
     Updated { from: String, to: String },
+    /// The app ended the last time without closing its windows. Asks whether these are to come back.
+    LeftOpen { windows: Vec<LeftWindow> },
 }

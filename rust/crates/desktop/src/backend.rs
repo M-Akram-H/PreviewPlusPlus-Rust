@@ -73,6 +73,7 @@ impl Backend {
         Instance::withdraw(&self.data);
         let _ = self.stop.send(());
         let _ = self.thread.join();
+        self.app.ended_well();
     }
 }
 

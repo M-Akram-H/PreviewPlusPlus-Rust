@@ -47,6 +47,9 @@ pub struct NoteDocument {
     /// What was there before that, if it can be undone.
     before: StoredValue<Option<(String, Runs)>>,
     pub status: RwSignal<Status>,
+    /// The path that the app keeps a stuck text for, if it does.
+    pub(super) kept_for: StoredValue<Option<String>>,
+    pub(super) keep_pause: Debounce,
     pub rendered: RwSignal<RenderedNote>,
     save_pause: Debounce,
     render_pause: Debounce,
@@ -106,13 +109,16 @@ impl NoteDocument {
             replaced: RwSignal::new(0),
             before: StoredValue::new(None),
             status: RwSignal::new(Status::Loading),
+            kept_for: StoredValue::new(None),
+            keep_pause: Debounce::saving(500),
             rendered: RwSignal::new(RenderedNote::default()),
-            save_pause: Debounce::new(500),
+            save_pause: Debounce::saving(500),
             render_pause: Debounce::new(RENDER_PAUSE),
             outbox: StoredValue::new(Arc::default()),
         };
         document.load();
         document.keep_rendered();
+        document.keep_stuck_words();
         Effect::new(move || {
             let is_changed = app.changed.with(|paths| path.with_untracked(|path| paths.contains(path)));
             if is_changed && document.status.get_untracked() == Status::Saved {
@@ -174,7 +180,9 @@ impl NoteDocument {
     fn read(self, is_forced: bool) {
         let path = self.path.get_untracked();
         spawn_local(async move {
-            let result = self.project.text(&path).await;
+            let is_first = !self.is_loaded();
+            let kept = async { if is_first { self.words_of_last_time(&path).await } else { None } };
+            let (result, kept) = futures_util::join!(self.project.text(&path), kept);
             let Some(outbox) = self.outbox.try_get_value() else { return };
             match result {
                 Ok(file) => {
@@ -191,8 +199,12 @@ impl NoteDocument {
                         self.replaced.update(|count| *count += 1);
                     }
                     self.status.set(Status::Saved);
+                    kept.into_iter().for_each(|words| self.bring_back(words, true));
                 }
                 Err(error) if error.code == ErrorCode::NotSignedIn => self.app.report(error),
+                Err(error) if error.code == ErrorCode::NotFound && kept.is_some() => {
+                    kept.into_iter().for_each(|words| self.bring_back(words, false));
+                }
                 // What was read before is still there.
                 Err(error) if error.code == ErrorCode::NotFound && self.is_loaded() => {
                     let text = "The original file was moved or deleted.".to_owned();
@@ -205,7 +217,7 @@ impl NoteDocument {
     }
 
     /// What there is to see of a file.
-    fn take_in(self, file: String) -> Option<String> {
+    pub(super) fn take_in(self, file: String) -> Option<String> {
         if self.kind == DocumentKind::Rtf {
             return self.rich.read(&file).ok();
         }
@@ -311,6 +323,8 @@ impl NoteDocument {
                     if self.status.try_get_untracked().is_some() {
                         self.not_saved(error);
                     } else {
+                        // Then the words wait for the next time that somebody opens the note.
+                        let _ = self.project.keep_words(&path, self.app.window, &text).await;
                         self.app.report(error);
                     }
                     return;

@@ -36,6 +36,11 @@ pub async fn last_closed(State(app): Shared) -> Result<Json<Option<ClosedWindow>
     blocking(move || Ok(Json(app.last_closed_window()?))).await
 }
 
+/// "Start Fresh": nobody wants the windows back that a crash has left behind.
+pub async fn put_away_left(State(app): Shared) -> Result<()> {
+    blocking(move || app.put_away_left_open()).await
+}
+
 /// The page of a window has saved everything, or the user wants to keep the window.
 pub async fn closing(State(app): Shared, Path(window): Path<Uuid>, Json(may_close): Json<bool>) {
     if may_close { app.config.host.close_window(window) } else { app.config.host.keep_window(window) }

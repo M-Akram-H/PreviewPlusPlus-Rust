@@ -39,6 +39,7 @@ pub fn PdfView(pane: Uuid) -> impl IntoView {
     viewer.listen_to_keys();
     viewer.keep_finding();
     app.register(pane, OpenDocument::Pdf(viewer));
+    viewer.keep_writing_safe();
     let finish = move || {
         viewer.finish_ink();
         viewer.finish_editing(false);

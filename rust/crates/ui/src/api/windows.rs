@@ -43,6 +43,11 @@ pub async fn last_closed_window() -> Result<Option<ClosedWindow>> {
     get("/api/windows/closed").await
 }
 
+/// Nobody wants the windows back that were open when the app ended.
+pub async fn put_away_left_windows() -> Result<()> {
+    send(Method::DELETE, "/api/windows/left", &()).await
+}
+
 pub async fn create_group(new: &NewGroup) -> Result<Workspace> {
     post("/api/groups", new).await
 }

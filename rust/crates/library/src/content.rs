@@ -76,6 +76,19 @@ pub fn write_new(folder: &Folder, parent: &str, name: &str, bytes: &[u8]) -> Res
     folder.relative(&target).ok_or(LibraryError::OutsideWorkspace)
 }
 
+/// Has the disk remember which file the name belongs to now. Without that, a power cut shortly after saving could bring
+/// the old file back. Not every disk can do it, and the file is in its place either way.
+#[cfg(unix)]
+fn settle(target: &Path) {
+    if let Some(folder) = target.parent().and_then(|folder| File::open(folder).ok()) {
+        let _ = folder.sync_all();
+    }
+}
+
+/// Windows has nothing like it, and does not wait long by itself.
+#[cfg(not(unix))]
+fn settle(_: &Path) {}
+
 /// Readers see the old file or the new one, never half of either, even after a power cut.
 fn write_whole(target: &Path, bytes: &[u8]) -> Result<()> {
     let name = target.file_name().unwrap_or_default().to_string_lossy();
@@ -89,8 +102,9 @@ fn write_whole(target: &Path, bytes: &[u8]) -> Result<()> {
         file.sync_all()?;
         move_file(&temporary, target)
     })();
-    if written.is_err() {
-        let _ = fs::remove_file(&temporary);
+    match written {
+        Ok(()) => settle(target),
+        Err(_) => drop(fs::remove_file(&temporary)),
     }
     Ok(written?)
 }

@@ -80,7 +80,7 @@ impl BookDocument {
             find: Find::new(app),
             matches: RwSignal::new(Vec::new()),
             state: StoredValue::new(BookState::default()),
-            save_pause: Debounce::new(350),
+            save_pause: Debounce::saving(350),
             place: RwSignal::new(BookPlace::default()),
             own_look: RwSignal::new(None),
             tried_theme: RwSignal::new(None),

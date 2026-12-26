@@ -41,7 +41,11 @@ impl App {
                 return self.ask(Question {
                     text: format!("{reason} Closing the window now loses that."),
                     cancelled: Some(Arc::new(move |()| self.answer_goodbye(false))),
-                    ..Question::new("Close this window?", "Close Anyway", move || self.answer_goodbye(true))
+                    ..Question::new("Close this window?", "Close Anyway", move || {
+                        let session = self.session.get_untracked();
+                        session.panes().for_each(|pane| self.give_up_words(pane.id));
+                        self.answer_goodbye(true);
+                    })
                 });
             }
             self.answer_goodbye(true);

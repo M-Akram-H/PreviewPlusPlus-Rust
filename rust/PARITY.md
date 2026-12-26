@@ -165,5 +165,5 @@ Files from elsewhere:
 ## Only here
 
 The code editor for any language, the libraries of formulas and diagrams with their checkers, text recognition from the menu, updates from inside the app, “Import Files…” and
-“Import Folder…”, a switch in the settings that opens new windows in Solo without the countdown, one for the graphics card, rectangles, ellipses, lines
+“Import Folder…”, the question whether to go on after a crash, a switch in the settings that opens new windows in Solo without the countdown, one for the graphics card, rectangles, ellipses, lines
 and arrows as tools of their own, the choice between light and dark, and the version for the browser.

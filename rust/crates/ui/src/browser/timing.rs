@@ -5,16 +5,33 @@ use leptos::{
 };
 use std::time::Duration;
 
+/// Whoever writes without a pause has everything saved this often, so that a crash takes next to nothing.
+const SAVED_AFTER: Duration = Duration::from_secs(2);
+
 /// Runs an action once things have been quiet for a while.
 #[derive(Clone, Copy)]
 pub struct Debounce {
     delay: Duration,
     waiting: StoredValue<Option<TimeoutHandle>>,
+    /// How long it may take at most, however little quiet there is.
+    limit: Option<Duration>,
+    /// When the first action was put off, in milliseconds.
+    since: StoredValue<Option<f64>>,
 }
 
 impl Debounce {
     pub fn new(milliseconds: u64) -> Self {
-        let debounce = Self { delay: Duration::from_millis(milliseconds), waiting: StoredValue::new(None) };
+        Self::with(milliseconds, None)
+    }
+
+    /// For what must not get lost.
+    pub fn saving(milliseconds: u64) -> Self {
+        Self::with(milliseconds, Some(SAVED_AFTER))
+    }
+
+    fn with(milliseconds: u64, limit: Option<Duration>) -> Self {
+        let delay = Duration::from_millis(milliseconds);
+        let debounce = Self { delay, waiting: StoredValue::new(None), limit, since: StoredValue::new(None) };
         on_cleanup(move || debounce.cancel());
         debounce
     }
@@ -25,10 +42,17 @@ impl Debounce {
 
     /// The same with a pause of its own.
     pub fn run_after(self, delay: Duration, action: impl FnOnce() + 'static) {
+        let since = self.since.try_get_value().flatten();
         self.cancel();
-        let waiting = self.waiting;
+        let delay = self.limit.map_or(delay, |limit| {
+            let now = js_sys::Date::now();
+            let since = since.unwrap_or(now);
+            self.since.try_set_value(Some(since));
+            pause_within(delay, limit, now - since)
+        });
         let act = move || {
-            waiting.try_set_value(None);
+            self.waiting.try_set_value(None);
+            self.since.try_set_value(None);
             action();
         };
         self.waiting.try_set_value(set_timeout_with_handle(act, delay).ok());
@@ -42,7 +66,13 @@ impl Debounce {
         if let Some(Some(handle)) = self.waiting.try_update_value(Option::take) {
             handle.clear();
         }
+        self.since.try_set_value(None);
     }
+}
+
+/// How long to wait for quiet, if that began `waited` milliseconds ago and may take no longer than `limit`.
+fn pause_within(delay: Duration, limit: Duration, waited: f64) -> Duration {
+    delay.min(limit.saturating_sub(Duration::from_millis(waited.max(0.0) as u64)))
 }
 
 /// Runs an action when the browser has painted what there is now and a while has passed since then. On a slow computer
@@ -127,4 +157,17 @@ pub fn on_leave(save: impl Fn() -> bool + 'static) {
 pub fn on_window_key(listener: impl Fn(web_sys::KeyboardEvent) + 'static) {
     let handle = window_event_listener(leptos::ev::keydown, listener);
     on_cleanup(move || handle.remove());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whoever_never_pauses_is_saved_all_the_same() {
+        let pause = |waited| pause_within(Duration::from_millis(500), SAVED_AFTER, waited).as_millis();
+        assert_eq!([pause(0.0), pause(1_400.0)], [500, 500]);
+        assert_eq!([pause(1_800.0), pause(2_000.0), pause(9_000.0)], [200, 0, 0]);
+        assert_eq!(pause(-60_000.0), 500, "the clock was set back");
+    }
 }

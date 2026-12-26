@@ -6,6 +6,7 @@ mod elsewhere;
 mod files;
 mod floating;
 mod fonts;
+mod kept;
 mod links;
 mod notes;
 mod pdfs;
@@ -61,6 +62,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/windows", post(windows::open))
         .route("/windows/another", post(windows::open_another))
         .route("/windows/closed", get(windows::last_closed))
+        .route("/windows/left", delete(windows::put_away_left))
         .route("/windows/{window}", put(windows::shows))
         .route("/windows/{window}/closing", put(windows::closing))
         .route("/floating", post(floating::open))
@@ -119,6 +121,7 @@ fn workspace_routes() -> Router<Arc<App>> {
         .route("/files", post(files::operate))
         .route("/upload", post(files::upload))
         .route("/tag", put(files::set_tag))
+        .route("/kept", get(kept::find).put(kept::keep).delete(kept::let_go))
         .route("/reveal", post(elsewhere::reveal))
         .route("/info", post(elsewhere::show_info))
         .route("/copied", post(elsewhere::copy))

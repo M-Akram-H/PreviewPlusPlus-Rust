@@ -26,6 +26,19 @@ impl Project {
         put(&self.about("text", path), save).await
     }
 
+    /// Words that are in no file yet, if `window` or a window that is gone has left some.
+    pub async fn kept_words(self, path: &str, window: Uuid) -> Result<Option<String>> {
+        get(&format!("{}&window={window}", self.about("kept", path))).await
+    }
+
+    pub async fn keep_words(self, path: &str, window: Uuid, words: &str) -> Result<()> {
+        put(&format!("{}&window={window}", self.about("kept", path)), &words).await
+    }
+
+    pub async fn let_words_go(self, path: &str) -> Result<()> {
+        send(Method::DELETE, &self.about("kept", path), &()).await
+    }
+
     pub async fn render(self, note: &RenderRequest) -> Result<RenderedNote> {
         post(&self.at("render"), note).await
     }

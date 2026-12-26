@@ -62,6 +62,7 @@ impl App {
             events,
             waiting: Mutex::default(),
         };
+        app.store.leave_windows_behind()?;
         app.put_away_solo_windows()?;
         Ok(app)
     }

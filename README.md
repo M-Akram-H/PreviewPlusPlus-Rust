@@ -91,6 +91,7 @@ and about building from source, is in [rust/README.md](rust/README.md).
 - **Terminal (`Ctrl+J`)**: Your own shell below or beside the document, with `ppp` ready for coding agents.
 - **Picture in Picture (`Alt+Shift+P`)**: Float any document while you work elsewhere.
 - **Picks up where you left off**: `Ctrl+Shift+T` reopens closed tabs and windows, even after a restart.
+- **Survives a crash**: After a crash or a power cut, the app asks whether to go on, and brings back your windows, your place and what you were writing.
 
 ### PDF
 - **Annotate**: Highlights, notes, text boxes, ink, shapes, images and signatures, all with undo.

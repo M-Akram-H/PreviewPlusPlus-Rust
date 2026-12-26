@@ -79,6 +79,8 @@ pub enum Request {
 const DESKTOP_ID: &str = "com.previewplusplus.app";
 /// How long a page gets to send what was typed last.
 const FAREWELL: Duration = Duration::from_millis(400);
+/// The sizes of the windows are written down when nobody has changed them for this long.
+const SETTLED: Duration = Duration::from_secs(1);
 /// A page that does not answer in this time never will.
 const PATIENCE: Duration = Duration::from_secs(3);
 
@@ -104,6 +106,7 @@ pub fn run(
     let updater = Updater::new(&data, install);
     let backend = Backend::start(data.clone(), host, updater, |app| {
         app.fulfil(wishes);
+        app.offer_to_continue();
         if let Some(from) = &updated_from {
             app.say_updated(from);
         }
@@ -122,10 +125,14 @@ pub fn run(
         leaving: Vec::new(),
         restart: None,
         has_begun: false,
+        resized: None,
         program,
         data,
     };
     events.run(move |event, target, flow| {
+        if let Event::WindowEvent { event: WindowEvent::Resized(_), .. } = &event {
+            shell.resized = Some(Instant::now());
+        }
         match event {
             Event::UserEvent(request) => shell.answer(request, target),
             Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } => shell.ask_to_close(window_id),
@@ -173,6 +180,8 @@ struct Shell {
     restart: Option<Vec<Uuid>>,
     /// The first window opens a moment after the app has started.
     has_begun: bool,
+    /// When a window last got another size that is not written down yet.
+    resized: Option<Instant>,
 }
 
 impl Shell {
@@ -306,9 +315,23 @@ impl Shell {
         if self.views.is_empty() && self.leaving.is_empty() && self.has_begun {
             return self.leave();
         }
+        if self.resized.is_some_and(|resized| resized + SETTLED <= now) {
+            self.resized = None;
+            self.note_sizes();
+        }
         let answers = self.views.iter().filter_map(|view| Some(view.asked? + PATIENCE));
-        let next = self.leaving.iter().map(|(_, until)| *until).chain(answers).min();
+        let settled = self.resized.map(|resized| resized + SETTLED);
+        let next = self.leaving.iter().map(|(_, until)| *until).chain(answers).chain(settled).min();
         next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil)
+    }
+
+    /// After a crash the windows are as large as they were.
+    fn note_sizes(&mut self) {
+        for view in &self.views {
+            let place = self.backend.as_ref().and_then(|backend| backend.app.place_in(view.id));
+            self.memory.remember(place, &view.window, view.shown.is_full);
+        }
+        self.memory.save(&self.data);
     }
 
     fn leave(&mut self) -> ControlFlow {

@@ -1,7 +1,10 @@
 //! A mark that was clicked, with its colour and its note (Swift: annotationEditorCard in EPUBReaderView.swift).
 
 use super::{BookDocument, marks::glyph};
-use crate::widgets::{Glyph, Icon, IconButton};
+use crate::{
+    browser::Debounce,
+    widgets::{Glyph, Icon, IconButton},
+};
 use leptos::{ev, html, prelude::*};
 use model::{book::BookMark, pdf::InkColor};
 use uuid::Uuid;
@@ -28,9 +31,22 @@ fn Card(document: BookDocument, id: Uuid) -> impl IntoView {
             request_animation_frame(move || drop(field.focus()));
         }
     });
+    let written = move || {
+        let note = draft.get_untracked().trim().to_owned();
+        (!note.is_empty()).then_some(note)
+    };
+    // What is being written survives a crash. Undoing takes back the whole note, so it only hears of the end.
+    let (pause, is_typed) = (Debounce::saving(500), StoredValue::new(false));
+    let on_input = move |event| {
+        draft.set(event_target_value(&event));
+        is_typed.set_value(true);
+        pause.run(move || document.save_note(id, written()));
+    };
     let keep = move || {
-        let note = Some(draft.get_untracked().trim().to_owned()).filter(|note| !note.is_empty());
-        document.change_mark(id, |mark| mark.note = note);
+        if is_typed.get_value() {
+            document.save_note(id, written());
+        }
+        document.change_mark(id, |mark| mark.note = written());
     };
     let close = move || {
         keep();
@@ -74,7 +90,7 @@ fn Card(document: BookDocument, id: Uuid) -> impl IntoView {
                 placeholder="Add a note…"
                 node_ref=field
                 prop:value=draft
-                on:input=move |event| draft.set(event_target_value(&event))
+                on:input=on_input
             ></textarea>
             <footer><button type="button" class="primary" on:click=move |_| close()>"Close"</button></footer>
         </div>

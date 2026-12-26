@@ -74,6 +74,20 @@ const MIGRATIONS: &[&str] = &[
     // The search looks for code as well, unless someone switches that off from now on.
     "UPDATE settings SET state = json_insert(state, '$.search_kinds[#]', 'code')
      WHERE json_valid(state) AND json_array_length(state, '$.search_kinds') > 0;",
+    // To go on after a crash: which windows there are, and words that are in no file yet.
+    "CREATE TABLE open_windows (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        window TEXT NOT NULL UNIQUE,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        is_left INTEGER NOT NULL DEFAULT 0
+     );
+     CREATE TABLE kept_words (
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        path TEXT NOT NULL,
+        window TEXT NOT NULL,
+        content TEXT NOT NULL,
+        PRIMARY KEY (workspace_id, path)
+     );",
 ];
 
 pub fn migrate(connection: &mut Connection) -> Result<()> {
@@ -128,6 +142,25 @@ mod tests {
         migrate(&mut connection).unwrap();
         let state: String = connection.query_row("SELECT state FROM settings", [], |row| row.get(0)).unwrap();
         assert_eq!(state, r#"{"search_kinds":["pdf","code"],"theme":"dark"}"#);
+    }
+
+    #[test]
+    fn a_file_without_open_windows_gets_a_list_for_them() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..6] {
+            connection.execute_batch(sql).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 6).unwrap();
+        let row = "INSERT INTO workspaces (id, name, root, color, kind, position) VALUES ('a', 'A', '/a', '', '', 0)";
+        connection.execute(row, []).unwrap();
+        migrate(&mut connection).unwrap();
+        for table in ["open_windows", "kept_words"] {
+            let count = |table| format!("SELECT COUNT(*) FROM {table}");
+            let rows: u32 = connection.query_row(&count(table), [], |row| row.get(0)).unwrap();
+            assert_eq!(rows, 0, "{table}");
+        }
+        let name: String = connection.query_row("SELECT name FROM workspaces", [], |row| row.get(0)).unwrap();
+        assert_eq!(name, "A");
     }
 
     #[test]

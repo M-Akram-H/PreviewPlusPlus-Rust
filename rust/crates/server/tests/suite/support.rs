@@ -40,7 +40,8 @@ pub struct TestApp {
     pub workspace: Workspace,
     /// What the desktop was asked to do.
     pub desktop: Arc<Desktop>,
-    _temp: TempDir,
+    pub app: Arc<App>,
+    temp: TempDir,
 }
 
 pub struct Answer {
@@ -78,6 +79,17 @@ impl TestApp {
         std::fs::create_dir(&documents).unwrap();
         // Windows may have given the folder for temporary files a second, shorter name.
         let documents = library::real_path(documents).unwrap();
+        Self::over(temp, documents, access)
+    }
+
+    /// The app starts again with the data that it has. What it had only in its memory is gone, as after a crash.
+    pub fn after_a_crash(self) -> Self {
+        let Self { router, documents, workspace, app, temp, .. } = self;
+        drop((router, app));
+        Self { workspace, ..Self::over(temp, documents, Access::Localhost) }
+    }
+
+    fn over(temp: TempDir, documents: PathBuf, access: Access) -> Self {
         let desktop = Arc::new(Desktop::default());
         let config = Config {
             data: temp.path().join("data"),
@@ -87,9 +99,10 @@ impl TestApp {
             host: desktop.clone(),
             updater: Arc::new(Updater::with_source(temp.path(), Install::Server, Pretend)),
         };
-        let router = server::router(Arc::new(App::new(config).unwrap()));
+        let app = Arc::new(App::new(config).unwrap());
+        let router = server::router(app.clone());
         let workspace = Workspace::folder("", "", Default::default());
-        Self { router, documents, workspace, desktop, _temp: temp }
+        Self { router, documents, workspace, desktop, app, temp }
     }
 
     /// An address inside the workspace.

@@ -7,7 +7,7 @@ use leptos::prelude::*;
 #[component]
 pub fn QuestionDialog(question: Question) -> impl IntoView {
     let app = use_app();
-    let Question { title, text, action, confirmed, other, cancelled, is_notice } = question;
+    let Question { title, text, action, confirmed, other, cancelled, refusal, is_notice } = question;
     let has_other = other.is_some();
     let cancel = move || {
         app.close_overlay();
@@ -31,7 +31,7 @@ pub fn QuestionDialog(question: Question) -> impl IntoView {
             <h2>{title}</h2>
             <p>{text}</p>
             <div class="dialog-buttons">
-                {(!is_notice).then(|| view! { <button type="button" on:click=move |_| cancel()>"Cancel"</button> })}
+                {(!is_notice).then(|| view! { <button type="button" on:click=move |_| cancel()>{refusal}</button> })}
                 {other}
                 <button type="button" class="primary" autofocus on:click=confirm>{action}</button>
             </div>

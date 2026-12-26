@@ -20,6 +20,9 @@ impl App {
         close(&mut after);
         let close = move || self.session.update(|session| close(session));
         let is_gone = |pane: &&Pane| after.pane(pane.id).is_none();
+        let gone: Vec<Uuid> = self.session.with_untracked(|session| {
+            session.tabs.iter().flat_map(|tab| &tab.panes).filter(is_gone).map(|pane| pane.id).collect()
+        });
         let lost = self.session.with_untracked(|session| {
             let mut panes = session.tabs.iter().flat_map(|tab| &tab.panes).filter(is_gone);
             panes.find_map(|pane| self.trouble(pane.id).map(|trouble| (file_name(&pane.path).to_owned(), trouble)))
@@ -27,14 +30,24 @@ impl App {
         match lost {
             None => close(),
             Some((name, trouble)) => self.ask(
-                Question::new(format!("Close “{name}”?"), "Close Anyway", close)
-                    .text(format!("{trouble} Closing it now loses what you wrote.")),
+                Question::new(format!("Close “{name}”?"), "Close Anyway", move || {
+                    gone.iter().for_each(|pane| self.give_up_words(*pane));
+                    close();
+                })
+                .text(format!("{trouble} Closing it now loses what you wrote.")),
             ),
         }
     }
 
     pub fn close_tab(self, tab: Uuid) {
         self.close(move |session| session.close_tab(tab));
+    }
+
+    /// The user would rather lose what is in no file.
+    pub(super) fn give_up_words(self, pane: Uuid) {
+        if let Some(OpenDocument::Note(note)) = untrack(|| self.document(pane)) {
+            note.document.let_words_go();
+        }
     }
 
     /// Why what was written in a pane is in no file.

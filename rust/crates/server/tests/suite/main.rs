@@ -2,6 +2,7 @@
 
 mod access;
 mod books;
+mod crashes;
 mod files;
 mod floating;
 mod formats;

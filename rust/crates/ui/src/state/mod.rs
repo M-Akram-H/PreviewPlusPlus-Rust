@@ -18,6 +18,7 @@ mod holds;
 mod importing;
 mod islands;
 mod leaving;
+mod left_open;
 mod menu;
 mod notices;
 mod open_documents;
@@ -88,7 +89,7 @@ use uuid::Uuid;
 #[derive(Clone, Copy)]
 pub struct App {
     /// Tells this window from the others.
-    window: Uuid,
+    pub window: Uuid,
     /// What it was opened for.
     start: Start,
     pub screen: RwSignal<Screen>,

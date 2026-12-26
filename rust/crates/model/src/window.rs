@@ -123,6 +123,13 @@ pub struct ClosedWindow {
     pub closed: i64,
 }
 
+/// What a window showed when the app ended without closing it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeftWindow {
+    pub place: Uuid,
+    pub title: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

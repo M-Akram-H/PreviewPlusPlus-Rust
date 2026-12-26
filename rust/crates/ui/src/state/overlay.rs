@@ -74,6 +74,8 @@ pub struct Question {
     /// A second thing that could be done instead.
     pub other: Option<(String, Answer<()>)>,
     pub cancelled: Option<Answer<()>>,
+    /// What the button says that decides against it.
+    pub refusal: &'static str,
     /// Whether there is nothing to decide, only to read.
     pub is_notice: bool,
 }
@@ -91,6 +93,7 @@ impl Question {
             confirmed: Arc::new(move |()| confirmed()),
             other: None,
             cancelled: None,
+            refusal: "Cancel",
             is_notice: false,
         }
     }

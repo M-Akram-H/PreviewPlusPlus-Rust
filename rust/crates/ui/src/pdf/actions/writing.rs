@@ -63,7 +63,24 @@ impl Viewer {
     pub fn finish_editing(self, keeps_selection: bool) {
         let rect = untrack(|| self.edited_box()).map(|(_, rect)| rect);
         let Some(editing) = self.editing.try_update(Option::take).flatten() else { return };
-        let Editing { mut draft, before, needed, .. } = editing;
+        let (edit, id) = editing.outcome(rect);
+        edit.into_iter().for_each(|edit| self.document.edit(edit));
+        self.selected.set(id.filter(|_| keeps_selection).into_iter().collect());
+        self.let_writing_go();
+    }
+
+    /// Leaves a note as it was.
+    pub fn cancel_editing(self) {
+        self.editing.set(None);
+        self.let_writing_go();
+    }
+}
+
+impl Editing {
+    /// What happens to the file if the writing ends now, and the name of what is on the page then. `rect` is the box
+    /// with room for all words.
+    pub(super) fn outcome(self, rect: Option<Rect>) -> (Option<PdfEdit>, Option<String>) {
+        let Self { session, mut draft, before, needed, .. } = self;
         let is_empty = draft.shape.text().trim().is_empty();
         let is_box = matches!(draft.shape, AnnotationShape::TextBox { .. });
         // Words that need no more room than before leave the box as it was.
@@ -72,27 +89,21 @@ impl Viewer {
         if let (AnnotationShape::TextBox { rect: known, .. }, Some(rect), false) = (&mut draft.shape, rect, had_room) {
             *known = rect;
         }
-        let id = match draft.id.clone() {
-            None if is_empty => None,
-            None => self.add(draft),
-            Some(id) if is_empty && is_box => {
-                self.document.edit(PdfEdit::RemoveAnnotations { ids: vec![id] });
-                None
+        let is_changed = before.as_ref() != Some(&draft);
+        let Draft { id, page, color, shape } = draft;
+        match id {
+            None if is_empty => (None, None),
+            None => {
+                // The same name every time, so that nothing gets onto the page twice.
+                let id = format!("ppp-{session}");
+                (Some(PdfEdit::AddAnnotation { id: id.clone(), page, color, shape }), Some(id))
             }
+            Some(id) if is_empty && is_box => (Some(PdfEdit::RemoveAnnotations { ids: vec![id] }), None),
             Some(id) => {
-                if !is_empty && before.as_ref() != Some(&draft) {
-                    let Draft { page, color, shape, .. } = draft;
-                    self.document.edit(PdfEdit::UpdateAnnotation { id: id.clone(), page, color, shape });
-                }
-                Some(id)
+                let edit = PdfEdit::UpdateAnnotation { id: id.clone(), page, color, shape };
+                ((!is_empty && is_changed).then_some(edit), Some(id))
             }
-        };
-        self.selected.set(id.filter(|_| keeps_selection).into_iter().collect());
-    }
-
-    /// Leaves a note as it was.
-    pub fn cancel_editing(self) {
-        self.editing.set(None);
+        }
     }
 }
 

@@ -7,6 +7,7 @@
 //! * `projects` keeps a folder, a link index and a file watcher per open workspace.
 //! * `documents` holds what is expensive to recompute, and the undo history.
 //! * `floating` knows what floats in windows of its own.
+//! * `left_open` brings back what was open before a crash.
 //! * `opening` finds the right window for a document, and `windows` knows which there are.
 //! * `terminal` connects a shell with the window that shows it.
 //! * `updates` looks for newer versions of the app.
@@ -20,6 +21,7 @@ mod error;
 mod floating;
 mod host;
 pub mod instance;
+mod left_open;
 mod opening;
 mod projects;
 mod routes;

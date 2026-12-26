@@ -60,6 +60,8 @@ impl Store {
         // The command line may write while the server is running.
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
+        // What was saved is on the disk before the answer, even if the computer goes off right after it.
+        connection.pragma_update(None, "synchronous", "FULL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
         schema::migrate(&mut connection)?;
         Ok(Self { connection: Mutex::new(connection) })
@@ -68,5 +70,20 @@ impl Store {
     pub(crate) fn connection(&self) -> MutexGuard<'_, Connection> {
         // SQLite rolls back a statement that panicked, so the connection is still sound.
         self.connection.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_saved_survives_a_power_cut() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::open(&folder.path().join("data.sqlite")).unwrap();
+        let read =
+            |name| store.connection().pragma_query_value(None, name, |row| row.get::<_, rusqlite::types::Value>(0));
+        assert_eq!(read("journal_mode").unwrap(), rusqlite::types::Value::Text("wal".into()));
+        assert_eq!(read("synchronous").unwrap(), rusqlite::types::Value::Integer(2), "every change is on the disk");
     }
 }

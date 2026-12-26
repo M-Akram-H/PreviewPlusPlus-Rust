@@ -84,7 +84,7 @@ impl App {
             floating: FloatingDocuments::new(),
             asking: RwSignal::new(Default::default()),
             saved_session: StoredValue::new(None),
-            session_save: Debounce::new(400),
+            session_save: Debounce::saving(400),
         };
         // A document that floats leaves no traces.
         if !app.is_floating() {
@@ -235,6 +235,7 @@ impl App {
                 }
                 Ok(ServerEvent::UpdateChanged { update }) => self.update_changed(update),
                 Ok(ServerEvent::Updated { from, to }) => self.updated(&from, &to),
+                Ok(ServerEvent::LeftOpen { windows }) => self.offer_to_continue(&windows),
                 _ => {}
             }
         }

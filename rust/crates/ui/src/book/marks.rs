@@ -108,6 +108,16 @@ impl BookDocument {
         self.take(Step { before, after });
     }
 
+    /// Saves a note as far as it is written.
+    pub(super) fn save_note(self, id: Uuid, note: Option<String>) {
+        let Some(mark) = self.find_mark(id) else { return };
+        let path = self.path.get_untracked();
+        spawn_local(async move {
+            // Closing the card saves it again, and says so if that does not work.
+            let _ = self.project.save_book_mark(&path, &BookMark { note, ..mark }).await;
+        });
+    }
+
     fn find_mark(self, id: Uuid) -> Option<BookMark> {
         self.marks.with_untracked(|marks| marks.iter().find(|mark| mark.id == id).cloned())
     }

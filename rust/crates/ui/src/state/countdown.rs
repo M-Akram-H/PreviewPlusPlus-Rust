@@ -73,20 +73,21 @@ impl App {
         self.begin_round(!countdown.shows_books, None);
     }
 
-    /// The user has started something, so no workspace may open now.
+    /// Something else has begun, so no workspace may open now. Files that were waiting open in here.
     pub(super) fn leave_countdown(self) {
-        if self.countdown.with_untracked(Option::is_some) {
-            self.become_solo();
+        let Some(countdown) = self.countdown.get_untracked() else { return };
+        self.become_solo();
+        if let Some((solo, _)) = countdown.choice {
+            self.switch_to(solo);
         }
     }
 
     /// The window goes on without a workspace.
     pub fn stay_solo(self) {
-        let choice = self.countdown.get_untracked().and_then(|countdown| countdown.choice);
-        self.become_solo();
-        if let Some((solo, _)) = choice {
-            self.switch_to(solo);
+        if self.countdown.with_untracked(Option::is_none) {
+            self.become_solo();
         }
+        self.leave_countdown();
         self.tell("Staying in Solo window");
     }
 

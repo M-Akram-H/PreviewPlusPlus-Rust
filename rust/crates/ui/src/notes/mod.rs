@@ -4,6 +4,7 @@
 //! * `editor` is where it is written, `preview` what it looks like.
 //! * `armed` are formats that wait for words to be selected.
 //! * `embeds` shows PDFs within a note.
+//! * `recovery` is what can be done when a note cannot be saved, and `kept` looks after its words until then.
 //! * `links` says where its links lead, `position` which line is at the top, and `hold` keeps it there.
 //! * `rich` is what is different about rich text, `json` about JSON.
 //! * `vim` turns keys into commands, if that is wanted.
@@ -27,6 +28,7 @@ mod format;
 mod formatting;
 mod hold;
 mod json;
+mod kept;
 mod links;
 mod math;
 mod offsets;

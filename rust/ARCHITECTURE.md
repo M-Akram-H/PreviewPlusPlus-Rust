@@ -105,6 +105,13 @@ Solo window with files from anywhere. Each has a session of its own, which says 
 
 - **A window** has an id in its address, and tells the server which place it shows (`server/src/windows.rs`).
   So `ppp`, links and “Reopen Closed Window” can find it, and two windows do not fight over a session.
+- **After a crash or a power cut** the first window asks whether to go on. The database has a list of the windows that
+  are open, and closing one takes it off. What is still there at the next start was left behind
+  (`server/src/left_open.rs`, `ui/src/state/left_open.rs`). Whatever is being changed is saved after a short pause, and
+  every two seconds without one (`Debounce::saving`).
+- **Words that are in no file yet** are in the database as well: a note that waits for a decision
+  (`ui/src/notes/kept.rs`), and a text box that is being written (`ui/src/pdf/actions/kept.rs`). Opening the document
+  again brings them back.
 - **What is asked from outside** is a `Wish` (`model/src/window.rs`), whether it comes from `ppp`, a
   link or the file manager. `server/src/opening.rs` fulfils it. The desktop app hands it to the instance
   that is running already (`desktop/src/handover.rs`).

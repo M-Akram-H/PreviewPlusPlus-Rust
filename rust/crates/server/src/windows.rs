@@ -58,6 +58,11 @@ impl Windows {
         self.open().iter().max_by_key(|(_, window)| window.used).map(|(id, _)| *id)
     }
 
+    /// Whether the page of this window is there. After a crash of the page it is gone for a moment.
+    pub fn is_listening(&self, window: Uuid) -> bool {
+        self.open().get(&window).is_some_and(|window| window.connections > 0)
+    }
+
     /// Writes down what a window shows, and returns what it was before.
     fn show(&self, id: Uuid, place: Option<Uuid>, is_free: bool) -> Option<Uuid> {
         let mut open = self.open();
@@ -112,6 +117,7 @@ impl App {
         let workspace = place.map(|place| self.store.workspace(place)).transpose()?.flatten();
         let is_free = workspace.is_none_or(|workspace| workspace.kind != WorkspaceKind::Solo);
         let before = self.windows.show(window, place, is_free);
+        self.note_window(window, place)?;
         if let Some(place) = place
             && self.store.window_reopened(place)?
         {
@@ -135,6 +141,7 @@ impl App {
     pub fn window_closed(&self, window: Uuid) {
         self.floating_gone(window);
         self.close_floating_of(window);
+        self.note_closed(window);
         let Some(place) = self.windows.open().remove(&window).and_then(|window| window.place) else { return };
         if self.windows.showing(place).is_some() {
             return;
@@ -144,7 +151,7 @@ impl App {
         }
     }
 
-    fn remember_closed(&self, place: Uuid) -> storage::Result<()> {
+    pub(crate) fn remember_closed(&self, place: Uuid) -> storage::Result<()> {
         let Some(workspace) = self.store.workspace(place)? else { return Ok(()) };
         let has_tabs = self.store.session(place)?.is_some_and(|session| !session.tabs.is_empty());
         if workspace.kind == WorkspaceKind::Solo && !has_tabs && !workspace.has_folder() {
@@ -179,7 +186,7 @@ impl App {
         Ok(None)
     }
 
-    fn has_content(&self, workspace: &Workspace) -> Result<bool> {
+    pub(crate) fn has_content(&self, workspace: &Workspace) -> Result<bool> {
         let has_folder = workspace.has_folder() && std::path::Path::new(&workspace.root).is_dir();
         if has_folder || workspace.kind != WorkspaceKind::Solo {
             return Ok(true);
@@ -189,7 +196,7 @@ impl App {
         Ok(panes.any(|pane| std::path::Path::new(&workspace.absolute(&pane.path)).is_file()))
     }
 
-    fn title(&self, workspace: &Workspace) -> Result<String> {
+    pub(crate) fn title(&self, workspace: &Workspace) -> Result<String> {
         let parent = workspace.parent.map(|parent| self.store.workspace(parent)).transpose()?.flatten();
         Ok(workspace.header_title(parent.as_ref().map(|parent| parent.name.as_str())))
     }
