@@ -59,7 +59,7 @@ fn MarkdownTools(editor: Editor) -> impl IntoView {
                 title=option.label()
                 glyph=if option == MarkdownMode::Edit { Glyph::Pencil } else { Glyph::Eye }
                 active=Signal::derive(move || view.with(|view| view.markdown_mode == option))
-                press=move |()| app.update_view(pane, |view| view.markdown_mode = option)
+                press=move |()| app.show_note_as(pane, option)
             />
         }
     };

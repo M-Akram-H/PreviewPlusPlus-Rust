@@ -111,8 +111,7 @@ impl Editor {
             EmbedAction::EditSource => {
                 let Some(range) = self.range_of_embed(place, source) else { return };
                 if is_reading {
-                    let edit = |view: &mut model::session::ViewState| view.markdown_mode = MarkdownMode::Edit;
-                    self.document.app.update_view(self.document.pane, edit);
+                    self.document.app.show_note_as(self.document.pane, MarkdownMode::Edit);
                 }
                 self.show(range);
             }

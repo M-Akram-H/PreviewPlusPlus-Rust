@@ -50,7 +50,7 @@
 }
 
 /* A line that is brought to the top stays clear of the pills. */
-.editor > * {
+:is(.editor, .note-page) > * {
   scroll-margin-top: calc(var(--pills-height) + 0.5em);
 }
 

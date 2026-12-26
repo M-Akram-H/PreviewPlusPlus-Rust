@@ -10,7 +10,7 @@ static CLEANER: LazyLock<Builder<'static>> = LazyLock::new(|| {
     let mut builder = Builder::default();
     builder
         .add_tags(["input", "section", "u"])
-        .add_generic_attributes(["class", "id", "align"])
+        .add_generic_attributes(["class", "id", "align", "data-block"])
         .add_tag_attributes("a", ["data-path", "data-anchor", "data-target", "data-tag", "target"])
         .add_tag_attributes("input", ["type", "checked", "disabled", "data-line"])
         .add_tag_attributes("details", ["open"])

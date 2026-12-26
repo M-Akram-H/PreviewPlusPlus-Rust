@@ -4,7 +4,7 @@
 //! * `editor` is where it is written, `preview` what it looks like.
 //! * `armed` are formats that wait for words to be selected.
 //! * `embeds` shows PDFs within a note.
-//! * `links` says where its links lead, `position` which line is at the top.
+//! * `links` says where its links lead, `position` which line is at the top, and `hold` keeps it there.
 //! * `rich` is what is different about rich text, `json` about JSON.
 //! * `vim` turns keys into commands, if that is wanted.
 //! * `completion` is the list next to the cursor, `math` helps with formulas,
@@ -25,6 +25,7 @@ mod envelope;
 mod finding;
 mod format;
 mod formatting;
+mod hold;
 mod json;
 mod links;
 mod math;

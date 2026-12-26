@@ -107,7 +107,7 @@ fn ModePill() -> impl IntoView {
     });
     let choose = move |mode: MarkdownMode| {
         if let Some(pane) = untrack(|| app.focused_pane()) {
-            app.update_view(pane, |view| view.markdown_mode = mode);
+            app.show_note_as(pane, mode);
         }
     };
     let glyph = |mode| if mode == MarkdownMode::Edit { Glyph::Pencil } else { Glyph::Eye };

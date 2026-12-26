@@ -181,6 +181,10 @@ The text on screen is always the text of the file. Formatting only adds to it, o
 What cannot be drawn on the page itself, such as an embedded note, is asked from the server once and
 kept.
 
+**Edit and Read Only** are two pages with lines of other heights. The server says which lines each block of the finished
+note comes from. `notes/position.rs` finds the line at the top with that, and `notes/hold.rs` keeps it there while
+formulas and pictures are still being drawn.
+
 **Code** goes through the same editor, without the parts of a note. `ui/src/notes/code` decides what
 Tab, Enter, brackets and comments do: plain functions from a text to a change, with tests. `editor/code.rs`
 connects them to the keys. `crates/highlight` knows the languages, each described in `languages`.

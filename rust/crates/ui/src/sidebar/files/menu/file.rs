@@ -78,7 +78,7 @@ fn ViewItems(path: String) -> impl IntoView {
     let app = use_app();
     let pane = app.session.with_untracked(|session| session.panes().find(|pane| pane.path == path).cloned());
     let Some(pane) = pane else { return ().into_any() };
-    let switch = move |mode: MarkdownMode| move |()| app.update_view(pane.id, |view| view.markdown_mode = mode);
+    let switch = move |mode: MarkdownMode| move |()| app.show_note_as(pane.id, mode);
     let contents = move |()| {
         app.open(&path);
         Command::Space(SidebarPanel::Sections).run(app);

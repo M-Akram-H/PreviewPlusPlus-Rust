@@ -7,6 +7,7 @@ use crate::{
     browser::use_size,
     notes::{
         offsets::{to_bytes, to_units},
+        position::margin_of,
         rich, scroller_of,
     },
 };
@@ -308,37 +309,54 @@ impl Editor {
 
     /// Scrolls to a line without touching the cursor.
     pub fn reveal_line(self, line: usize) {
-        self.bring(line, web_sys::ScrollLogicalPosition::Center);
-    }
-
-    /// Scrolls until a line is the first one below the pills.
-    pub fn scroll_to_line(self, line: usize) {
-        self.bring(line, web_sys::ScrollLogicalPosition::Start);
-    }
-
-    fn bring(self, line: usize, to: web_sys::ScrollLogicalPosition) {
-        let index = self.shown.with_value(|shown| shown.rows.partition_point(|row| row.line <= line).saturating_sub(1));
-        let row = self.host.get_untracked().and_then(|host| host.children().item(index as u32));
-        if let Some(row) = row {
+        if let Some((row, _)) = self.row_with(line) {
             let place = web_sys::ScrollIntoViewOptions::new();
-            place.set_block(to);
+            place.set_block(web_sys::ScrollLogicalPosition::Center);
             row.scroll_into_view_with_scroll_into_view_options(&place);
         }
     }
 
-    /// The first line that can be read below the pills.
-    pub fn top_line(self) -> Option<usize> {
+    /// The row that shows a line, and all lines that it shows.
+    fn row_with(self, line: usize) -> Option<(web_sys::Element, Range<usize>)> {
+        let index = self.shown.with_value(|shown| shown.rows.partition_point(|row| row.line <= line).saturating_sub(1));
+        Some((self.host.get_untracked()?.children().item(index as u32)?, self.lines_of(index)?))
+    }
+
+    fn lines_of(self, index: usize) -> Option<Range<usize>> {
+        self.shown.with_value(|shown| {
+            let line = shown.rows.get(index)?.line;
+            Some(line..shown.rows.get(index + 1).map_or(line + 1, |next| next.line))
+        })
+    }
+
+    /// The place at the top, below the pills. `position` says what a place is.
+    pub fn top(self, scroller: &web_sys::Element) -> Option<f64> {
         let rows = self.host.get_untracked()?.children();
-        let margin = |row: &web_sys::Element| crate::browser::style_value(row, "scroll-margin-top");
-        let below = rows.item(0).and_then(|row| margin(&row).trim_end_matches("px").parse::<f64>().ok()).unwrap_or(0.0);
-        let top = self.host.get_untracked()?.closest(".writing").ok()??.get_bounding_client_rect().top() + below;
+        let first = rows.item(0)?;
+        let top = scroller.get_bounding_client_rect().top() + margin_of(&first);
         // Lines follow each other, so half of them can be left out each time.
-        let (mut from, mut to) = (0, rows.length());
+        let (mut from, mut to) = (0, rows.length() - 1);
         while from < to {
             let middle = (from + to) / 2;
             let is_above = rows.item(middle).is_some_and(|row| row.get_bounding_client_rect().bottom() <= top + 1.0);
             if is_above { from = middle + 1 } else { to = middle }
         }
-        self.shown.with_value(|shown| shown.rows.get(from as usize).map(|row| row.line))
+        let (bounds, lines) = (rows.item(from)?.get_bounding_client_rect(), self.lines_of(from as usize)?);
+        let above = top - bounds.top();
+        if from == 0 && above < 0.0 {
+            return Some(above / (f64::from(scroller.scroll_top()) - above));
+        }
+        let share = (above / bounds.height().max(1.0)).clamp(0.0, 1.0);
+        Some(lines.start as f64 + share * lines.len() as f64)
+    }
+
+    /// Brings a place to the top, without touching the cursor.
+    pub fn scroll_to(self, scroller: &web_sys::Element, place: f64) {
+        let Some((row, lines)) = self.row_with(place.max(0.0) as usize) else { return };
+        let (bounds, edge) = (row.get_bounding_client_rect(), scroller.get_bounding_client_rect().top());
+        let start = f64::from(scroller.scroll_top()) + bounds.top() - edge - margin_of(&row);
+        let share = if place < 0.0 { 0.0 } else { (place - lines.start as f64) / lines.len().max(1) as f64 };
+        let offset = if place < 0.0 { start * (1.0 + place) } else { start + share.min(1.0) * bounds.height() };
+        scroller.set_scroll_top(offset.round() as i32);
     }
 }

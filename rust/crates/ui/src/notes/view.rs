@@ -37,6 +37,7 @@ pub fn NoteView(pane: Uuid) -> impl IntoView {
     let document = NoteDocument::open(app, project, pane, opened.kind, path);
     let editor = Editor::new(document);
     editor.keep_finding();
+    editor.keep_place();
     app.register(pane, OpenDocument::Note(editor));
 
     let is_note = opened.kind == DocumentKind::Markdown;

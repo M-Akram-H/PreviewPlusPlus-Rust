@@ -144,3 +144,30 @@ fn links_are_listed_with_where_they_lead() {
     assert_eq!((links[0].path.as_deref(), links[0].anchor.as_deref()), (Some("notes/Other.md"), Some("rings")));
     assert!(links[1].is_external && links[2].path.is_none());
 }
+
+/// So that a note that is read can show the line that was being written.
+#[test]
+fn blocks_tell_which_lines_they_come_from() {
+    let note = "# Title\n\nOne line.\nAnother.\n\n- a\n- b\n  - c\n\n\n> quoted\n\n```rust\nfn a() {}\n```\n\n$$\nx\n$$\n\n\
+                ```mermaid\nA-->B\n```\n\n> [!tip] Hint\n> inside\n";
+    let style = RenderStyle { marks_blocks: true, ..Default::default() };
+    let marked = markdown::render(note, "here.md", &Workspace, style);
+    let expected = [
+        (0, 1),   // the title
+        (2, 4),   // the paragraph
+        (5, 6),   // “a”
+        (6, 6),   // “b”, whose list says the rest
+        (7, 8),   // “c”
+        (10, 11), // the quote
+        (12, 15), // the program
+        (16, 19), // the formula
+        (25, 25), // where the callout begins below its title
+    ];
+    assert_eq!(marked.blocks, expected);
+    assert_eq!(marked.html.matches(" data-block").count(), expected.len(), "{}", marked.html);
+
+    let plain = markdown::render(note, "here.md", &Workspace, Default::default());
+    assert!(plain.blocks.is_empty());
+    let same = |html: &str| html.replace(" data-block=\"\"", "").split_whitespace().collect::<String>();
+    assert_eq!(same(&marked.html), same(&plain.html), "nothing else changes");
+}

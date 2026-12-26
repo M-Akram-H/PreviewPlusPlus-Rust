@@ -15,6 +15,10 @@ pub struct RenderedNote {
     pub html: String,
     pub headings: Vec<Heading>,
     pub links: Vec<RenderedLink>,
+    /// The lines of all elements with a `data-block`, in the order of the page: the first one, and the one after the
+    /// last. They are not in the page itself, where a new line at the top would change every block below.
+    #[serde(default)]
+    pub blocks: Vec<(usize, usize)>,
     pub has_math: bool,
     pub has_diagrams: bool,
 }

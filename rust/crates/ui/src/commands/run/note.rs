@@ -3,6 +3,7 @@ use crate::{
     notes::{Editor, Format, RichFormat, RichPanelKind},
     state::Overlay,
 };
+use leptos::prelude::untrack;
 use model::{
     session::{ContentWidth, MarkdownMode},
     settings::NoteSettings,
@@ -40,12 +41,11 @@ impl Command {
             }
             // There are only two views of a note, so back and forth are the same.
             Self::ToggleReadOnly | Self::PreviousViewMode | Self::NextViewMode => {
-                app.update_view(pane, |view| {
-                    view.markdown_mode = match view.markdown_mode {
-                        MarkdownMode::Edit => MarkdownMode::Read,
-                        MarkdownMode::Read => MarkdownMode::Edit,
-                    };
-                });
+                let other = match untrack(|| document.mode()) {
+                    MarkdownMode::Edit => MarkdownMode::Read,
+                    MarkdownMode::Read => MarkdownMode::Edit,
+                };
+                app.show_note_as(pane, other);
             }
             Self::AutoFormat => editor.auto_format(),
             Self::Bold if editor.is_rich() => editor.toggle_rich(RichFormat::Bold),

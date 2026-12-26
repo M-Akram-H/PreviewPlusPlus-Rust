@@ -26,11 +26,13 @@ pub struct RenderStyle {
     pub html: bool,
     /// Whether only the note itself can be read. Pictures then are nothing but their names.
     pub is_alone: bool,
+    /// Whether to tell which lines the parts of the page come from.
+    pub marks_blocks: bool,
 }
 
 impl Default for RenderStyle {
     fn default() -> Self {
-        Self { remote_images: false, strict_breaks: false, html: true, is_alone: false }
+        Self { remote_images: false, strict_breaks: false, html: true, is_alone: false, marks_blocks: false }
     }
 }
 
@@ -49,6 +51,7 @@ pub fn render(text: &str, path: &str, resolver: &dyn Resolver, style: RenderStyl
         slugs: headings.iter().map(|heading| heading.slug.clone()).collect::<Vec<_>>().into_iter(),
         events: Vec::new(),
         block: None,
+        items: Vec::new(),
         in_embed: 0,
         quotes: Vec::new(),
         in_title: false,
@@ -75,6 +78,8 @@ struct Renderer<'a> {
     events: Vec<Event<'a>>,
     /// The language and text of the code block being read.
     block: Option<(String, String)>,
+    /// Which of the marked blocks the items of lists around the current event are.
+    items: Vec<usize>,
     /// Inside a picture or an embedded document, whose own text is its description.
     in_embed: usize,
     /// The quotes around the current event, and which of them are callouts.
@@ -107,7 +112,7 @@ impl<'a> Renderer<'a> {
             }
             Event::End(TagEnd::CodeBlock) => {
                 if let Some((language, source)) = self.block.take() {
-                    self.code_block(&language, &source);
+                    self.code_block(&language, &source, &range);
                 }
             }
             Event::Text(words) if self.block.is_some() => {
@@ -130,15 +135,31 @@ impl<'a> Renderer<'a> {
             Event::End(TagEnd::Paragraph) if self.in_title => self.close_title(),
             Event::SoftBreak | Event::HardBreak if self.in_title => {
                 self.close_title();
-                self.events.push(Event::Start(Tag::Paragraph));
+                self.open_paragraph(range.end..range.end);
+            }
+            Event::Start(Tag::Paragraph) => self.open_paragraph(range),
+            Event::Start(Tag::Item) if self.style.marks_blocks => {
+                self.items.push(self.note.blocks.len());
+                let mark = self.mark(&range);
+                self.raw(format!("<li{mark}>"));
+            }
+            Event::End(TagEnd::Item) if self.style.marks_blocks => {
+                // What is in it says more about its lines.
+                if let Some(item) = self.items.pop().filter(|item| item + 1 < self.note.blocks.len()) {
+                    self.note.blocks[item].1 = self.note.blocks[item].0;
+                }
+                self.events.push(event);
             }
             Event::Start(Tag::HtmlBlock) if !self.style.html => self.events.push(Event::Start(Tag::Paragraph)),
             Event::End(TagEnd::HtmlBlock) if !self.style.html => self.events.push(Event::End(TagEnd::Paragraph)),
             Event::Html(html) | Event::InlineHtml(html) if !self.style.html => self.events.push(Event::Text(html)),
             // As in the macOS app.
             Event::SoftBreak if !self.style.strict_breaks => self.events.push(Event::HardBreak),
-            Event::Start(Tag::Heading { level, classes, attrs, .. }) => {
+            Event::Start(Tag::Heading { level, classes, mut attrs, .. }) => {
                 let id = self.slugs.next().map(CowStr::from);
+                if !self.mark(&range).is_empty() {
+                    attrs.push(("data-block".into(), None));
+                }
                 self.events.push(Event::Start(Tag::Heading { level, id, classes, attrs }));
             }
             Event::Start(Tag::Link { link_type, dest_url, .. }) => {
@@ -245,7 +266,28 @@ impl<'a> Renderer<'a> {
         self.raw(format!("<span class=\"{class}\">{}</span>", highlight::to_html(source, &[])));
     }
 
-    fn code_block(&mut self, language: &str, source: &str) {
+    fn open_paragraph(&mut self, range: Range<usize>) {
+        if self.style.marks_blocks {
+            let mark = self.mark(&range);
+            self.raw(format!("<p{mark}>"));
+        } else {
+            self.events.push(Event::Start(Tag::Paragraph));
+        }
+    }
+
+    /// Notes the lines of a block, or only the first one if its range is empty. Returns the attribute that says so.
+    fn mark(&mut self, range: &Range<usize>) -> &'static str {
+        if !self.style.marks_blocks {
+            return "";
+        }
+        let first = self.lines.at(range.start);
+        let length = self.text[range.clone()].trim_end().len();
+        let end = if length == 0 { first } else { self.lines.at(range.start + length - 1) + 1 };
+        self.note.blocks.push((first, end));
+        " data-block"
+    }
+
+    fn code_block(&mut self, language: &str, source: &str, range: &Range<usize>) {
         match language {
             "mermaid" => {
                 self.note.has_diagrams = true;
@@ -256,7 +298,8 @@ impl<'a> Renderer<'a> {
                 let spans = code::spans(language, source);
                 let label = highlight::to_html(language, &[]);
                 let body = highlight::to_html(source, &spans);
-                self.raw(format!("<pre class=\"code\" data-language=\"{label}\"><code>{body}</code></pre>"));
+                let mark = self.mark(range);
+                self.raw(format!("<pre class=\"code\" data-language=\"{label}\"{mark}><code>{body}</code></pre>"));
             }
         }
     }

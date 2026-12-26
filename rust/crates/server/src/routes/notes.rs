@@ -71,6 +71,7 @@ pub async fn render(
             strict_breaks: settings.strict_breaks,
             html: settings.render_html,
             is_alone: false,
+            marks_blocks: true,
         };
         project.with_index(|index| {
             let resolver = NoteResolver { project, index, note: &note.path };

@@ -49,6 +49,20 @@ impl Drop for Watch {
     }
 }
 
+/// Calls `changed` whenever an element has got another size, also when it shows or hides, and before anybody sees that.
+pub fn on_resize<E>(node: NodeRef<E>, changed: impl Fn() + Clone + 'static)
+where
+    E: ElementType,
+    E::Output: JsCast + Clone + 'static,
+{
+    let watch = StoredValue::new_local(None::<Watch>);
+    let changed = SendWrapper::new(changed);
+    Effect::new(move || {
+        let Some(element) = node.get() else { return };
+        watch.set_value(Watch::new(&element.unchecked_into(), (*changed).clone()));
+    });
+}
+
 /// The inner size of an element, kept up to date. Hidden elements keep their last size.
 pub fn use_size<E>(node: NodeRef<E>) -> Signal<(f64, f64)>
 where

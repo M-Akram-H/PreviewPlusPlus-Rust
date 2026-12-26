@@ -33,6 +33,7 @@ use super::{
     document::NoteDocument,
     editing::{self, Change},
     embeds::Embeds,
+    hold::Held,
     math::Math,
     offsets::start_of_line,
     rich,
@@ -55,7 +56,7 @@ use std::{ops::Range, sync::Arc};
 pub struct Editor {
     pub document: NoteDocument,
     /// Holds one element for every line.
-    host: NodeRef<html::Div>,
+    pub(super) host: NodeRef<html::Div>,
     /// What the note looks like, for reading it.
     pub page: NodeRef<html::Article>,
     pub completion: Completion,
@@ -83,6 +84,8 @@ pub struct Editor {
     is_composing: StoredValue<bool>,
     /// Changes when the text has been scrolled.
     pub scrolls: RwSignal<u32>,
+    /// The place to stay at while the note gets another look.
+    pub(super) held: StoredValue<Option<Held>>,
     /// While a mouse button is down.
     press: StoredValue<Option<Press>>,
 }
@@ -130,6 +133,7 @@ impl Editor {
             dragged: StoredValue::new(None),
             is_composing: StoredValue::new(false),
             scrolls: RwSignal::new(0),
+            held: StoredValue::new(None),
             press: StoredValue::new(None),
         }
     }
@@ -303,6 +307,7 @@ impl Editor {
 
     pub fn go_to_line(self, line: usize) {
         let start = self.document.text.with_untracked(|text| start_of_line(text, line));
+        self.let_go();
         self.focus();
         self.select(start..start);
         self.reveal_line(line);
@@ -311,6 +316,7 @@ impl Editor {
     /// Selects a place in the text and scrolls to it.
     pub fn show(self, range: Range<usize>) {
         let line = self.document.text.with_untracked(|text| text[..range.start.min(text.len())].matches('\n').count());
+        self.let_go();
         self.focus();
         self.select(range);
         self.reveal_line(line);
