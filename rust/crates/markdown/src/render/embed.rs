@@ -58,15 +58,30 @@ impl Renderer<'_> {
 /// The part after `|` is a width if it is a number and a description otherwise.
 fn description(source: &str, wiki: bool) -> (String, Option<u32>) {
     let inner = if wiki {
-        source.trim_start_matches("![[").trim_end_matches("]]")
+        source.trim_start_matches("![[").trim_end_matches("]]").to_owned()
     } else {
-        source.trim_start_matches("![").split("](").next().unwrap_or_default()
+        unescaped(source.trim_start_matches("![").split("](").next().unwrap_or_default())
     };
     match inner.rsplit_once('|') {
+        // In a table, there is a backslash before the bar.
         Some((before, after)) => match after.trim().parse() {
-            Ok(width) => (before.trim().to_owned(), Some(width).filter(|width| (1..=10_000).contains(width))),
+            Ok(width) => (
+                before.trim_end_matches('\\').trim().to_owned(),
+                Some(width).filter(|width| (1..=10_000).contains(width)),
+            ),
             Err(_) => (after.trim().to_owned(), None),
         },
-        None => (inner.to_owned(), None),
+        None => (inner, None),
     }
+}
+
+/// Without the backslashes that make letters out of signs.
+fn unescaped(text: &str) -> String {
+    let mut chars = text.chars().peekable();
+    let mut plain = String::with_capacity(text.len());
+    while let Some(char) = chars.next() {
+        let next = chars.next_if(|next| char == '\\' && next.is_ascii_punctuation());
+        plain.push(next.unwrap_or(char));
+    }
+    plain
 }

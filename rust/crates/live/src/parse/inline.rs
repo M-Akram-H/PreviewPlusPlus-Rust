@@ -210,6 +210,25 @@ mod tests {
         assert_eq!(parts(r"a \*b\* c"), [(r"\*", Kind::Escape), (r"\*", Kind::Escape)]);
     }
 
+    /// The page and the editor have to agree on that (Swift: MarkdownHTMLRenderingTests.swift).
+    #[test]
+    fn every_sign_can_be_escaped() {
+        let signs = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+        let text: String = signs.chars().map(|sign| format!("a \\{sign} ")).collect();
+        let found = parts(&text);
+        assert_eq!(found.len(), signs.len(), "{found:?}");
+        assert!(found.iter().all(|(_, kind)| *kind == Kind::Escape), "{found:?}");
+        assert_eq!(parts(r"\a \1 \é"), []);
+
+        let formulas = |text| {
+            let is_formula = |(_, kind): &(&str, Kind)| matches!(kind, Kind::Formula { .. });
+            parts(text).into_iter().filter(is_formula).map(|part| part.0.to_owned()).collect::<Vec<_>>()
+        };
+        assert_eq!(parts(r"cost \$5 to 10\$"), [(r"\$", Kind::Escape), (r"\$", Kind::Escape)]);
+        assert_eq!(formulas(r"$\$5$, \$6, $x+1$, \\$y$"), [r"$\$5$", "$x+1$", "$y$"]);
+        assert_eq!(parts(r"\`plain\` and `code\`").last().unwrap().0, r"`code\`");
+    }
+
     #[test]
     fn formulas_and_pictures_are_one_part() {
         let text = "$x_1$ and $$y$$ ![a *b*](c.png) ![[d.pdf#page=2]]";

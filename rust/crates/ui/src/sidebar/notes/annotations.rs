@@ -7,7 +7,7 @@ use crate::{
 };
 use leptos::prelude::*;
 use model::{
-    citation::quote,
+    citation::Source,
     pdf::{Annotation, AnnotationShape, PageLink, PageLinkTarget, Rect},
     search::Place,
     settings::Listed,
@@ -69,7 +69,7 @@ pub fn Annotations(viewer: Viewer) -> impl IntoView {
     let has_words = Memo::new(move |_| entries.with(|entries| entries.iter().any(|entry| entry.words().is_some())));
     let copy_all = move |_| {
         let path = viewer.document.path.get_untracked();
-        let quote = |entry: &Entry| Some(quote(entry.words()?, &path, Some(Place::Page(entry.place().0))));
+        let quote = |entry: &Entry| Some(Source::new(&path, Some(Place::Page(entry.place().0))).quote(entry.words()?));
         browser::copy_text(
             &entries.with_untracked(|all| all.iter().filter_map(quote).collect::<Vec<_>>().join("\n\n")),
         );

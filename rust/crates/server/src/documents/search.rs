@@ -90,10 +90,10 @@ fn search_file(
     kind: DocumentKind,
 ) -> SearchResults {
     let mut results = SearchResults::default();
-    let source = |place, can_copy| Source { path, kind, place, can_copy };
+    let source = |place, chapter, can_copy| Source { path, kind, place, chapter, can_copy };
     if kind.is_editable_text() {
         let text = read_words(&project.folder, path).unwrap_or_default();
-        results.hits = matches::in_text(pattern, &text, &source(None, true));
+        results.hits = matches::in_text(pattern, &text, &source(None, None, true));
         return results;
     }
     let read = documents.sections(project, path, kind);
@@ -105,7 +105,8 @@ fn search_file(
                     DocumentKind::Epub => Some(Place::Chapter(index)),
                     _ => None,
                 };
-                results.hits.extend(matches::in_text(pattern, text, &source(place, read.can_copy)));
+                let chapter = read.names.get(index).and_then(Option::as_deref);
+                results.hits.extend(matches::in_text(pattern, text, &source(place, chapter, read.can_copy)));
             }
             Section::Scan => results.scans.push(Scan { path: path.to_owned(), page: index }),
         }
@@ -121,6 +122,7 @@ fn search_scan(documents: &Documents, project: &Project, pattern: &Pattern, scan
     let text = text_of(&documents.recognize(project, &scan.path, scan.page)?);
     let place = (kind == DocumentKind::Pdf).then_some(Place::Page(scan.page));
     let can_copy = kind != DocumentKind::Pdf || documents.pdf(project, &scan.path)?.file.allows_copying();
-    let hits: Vec<SearchHit> = matches::in_text(pattern, &text, &Source { path: &scan.path, kind, place, can_copy });
+    let source = Source { path: &scan.path, kind, place, chapter: None, can_copy };
+    let hits: Vec<SearchHit> = matches::in_text(pattern, &text, &source);
     Ok(SearchResults { hits, scans: Vec::new() })
 }

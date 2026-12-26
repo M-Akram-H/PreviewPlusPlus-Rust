@@ -127,6 +127,13 @@ fn tables_show_styled_cells() {
 }
 
 #[test]
+fn cells_hide_the_backslash_of_escaped_signs() {
+    let rows = html("| a |\n|---|\n| \\$5 to 10\\$, `\\$` |\n| a \\< b |", &[]);
+    assert!(rows[0].contains(">$5 to 10$, <span class=\"code\" spellcheck=\"false\">\\$</span></td>"), "{}", rows[0]);
+    assert!(rows[0].contains(">a &lt; b</td>"), "{}", rows[0]);
+}
+
+#[test]
 fn fences_are_seen_only_while_code_is_edited() {
     let rows = html("```rust\nlet a;\n```", &[]);
     assert!(rows[0].contains("fence") && rows[0].contains(">rust</span>"), "{}", rows[0]);

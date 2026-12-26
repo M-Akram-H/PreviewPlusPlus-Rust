@@ -115,6 +115,11 @@ impl BookDocument {
         self.book.with(|book| book.as_ref().map_or(0, |book| book.chapters.len()))
     }
 
+    /// What the book itself calls a chapter, if there is no doubt about it.
+    pub fn chapter_name(self, chapter: usize) -> Option<String> {
+        self.book.with_untracked(|book| book.as_ref()?.chapter_name(chapter).map(str::to_owned))
+    }
+
     /// The title of the open chapter.
     pub fn chapter_title(self) -> String {
         let chapter = self.chapter.get();

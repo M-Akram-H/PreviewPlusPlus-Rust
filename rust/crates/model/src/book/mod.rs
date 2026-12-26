@@ -24,9 +24,18 @@ pub struct Book {
     pub is_fixed: bool,
 }
 
+impl Book {
+    pub fn chapter_name(&self, chapter: usize) -> Option<&str> {
+        self.chapters.get(chapter)?.name.as_deref()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Chapter {
+    /// What a list of chapters calls it.
     pub title: String,
+    /// The book's own name for it, if there is no doubt about it.
+    pub name: Option<String>,
     /// The chapter's file inside the book.
     pub href: String,
 }

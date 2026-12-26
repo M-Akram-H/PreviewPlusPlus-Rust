@@ -18,6 +18,8 @@ pub struct Source<'a> {
     pub kind: DocumentKind,
     /// `None` counts the lines.
     pub place: Option<Place>,
+    /// The book's own name for the chapter.
+    pub chapter: Option<&'a str>,
     pub can_copy: bool,
 }
 
@@ -28,6 +30,7 @@ pub fn in_name(pattern: &Pattern, path: &str, kind: DocumentKind) -> Option<Sear
         path: path.to_owned(),
         kind,
         place: None,
+        chapter: None,
         is_name: true,
         snippet: name.to_owned(),
         range: highlight.clone(),
@@ -49,7 +52,8 @@ pub fn in_text(pattern: &Pattern, text: &str, source: &Source) -> Vec<SearchHit>
         let is_book = source.kind == DocumentKind::Epub;
         let nth = if is_book { count_words(&text[range.clone()], text, 0..range.start) } else { nth };
         let (path, kind, can_copy) = (source.path.to_owned(), source.kind, source.can_copy);
-        SearchHit { path, kind, place, is_name: false, snippet, highlight, range, nth, can_copy }
+        let chapter = source.chapter.map(str::to_owned);
+        SearchHit { path, kind, place, chapter, is_name: false, snippet, highlight, range, nth, can_copy }
     };
     ranges(pattern, text, source.kind).into_iter().enumerate().map(hit).collect()
 }
@@ -92,7 +96,7 @@ mod tests {
 
     fn found(query: &str, text: &str, kind: DocumentKind) -> Vec<SearchHit> {
         let pattern = Pattern::new(query, FindOptions::default()).unwrap().unwrap();
-        in_text(&pattern, text, &Source { path: "a", kind, place: None, can_copy: true })
+        in_text(&pattern, text, &Source { path: "a", kind, place: None, chapter: None, can_copy: true })
     }
 
     #[test]

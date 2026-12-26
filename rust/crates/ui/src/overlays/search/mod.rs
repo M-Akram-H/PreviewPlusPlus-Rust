@@ -18,7 +18,7 @@ use crate::{
 use footer::Footer;
 use leptos::{html, prelude::*};
 use looking::{State, look};
-use model::{citation::quote, document::DocumentKind, search::SearchHit};
+use model::{citation::Source, document::DocumentKind, search::SearchHit};
 use row::Row;
 use std::{sync::Arc, time::Duration};
 
@@ -54,7 +54,8 @@ impl Panel {
     /// Copies a match as a quote that leads back to its file.
     fn copy(self, index: usize) {
         let Some(hit) = self.hit(index).filter(|hit| hit.can_copy) else { return };
-        copy_text(&quote(if hit.is_name { "" } else { &hit.snippet }, &hit.path, hit.place));
+        let source = Source::new(&hit.path, hit.place).in_chapter(hit.chapter.as_deref());
+        copy_text(&source.quote(if hit.is_name { "" } else { &hit.snippet }));
         self.app.tell("Copied as Markdown");
         self.copied.set(Some(index));
         let copied = self.copied;

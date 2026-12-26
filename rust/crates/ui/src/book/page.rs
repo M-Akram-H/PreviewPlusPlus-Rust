@@ -8,11 +8,7 @@ use super::{
 };
 use crate::browser::{self, open_externally};
 use leptos::prelude::*;
-use model::{
-    book::BookMatch,
-    citation::{quote, quote_passage},
-    search::Place,
-};
+use model::{book::BookMatch, citation::Source, search::Place};
 use std::time::Duration;
 use wasm_bindgen::{JsCast, closure::Closure};
 
@@ -133,11 +129,14 @@ impl BookDocument {
         let chapter = (!self.is_outside.get_untracked()).then(|| self.chapter.get_untracked());
         let opening = self.page.with_value(|page| page.as_ref()?.opening());
         let passage = chapter.zip(opening).map(|(chapter, Opening { words, nth })| BookMatch { chapter, words, nth });
-        browser::copy_text(&self.path.with_untracked(|path| match passage {
-            Some(passage) => quote_passage(&text, path, &passage),
+        let path = self.path.get_untracked();
+        let source = match &passage {
+            Some(passage) => Source::passage(&path, passage),
             // The words are only missing if there was nothing to find them by.
-            None => quote(&text, path, chapter.map(Place::Chapter)),
-        }));
+            None => Source::new(&path, chapter.map(Place::Chapter)),
+        };
+        let name = chapter.and_then(|chapter| self.chapter_name(chapter));
+        browser::copy_text(&source.in_chapter(name.as_deref()).quote(&text));
         self.app.tell("Copied as Markdown");
     }
 

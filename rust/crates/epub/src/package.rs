@@ -15,10 +15,10 @@ pub fn read(archive: &mut Archive) -> Result<(Book, Option<String>)> {
     let package_path = package_path(&container).ok_or(EpubError::Unreadable)?;
     let package = Package::parse(&archive.read(&package_path)?);
 
-    let titles = package
+    let contents = package
         .contents_href()
         .and_then(|href| resolve(&package_path, href))
-        .and_then(|path| Some(contents::titles(&archive.read(&path).ok()?, &path)))
+        .and_then(|path| Some(contents::read(&archive.read(&path).ok()?, &path)))
         .unwrap_or_default();
     let chapters: Vec<Chapter> = package
         .spine
@@ -26,7 +26,8 @@ pub fn read(archive: &mut Archive) -> Result<(Book, Option<String>)> {
         .filter_map(|id| resolve(&package_path, package.files.get(id)?))
         .enumerate()
         .map(|(index, href)| Chapter {
-            title: titles.get(&href).cloned().unwrap_or_else(|| format!("Section {}", index + 1)),
+            title: contents.title(&href).cloned().unwrap_or_else(|| format!("Section {}", index + 1)),
+            name: contents.chapter(&href).cloned(),
             href,
         })
         .collect();

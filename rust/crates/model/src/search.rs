@@ -51,6 +51,8 @@ pub struct SearchHit {
     pub kind: DocumentKind,
     /// `None` is the file as a whole: its name, or the text in a picture.
     pub place: Option<Place>,
+    /// The book's own name for the chapter.
+    pub chapter: Option<String>,
     pub is_name: bool,
     pub snippet: String,
     /// The match in the snippet, in bytes.

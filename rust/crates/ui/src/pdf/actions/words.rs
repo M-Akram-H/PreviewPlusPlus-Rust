@@ -3,7 +3,7 @@
 use super::SelectedPage;
 use crate::{browser, pdf::viewer::Viewer, state::Stake};
 use leptos::{prelude::*, task::spawn_local};
-use model::{citation::quote, search::Place};
+use model::{citation::Source, search::Place};
 
 impl Viewer {
     pub fn copy_selection(self) {
@@ -16,7 +16,7 @@ impl Viewer {
     pub fn copy_with_source(self) {
         let pages = untrack(|| self.selected_text());
         let path = self.document.path.get_untracked();
-        let quote = |page: &SelectedPage| quote(&page.text, &path, Some(Place::Page(page.page)));
+        let quote = |page: &SelectedPage| Source::new(&path, Some(Place::Page(page.page))).quote(&page.text);
         browser::copy_text(&pages.iter().map(quote).collect::<Vec<_>>().join("\n\n"));
         self.app.tell("Copied as Markdown");
     }

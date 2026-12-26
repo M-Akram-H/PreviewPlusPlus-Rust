@@ -6,7 +6,7 @@ use crate::{
 };
 use leptos::{ev, prelude::*};
 use model::{
-    citation::quote,
+    citation::Source,
     pdf::{AnnotationShape, Figure, MarkupStyle},
     search::Place,
 };
@@ -47,7 +47,7 @@ pub fn Card(entry: Entry, viewer: Viewer) -> impl IntoView {
     let copy = move |()| {
         let path = viewer.document.path.get_untracked();
         if let Some(words) = words.get_value() {
-            browser::copy_text(&quote(&words, &path, Some(Place::Page(page))));
+            browser::copy_text(&Source::new(&path, Some(Place::Page(page))).quote(&words));
             viewer.app.tell("Copied as Markdown");
         }
     };

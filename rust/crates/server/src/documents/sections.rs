@@ -17,6 +17,8 @@ pub enum Section {
 
 pub struct Sections {
     pub sections: Vec<Section>,
+    /// The book's own names for its chapters.
+    pub names: Vec<Option<String>>,
     /// Some PDFs do not want their text to be copied.
     pub can_copy: bool,
 }
@@ -26,6 +28,7 @@ pub struct Sections {
 pub struct KnownText {
     /// Scanned pages have none.
     texts: Vec<Option<String>>,
+    names: Vec<Option<String>>,
     can_copy: bool,
     /// Under which the text of the scans is kept.
     version: model::document::FileVersion,
@@ -34,7 +37,7 @@ pub struct KnownText {
 impl Documents {
     pub(super) fn sections(&self, project: &Project, path: &str, kind: DocumentKind) -> Sections {
         let Ok(real) = project.folder.existing(path) else {
-            return Sections { sections: Vec::new(), can_copy: false };
+            return Sections { sections: Vec::new(), names: Vec::new(), can_copy: false };
         };
         let known = self.texts.get(&real, || read(project, path, &real, kind).unwrap_or_default());
         // Scans may have been recognised since the file was read.
@@ -44,7 +47,11 @@ impl Documents {
                 self.recognized.load(&known.version, page).map_or(Section::Scan, |lines| Section::Text(text_of(&lines)))
             }
         };
-        Sections { sections: known.texts.iter().enumerate().map(section).collect(), can_copy: known.can_copy }
+        Sections {
+            sections: known.texts.iter().enumerate().map(section).collect(),
+            names: known.names.clone(),
+            can_copy: known.can_copy,
+        }
     }
 
     /// The same without telling scans from empty pages.
@@ -63,15 +70,16 @@ fn read(project: &Project, path: &str, real: &Path, kind: DocumentKind) -> Optio
         let texts =
             (0..book.book.chapters.len()).map(|chapter| book.chapter_text(chapter).ok().or(Some(String::new())));
         let texts = texts.collect();
-        return Some(KnownText { texts, can_copy: true, ..KnownText::default() });
+        let names = book.book.chapters.into_iter().map(|chapter| chapter.name).collect();
+        return Some(KnownText { texts, names, can_copy: true, ..KnownText::default() });
     }
     let bytes = read_bytes(&project.folder, path).ok()?;
     let version = version_of(&bytes);
     if kind == DocumentKind::Image {
-        return Some(KnownText { texts: vec![None], can_copy: true, version });
+        return Some(KnownText { texts: vec![None], can_copy: true, version, ..KnownText::default() });
     }
     let file = PdfFile::open(Arc::new(bytes)).ok()?;
     let page = |page| Some(text_of(&file.text(page).unwrap_or_default())).filter(|text| !text.trim().is_empty());
     let texts = (0..file.page_count()).map(page).collect();
-    Some(KnownText { texts, can_copy: file.allows_copying(), version })
+    Some(KnownText { texts, can_copy: file.allows_copying(), version, ..KnownText::default() })
 }
