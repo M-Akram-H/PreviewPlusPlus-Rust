@@ -13,6 +13,7 @@ pub mod event;
 pub mod file;
 pub mod floating;
 pub mod font;
+pub mod highlights;
 pub mod link;
 pub mod markdown;
 pub mod name;

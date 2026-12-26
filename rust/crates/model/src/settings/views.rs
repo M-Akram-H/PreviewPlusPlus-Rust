@@ -25,6 +25,8 @@ pub struct ViewSettings {
     pub portrait_zoom: OpenZoom,
     pub landscape_zoom: OpenZoom,
     pub listed: Listed,
+    /// Whether "Highlights & Notes" lists those of all files. It is what was chosen last.
+    pub all_highlights: bool,
 }
 
 impl Default for ViewSettings {
@@ -42,6 +44,7 @@ impl Default for ViewSettings {
             portrait_zoom: OpenZoom::FitHeight,
             landscape_zoom: OpenZoom::FitHeight,
             listed: Listed::default(),
+            all_highlights: false,
         }
     }
 }

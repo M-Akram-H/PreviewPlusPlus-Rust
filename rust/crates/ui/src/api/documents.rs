@@ -9,6 +9,7 @@ use model::{
     ask::Excerpt,
     book::{Book, BookMark, BookMatch, BookMemory, BookState},
     file::{SaveText, SavedText, TextFile},
+    highlights::HighlightPart,
     link::{Graph, GraphPlaces, Mention},
     markdown::{RenderRequest, RenderedNote},
     search::{FindOptions, FindRequest},
@@ -53,6 +54,11 @@ impl Project {
     /// The text around a page or chapter, with room for `limit` characters.
     pub async fn excerpt(self, path: &str, place: usize, limit: usize) -> Result<Excerpt> {
         get(&format!("{}&place={place}&limit={limit}", self.about("excerpt", path))).await
+    }
+
+    /// The highlights and notes of all PDFs and books, from the file with this number on.
+    pub async fn highlights(self, from: usize) -> Result<HighlightPart> {
+        get(&self.at(&format!("highlights?from={from}"))).await
     }
 
     pub async fn graph(self) -> Result<Graph> {

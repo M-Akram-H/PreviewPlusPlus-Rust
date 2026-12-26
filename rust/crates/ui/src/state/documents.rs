@@ -17,6 +17,11 @@ pub enum Jump {
     Place(Place),
     /// Some words in a book.
     Passage(BookMatch),
+    /// Something that was marked in a book.
+    Mark {
+        chapter: usize,
+        id: Uuid,
+    },
     /// To where the reader of a book has been before.
     Back(Location),
     /// The id of a heading.

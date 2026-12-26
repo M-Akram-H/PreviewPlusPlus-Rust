@@ -11,12 +11,12 @@ use web_sys::{Element, HtmlElement};
 /// The row that the keys are on.
 const MARK: &str = "steered-to";
 
-/// Every element right inside of `list` is a row.
+/// Every element right inside of `list` is a row, except for headings.
 pub fn use_rows(app: App, list: NodeRef<html::Div>) {
     let cursor = StoredValue::new(None::<usize>);
     use_list(app.steering, move |key| {
         let Some(list) = list.get_untracked() else { return };
-        let rows = children(&list);
+        let rows = children(&list).into_iter().filter(|row| row.tag_name() != "H3").collect::<Vec<_>>();
         let current = cursor.get_value().filter(|row| *row < rows.len());
         if let Some(next) = key.step(current, rows.len()) {
             for (index, row) in rows.iter().enumerate() {

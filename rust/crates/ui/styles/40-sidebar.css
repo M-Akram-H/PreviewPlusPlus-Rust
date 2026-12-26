@@ -422,6 +422,103 @@
   font-size: 12px;
 }
 
+/* Highlights and notes of all files. */
+.notes-scope {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 9px 12px 0;
+}
+
+.notes-scope button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 8px;
+  background: none;
+  color: var(--label);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.notes-scope button:hover {
+  background: var(--fill);
+}
+
+.notes-scope button.active {
+  background: var(--selected);
+  color: var(--tint-label);
+  font-weight: 500;
+}
+
+.notes-scope .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.notes-search {
+  flex: none;
+  padding: 0 10px 9px;
+}
+
+.notes-search input {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.space-header .notes-clear {
+  padding: 0;
+  background: none;
+  color: var(--system-accent);
+  font-size: 10px;
+}
+
+.notes-left-out {
+  display: grid;
+  flex: none;
+  gap: 3px;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.cards-file {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 2px 0;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cards-file > :first-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cards-file .count {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.card.chosen {
+  box-shadow: inset 0 0 0 1.5px var(--system-accent);
+}
+
+/* Those out of sight cost nothing. */
+.cards.everywhere .card {
+  contain-intrinsic-size: auto 62px;
+  content-visibility: auto;
+}
+
 .outline-row {
   display: flex;
   align-items: center;

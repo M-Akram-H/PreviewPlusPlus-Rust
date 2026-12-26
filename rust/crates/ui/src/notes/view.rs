@@ -153,7 +153,7 @@ fn follow_jumps(editor: Editor, mode: Memo<MarkdownMode>) {
                 }
                 Jump::Place(Place::Line(line)) => editor.go_to_line(line),
                 Jump::Top(line) => scroll_to_line(editor, line),
-                Jump::Place(_) | Jump::Passage(_) | Jump::Back(_) => {}
+                Jump::Place(_) | Jump::Passage(_) | Jump::Mark { .. } | Jump::Back(_) => {}
             },
             std::time::Duration::from_millis(150),
         );

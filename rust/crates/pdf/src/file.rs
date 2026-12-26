@@ -1,14 +1,17 @@
 //! An opened PDF.
 
 use crate::{
-    PageImage, PdfError, RenderOptions, Result, annotations,
+    PageImage, PdfError, RenderOptions, Result, annotations, highlights,
     navigation::{labels, links, outline},
     render,
     space::PageSpace,
     text,
 };
 use hayro::hayro_syntax::{LoadPdfError, Pdf, page::Page};
-use model::pdf::{Annotation, OutlineItem, PageLink, PageSize, TextLine};
+use model::{
+    highlights::Highlight,
+    pdf::{Annotation, OutlineItem, PageLink, PageSize, TextLine},
+};
 use std::sync::Arc;
 
 /// Cheap to share between threads: the bytes are never modified.
@@ -51,6 +54,11 @@ impl PdfFile {
 
     pub fn annotations(&self) -> Result<Vec<Annotation>> {
         annotations::read_all(&self.document()?, &self.spaces())
+    }
+
+    /// Everything that was marked or written, with its words.
+    pub fn highlights(&self) -> Result<Vec<Highlight>> {
+        highlights::read(self)
     }
 
     /// The whole picture of a picture annotation.

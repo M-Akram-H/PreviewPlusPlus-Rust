@@ -11,6 +11,7 @@ use axum::{
 use epub::EpubFile;
 use model::{
     book::{Book, BookMark, BookMatch, BookMemory, BookState},
+    event::ServerEvent,
     search::FindOptions,
 };
 use serde::Deserialize;
@@ -91,8 +92,12 @@ pub async fn save_mark(
     Query(at): Query<At>,
     Json(mark): Json<BookMark>,
 ) -> Result<Json<()>> {
-    in_project(app, id, move |app, project| Ok(Json(app.store.save_book_mark(&known(project, &at.path)?, &mark)?)))
-        .await
+    in_project(app, id, move |app, project| {
+        app.store.save_book_mark(&known(project, &at.path)?, &mark)?;
+        app.announce(ServerEvent::BookMarksChanged);
+        Ok(Json(()))
+    })
+    .await
 }
 
 #[derive(Deserialize)]
@@ -101,7 +106,12 @@ pub struct MarkId {
 }
 
 pub async fn delete_mark(State(app): Shared, Path(id): Path<Uuid>, Query(mark): Query<MarkId>) -> Result<Json<()>> {
-    in_project(app, id, move |app, _| Ok(Json(app.store.delete_book_mark(mark.id)?))).await
+    in_project(app, id, move |app, _| {
+        app.store.delete_book_mark(mark.id)?;
+        app.announce(ServerEvent::BookMarksChanged);
+        Ok(Json(()))
+    })
+    .await
 }
 
 /// The same book is the same one in every workspace.

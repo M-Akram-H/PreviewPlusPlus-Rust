@@ -2,33 +2,42 @@
 
 mod excerpt;
 mod exports;
+mod file_cache;
 mod foreign;
+mod highlights;
 mod history;
+mod in_parallel;
 mod pdf_cache;
 mod pdf_editing;
 mod recognized;
 mod recognizing;
 mod search;
 mod sections;
-mod text_cache;
 mod without;
 
 pub use excerpt::excerpt;
+pub use highlights::highlights;
 pub use history::Direction;
 pub use search::search;
 
+use file_cache::FileCache;
 use foreign::Foreign;
+use highlights::MarkedPdf;
 use history::Histories;
 use pdf_cache::PdfCache;
 use recognized::Recognized;
+use sections::KnownText;
 use std::{path::PathBuf, sync::Mutex};
-use text_cache::TextCache;
 use without::Reduced;
 
 pub struct Documents {
     pdfs: PdfCache,
     reduced: Reduced,
-    texts: TextCache,
+    texts: FileCache<KnownText>,
+    /// Nothing for one that is locked or cannot be read.
+    marked: FileCache<Option<MarkedPdf>>,
+    /// What books call their chapters.
+    chapters: FileCache<Vec<Option<String>>>,
     foreign: Foreign,
     histories: Mutex<Histories>,
     pub recognized: Recognized,
@@ -39,7 +48,9 @@ impl Documents {
         Self {
             pdfs: PdfCache::default(),
             reduced: Reduced::default(),
-            texts: TextCache::default(),
+            texts: FileCache::default(),
+            marked: FileCache::default(),
+            chapters: FileCache::default(),
             foreign: Foreign::default(),
             histories: Mutex::default(),
             recognized: Recognized::new(recognized),

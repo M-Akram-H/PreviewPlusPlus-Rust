@@ -12,6 +12,7 @@ pub mod edit;
 mod error;
 mod file;
 mod handout;
+mod highlights;
 pub mod markdown;
 mod navigation;
 mod pages;

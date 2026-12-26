@@ -19,6 +19,9 @@ impl BookDocument {
             match self.app.take_jump(self.pane) {
                 Some(Jump::Place(Place::Chapter(chapter))) if self.has_chapter(chapter) => self.enter(chapter, None),
                 Some(Jump::Passage(passage)) if self.has_chapter(passage.chapter) => self.open_passage(passage),
+                Some(Jump::Mark { chapter, id }) if self.has_chapter(chapter) => {
+                    self.enter(chapter, Some(Goal::Mark(id)));
+                }
                 Some(Jump::Back(Location { place, spot, .. })) => self.return_to(place, spot.unwrap_or_default()),
                 Some(Jump::Match { hit, .. }) => {
                     if let Some(Place::Chapter(chapter)) = hit.place {

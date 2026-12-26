@@ -13,44 +13,47 @@ const BASELINE_DRIFT: f64 = 0.45;
 
 pub fn lines(glyphs: &[PlacedGlyph]) -> Vec<TextLine> {
     let mut lines: Vec<TextLine> = Vec::new();
-    let mut words: Vec<Word> = Vec::new();
-    let mut previous: Option<&PlacedGlyph> = None;
-    let mut after_space = false;
-
-    for glyph in glyphs {
-        if glyph.text.trim().is_empty() {
-            after_space = true;
-            continue;
-        }
-        let step = previous.map_or(Step::NewLine, |previous| step(previous, glyph));
-        match (step, words.last_mut()) {
-            (Step::SameWord, Some(word)) if !after_space => {
-                word.text.push_str(&glyph.text);
-                word.bounds = word.bounds.union(&glyph.bounds);
+    for (step, PlacedGlyph { text, bounds, .. }) in steps(glyphs) {
+        let word = || Word { text: text.clone(), bounds: *bounds };
+        let line = lines.last_mut().filter(|_| step != Step::NewLine);
+        match line.map(|line| &mut line.words) {
+            None => lines.push(TextLine { words: vec![word()] }),
+            Some(words) if step == Step::NewWord => words.push(word()),
+            Some(words) => {
+                if let Some(last) = words.last_mut() {
+                    last.text.push_str(text);
+                    last.bounds = last.bounds.union(bounds);
+                }
             }
-            (Step::NewLine, _) => {
-                finish(&mut words, &mut lines);
-                words.push(Word { text: glyph.text.clone(), bounds: glyph.bounds });
-            }
-            _ => words.push(Word { text: glyph.text.clone(), bounds: glyph.bounds }),
         }
-        previous = Some(glyph);
-        after_space = false;
     }
-    finish(&mut words, &mut lines);
     lines
 }
 
-fn finish(words: &mut Vec<Word>, lines: &mut Vec<TextLine>) {
-    if !words.is_empty() {
-        lines.push(TextLine { words: std::mem::take(words) });
-    }
-}
-
-enum Step {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
     SameWord,
     NewWord,
     NewLine,
+}
+
+/// Every glyph that can be seen, and whether a new word or line starts with it.
+pub fn steps(glyphs: &[PlacedGlyph]) -> impl Iterator<Item = (Step, &PlacedGlyph)> {
+    let mut previous: Option<&PlacedGlyph> = None;
+    let mut after_space = false;
+    glyphs.iter().filter_map(move |glyph| {
+        if glyph.text.trim().is_empty() {
+            after_space = true;
+            return None;
+        }
+        let step = match previous.map_or(Step::NewLine, |previous| step(previous, glyph)) {
+            Step::SameWord if after_space => Step::NewWord,
+            step => step,
+        };
+        previous = Some(glyph);
+        after_space = false;
+        Some((step, glyph))
+    })
 }
 
 fn step(previous: &PlacedGlyph, next: &PlacedGlyph) -> Step {

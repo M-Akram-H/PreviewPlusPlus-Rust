@@ -85,7 +85,7 @@ pub fn WorkspaceRow(number: usize, workspace: Workspace, list: List) -> impl Int
             <Show when=shows_groups>
                 <div class="switcher-groups">
                     {move || groups.get().into_iter().map(|group| view! { <GroupRow group list /> }).collect_view()}
-                    {move || pods.get().into_iter().map(|pod| view! { <PodRow pod workspace=id list /> }).collect_view()}
+                    {move || pods.get().into_iter().map(|pod| view! { <PodRow pod workspace=id color list /> }).collect_view()}
                 </div>
             </Show>
         </div>

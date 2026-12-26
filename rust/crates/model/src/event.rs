@@ -17,6 +17,8 @@ pub enum ServerEvent {
     FileMoved { from: String, to: String },
     /// Links in these files lead to the new place of something that was moved. The paths are absolute.
     LinksChanged { files: Vec<String> },
+    /// Something was marked in a book, or is no longer. Books are not changed for that, so it is no change of a file.
+    BookMarksChanged,
     /// Asks one window to show a workspace or group, because it is the right one for it.
     Show { window: Uuid, place: Uuid },
     /// Asks what a new PDF in this folder should look like. Without a window, the first one does.

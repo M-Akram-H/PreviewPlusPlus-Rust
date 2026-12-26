@@ -4,12 +4,12 @@ use crate::{
     widgets::{Glyph, Icon},
 };
 use leptos::{prelude::*, task::spawn_local};
-use model::{address::native, pod::Pod};
+use model::{address::native, pod::Pod, workspace::WorkspaceColor};
 use uuid::Uuid;
 
 /// A Pod below its workspace. A click shows it in the list of files.
 #[component]
-pub fn PodRow(pod: Pod, workspace: Uuid, list: List) -> impl IntoView {
+pub fn PodRow(pod: Pod, workspace: Uuid, color: WorkspaceColor, list: List) -> impl IntoView {
     let app = use_app();
     let (name, folder) = (pod.name.clone(), native(&pod.folder));
     let show = move |_| {
@@ -18,7 +18,7 @@ pub fn PodRow(pod: Pod, workspace: Uuid, list: List) -> impl IntoView {
     };
     view! {
         <button type="button" class="switcher-row group" title=folder on:click=show>
-            <span class="group-sign pod-sign" role="img" aria-label="Pod"><Icon glyph=Glyph::Pod /></span>
+            <span class="group-sign pod-sign" role="img" aria-label="Pod" style:color=color.css()><Icon glyph=Glyph::Pod /></span>
             <span class="switcher-name"><strong>{name}</strong></span>
         </button>
     }

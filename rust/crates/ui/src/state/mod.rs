@@ -14,6 +14,7 @@ mod floating;
 mod fonts;
 mod frame;
 mod groups;
+mod highlights;
 mod holds;
 mod importing;
 mod islands;
@@ -47,6 +48,7 @@ pub use documents::Jump;
 pub use drafts::Draft;
 pub use floating::FloatingDocuments;
 pub use fonts::Fonts;
+pub use highlights::{ListedFile, Shown, matching};
 pub use holds::Stake;
 pub use islands::Side;
 pub use notices::Notice;
@@ -65,6 +67,7 @@ use crate::{
     tour::Step,
 };
 use chosen::Chosen;
+use highlights::Highlights;
 use islands::Islands;
 use leptos::prelude::*;
 use model::{
@@ -169,6 +172,8 @@ pub struct App {
     pub steering: Steering,
     /// The files that are chosen in the left island.
     pub chosen: RwSignal<Chosen>,
+    /// The highlights and notes of all files.
+    pub highlights: Highlights,
     /// What went to the trash and can come back.
     trashings: RwSignal<Vec<Trashing>>,
     floating: FloatingDocuments,

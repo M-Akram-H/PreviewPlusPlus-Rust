@@ -1,6 +1,7 @@
 use super::window;
 use super::{
-    App, FloatingDocuments, Overlay, Terminals, countdown, fonts::Fonts, islands::Islands, signatures::Signatures,
+    App, FloatingDocuments, Overlay, Terminals, countdown, fonts::Fonts, highlights::Highlights, islands::Islands,
+    signatures::Signatures,
 };
 use crate::{
     api,
@@ -79,6 +80,7 @@ impl App {
             window_size: browser::window_size(),
             terminals: Terminals::new(),
             steering: Steering::new(),
+            highlights: Highlights::new(),
             trashings: RwSignal::new(Vec::new()),
             chosen: RwSignal::default(),
             floating: FloatingDocuments::new(),
@@ -231,6 +233,7 @@ impl App {
                 Ok(ServerEvent::Follow { window, place, followed }) if window == self.window => {
                     self.follow_floating(place, followed).await;
                 }
+                Ok(ServerEvent::BookMarksChanged) => self.highlights.changed(),
                 Ok(ServerEvent::WorkspacesChanged) => self.workspaces_changed().await,
                 Ok(ServerEvent::ClosedWindowsChanged) => self.refresh_closed_window().await,
                 Ok(ServerEvent::SettingsChanged { window }) if window != self.window => {

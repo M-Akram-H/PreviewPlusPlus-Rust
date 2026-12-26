@@ -2,7 +2,7 @@
 
 mod matches;
 
-use super::{Documents, recognizing::text_of, sections::Section};
+use super::{Documents, in_parallel::in_parallel, recognizing::text_of, sections::Section};
 use crate::{error::Result, projects::Project};
 use find::Pattern;
 use library::read_words;
@@ -12,14 +12,6 @@ use model::{
     file::file_name,
     name::natural_order,
     search::{MOST_HITS, Place, Scan, SearchHit, SearchResults, SearchStage},
-};
-use std::{
-    num::NonZero,
-    sync::{
-        Mutex, PoisonError,
-        atomic::{AtomicUsize, Ordering},
-    },
-    thread,
 };
 
 pub fn search(
@@ -40,45 +32,24 @@ pub fn search(
         _ => kind.is_none_or(|kind| *known == kind),
     });
     files.sort_by(|(a, _), (b, _)| natural_order(file_name(a), file_name(b)).then_with(|| natural_order(a, b)));
-    let mut results = in_parallel(&files, |(path, kind)| {
-        if *stage == SearchStage::Names {
-            SearchResults { hits: matches::in_name(pattern, path, *kind).into_iter().collect(), scans: Vec::new() }
-        } else {
-            search_file(documents, project, pattern, path, *kind)
-        }
-    });
+    let found = in_parallel(
+        &files,
+        |_| true,
+        |(path, kind)| {
+            if *stage == SearchStage::Names {
+                SearchResults { hits: matches::in_name(pattern, path, *kind).into_iter().collect(), scans: Vec::new() }
+            } else {
+                search_file(documents, project, pattern, path, *kind)
+            }
+        },
+    );
+    let mut results = SearchResults::default();
+    for SearchResults { hits, scans } in found {
+        results.hits.extend(hits);
+        results.scans.extend(scans);
+    }
     results.hits.truncate(MOST_HITS);
     Ok(results)
-}
-
-/// Looks at many files at once and puts what was found into their order.
-fn in_parallel<T: Sync>(files: &[T], look: impl Fn(&T) -> SearchResults + Sync) -> SearchResults {
-    let next = AtomicUsize::new(0);
-    let found: Mutex<Vec<(usize, SearchResults)>> = Mutex::default();
-    let workers = thread::available_parallelism().map_or(2, NonZero::get).min(files.len().max(1));
-    thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| {
-                while let Some((index, file)) = {
-                    let index = next.fetch_add(1, Ordering::Relaxed);
-                    files.get(index).map(|file| (index, file))
-                } {
-                    let results = look(file);
-                    if results != SearchResults::default() {
-                        found.lock().unwrap_or_else(PoisonError::into_inner).push((index, results));
-                    }
-                }
-            });
-        }
-    });
-    let mut found = found.into_inner().unwrap_or_else(PoisonError::into_inner);
-    found.sort_by_key(|(index, _)| *index);
-    let mut all = SearchResults::default();
-    for (_, results) in found {
-        all.hits.extend(results.hits);
-        all.scans.extend(results.scans);
-    }
-    all
 }
 
 /// Files that cannot be read simply have no hits.

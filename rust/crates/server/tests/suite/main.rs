@@ -7,6 +7,7 @@ mod files;
 mod floating;
 mod formats;
 mod groups;
+mod highlighted;
 mod notes;
 mod pdfs;
 mod pods;

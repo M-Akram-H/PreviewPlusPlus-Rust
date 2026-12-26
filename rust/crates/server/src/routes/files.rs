@@ -18,6 +18,7 @@ use model::{
     document::{DocumentKind, StatusTag, tagged_name},
     event::ServerEvent,
     file::{FileNode, FileOperation, FileOperationResult, file_name},
+    highlights::HighlightPart,
     link::LinkUpdate,
     pdf::PageStyle,
     search::{SearchRequest, SearchResults},
@@ -192,6 +193,24 @@ pub struct Around {
 pub async fn excerpt(State(app): Shared, Path(id): Path<Uuid>, Query(around): Query<Around>) -> Result<Json<Excerpt>> {
     in_project(app, id, move |app, project| {
         Ok(Json(documents::excerpt(&app.documents, project, &around.path, around.place, around.limit)?))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct From {
+    /// The number of files that the parts before have covered.
+    from: usize,
+}
+
+/// A part of the highlights and notes of all PDFs and books.
+pub async fn highlights(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Query(part): Query<From>,
+) -> Result<Json<HighlightPart>> {
+    in_project(app, id, move |app, project| {
+        Ok(Json(documents::highlights(&app.documents, &app.store, project, part.from)?))
     })
     .await
 }

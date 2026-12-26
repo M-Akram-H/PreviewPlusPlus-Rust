@@ -39,7 +39,7 @@ impl Documents {
         let Ok(real) = project.folder.existing(path) else {
             return Sections { sections: Vec::new(), names: Vec::new(), can_copy: false };
         };
-        let known = self.texts.get(&real, || read(project, path, &real, kind).unwrap_or_default());
+        let known = self.texts.get(&real, || read(project, path, &real, kind).unwrap_or_default()).unwrap_or_default();
         // Scans may have been recognised since the file was read.
         let section = |(page, text): (usize, &Option<String>)| match text {
             Some(text) => Section::Text(text.clone()),

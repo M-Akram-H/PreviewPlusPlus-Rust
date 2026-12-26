@@ -144,6 +144,7 @@ fn workspace_routes() -> Router<Arc<App>> {
         .route("/graph/places", get(links::graph_places).put(links::save_graph_places))
         .route("/search", post(files::search))
         .route("/excerpt", get(files::excerpt))
+        .route("/highlights", get(files::highlights))
         .route("/pdf/info", get(pdfs::info))
         .route("/pdf/page", get(pdfs::page))
         .route("/pdf/text", get(pdfs::text))
