@@ -1,5 +1,5 @@
 Name:           previewplusplus
-Version:        0.5.1
+Version:        0.5.2
 Release:        1%{?dist}
 Summary:        Read and annotate PDFs, and write linked notes next to them
 # Ours first, then those of the libraries. Their texts are in THIRD-PARTY-LICENSES.txt.
@@ -66,6 +66,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 %{_prefix}/lib/sushi/plugins-1/previewplusplus.js
 
 %changelog
+* Sat Dec 26 2026 Preview++ contributors - 0.5.2-1
+- Asks whether to go on after a crash, and brings back the windows
+- Saves what is being written at least every two seconds
+- Keeps documents inside the window when they are zoomed out
+- Keeps the place when switching between Edit and Read Only
+
 * Sat Dec 26 2026 Preview++ contributors - 0.5.1-1
 - Keeps pages and pictures on the screen while they are zoomed, without flickering
 - Scrolls and types smoothly in long programs and notes, also on slow computers
