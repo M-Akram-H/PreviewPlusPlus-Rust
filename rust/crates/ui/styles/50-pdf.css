@@ -58,11 +58,6 @@
   background: var(--sheet);
 }
 
-/* Otherwise the two scroll bars take each other the room that would make them unnecessary. */
-.pages.fits {
-  overflow-x: hidden;
-}
-
 /* Dragging draws here, so it cannot scroll as well. */
 .pages.drawing {
   touch-action: none;

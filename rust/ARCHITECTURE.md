@@ -150,6 +150,9 @@ way they are because of that:
   the same time would show an empty page for a moment. So the content only shifts in its place while the wheel
   turns. The area scrolls after a rest, under a still copy of what is on the screen. How long that takes is
   counted in painted frames: a fixed time is too short when the computer is busy.
+- **Scroll bars** of what can be zoomed are drawn by the app (`ui/src/widgets/scroll_bar.rs`). They follow the size of
+  the document in the same frame, as in Chromium's PDF viewer. Those of the web view only know the size after the rest.
+  Until then, the stage takes the wheel as well, with the same slowing down (`glide.rs`), and stops at the ends.
 - **Pages of a PDF** stay on the screen while they are zoomed. `ui/src/pdf/sharpness.rs` lets the picture that is
   there grow, and fetches a sharp one when the size rests. New pages begin with a small picture.
 - **Line numbers of code** are one column, not one for each line (`ui/src/notes/editor/gutter.rs`). Thousands of

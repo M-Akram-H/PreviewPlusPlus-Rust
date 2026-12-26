@@ -10,7 +10,7 @@ use crate::{
     api::Project,
     browser::{capture_pointer, copy_text, pointer, pointer_in, zoomed},
     state::App,
-    widgets::{Glyph, Icon, OnStage, PopupAt},
+    widgets::{Glyph, Icon, OnStage, PopupAt, StageFrame},
 };
 use leptos::{ev, prelude::*};
 use model::{
@@ -84,6 +84,8 @@ fn Pages(embedded: Embedded) -> impl IntoView {
             event.stop_propagation();
             let at = embedded.viewport.get_untracked().map(|pages| pointer_in(&pages, &event));
             embedded.zoom_by(zoomed(&event), at);
+        } else {
+            embedded.turned(&event);
         }
     };
     let key = move |event: ev::KeyboardEvent| {
@@ -94,25 +96,27 @@ fn Pages(embedded: Embedded) -> impl IntoView {
         }
     };
     view! {
-        <div
-            class="embedded-pages"
-            tabindex="0"
-            node_ref=embedded.viewport
-            on:scroll=move |_| embedded.scrolled()
-            on:wheel=turn
-            on:keydown=key
-            on:pointerdown=move |event| dragged.set_value(embedded.press(&event))
-            on:pointermove=move |event| if let Some(from) = dragged.get_value() { embedded.drag(from, &event) }
-            on:pointerup=move |_| dragged.set_value(None)
-            on:pointercancel=move |_| dragged.set_value(None)
-            on:click=move |event| embedded.click(&event)
-        >
-            <OnStage stage=embedded.stage>
-                <For each=move || visible.get() key=|index| *index let(index)>
-                    <EmbeddedPage index embedded />
-                </For>
-            </OnStage>
-        </div>
+        <StageFrame stage=embedded.stage go=Callback::new(move |place| embedded.scroll_to(place))>
+            <div
+                class="embedded-pages"
+                tabindex="0"
+                node_ref=embedded.viewport
+                on:scroll=move |_| embedded.scrolled()
+                on:wheel=turn
+                on:keydown=key
+                on:pointerdown=move |event| dragged.set_value(embedded.press(&event))
+                on:pointermove=move |event| if let Some(from) = dragged.get_value() { embedded.drag(from, &event) }
+                on:pointerup=move |_| dragged.set_value(None)
+                on:pointercancel=move |_| dragged.set_value(None)
+                on:click=move |event| embedded.click(&event)
+            >
+                <OnStage stage=embedded.stage>
+                    <For each=move || visible.get() key=|index| *index let(index)>
+                        <EmbeddedPage index embedded />
+                    </For>
+                </OnStage>
+            </div>
+        </StageFrame>
     }
 }
 

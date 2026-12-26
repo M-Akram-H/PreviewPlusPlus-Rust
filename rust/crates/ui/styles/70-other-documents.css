@@ -10,8 +10,11 @@
   flex: 1;
   place-items: safe center;
   min-height: 0;
-  margin-top: var(--pills-height);
   overflow: auto;
+}
+
+.picture > .stage-frame {
+  margin-top: var(--pills-height);
 }
 
 .picture-area .stage-sheet {

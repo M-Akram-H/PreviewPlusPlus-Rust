@@ -226,6 +226,17 @@ impl Embedded {
         }
     }
 
+    /// Called when the wheel turns to scroll.
+    pub fn turned(self, event: &web_sys::WheelEvent) {
+        self.stage.turned(event, move || self.moved());
+    }
+
+    /// Goes to a place on the pages, as the scroll bars ask for.
+    pub fn scroll_to(self, place: (f64, f64)) {
+        self.stage.go_to(place);
+        self.moved();
+    }
+
     fn moved(self) {
         let ((left, top), width) = (self.stage.place(), self.size.get_untracked().0);
         self.layout.with_untracked(|layout| {

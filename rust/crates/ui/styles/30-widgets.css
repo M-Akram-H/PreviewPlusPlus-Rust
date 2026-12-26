@@ -328,9 +328,63 @@
   text-align: center;
 }
 
+/* As thin as the bars of the web view, but the clear border around the thumb can be grabbed as well. The thumb is
+   painted in the bar. In a layer of its own it would first move and only then get its new length. */
+.scroll-bar {
+  position: absolute;
+  isolation: isolate;
+  inset: 0 0 0 auto;
+  width: 10px;
+}
+
+.scroll-bar.across {
+  inset: auto 0 0;
+  width: auto;
+  height: 10px;
+}
+
+.scroll-bar > div {
+  position: absolute;
+  box-sizing: border-box;
+  width: 100%;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--faint) content-box;
+  touch-action: none;
+}
+
+.scroll-bar.across > div {
+  height: 100%;
+}
+
+.scroll-bar > div:hover {
+  background-color: var(--muted);
+}
+
+/* A scrolling area with bars that keep up with its size. Its own ones do not. */
+.stage-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage-frame > :first-child {
+  scrollbar-width: none;
+}
+
+.stage-frame > :first-child::-webkit-scrollbar {
+  display: none;
+}
+
+.stage-bars {
+  display: contents;
+}
+
 /* What lies in a scrolling area. While its size changes, it is shifted instead of scrolled. */
-/* Small content has the whole view. The numbers from the program must not say so: they would be a little off, or
-   from before a scroll bar came, and then the scroll bars and the size would change each other for ever. */
+/* Small content has the whole view. The numbers from the program must not say so: they would be a little off. */
 .stage-room,
 .stage-sheet {
   min-width: 100%;

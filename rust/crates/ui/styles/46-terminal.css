@@ -170,25 +170,6 @@
   white-space: pre;
 }
 
-.terminal-scrollbar {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 10px;
-}
-
-.terminal-scrollbar > div {
-  position: absolute;
-  right: 2px;
-  width: 6px;
-  border-radius: 3px;
-  background: var(--faint);
-  touch-action: none;
-}
-
-.terminal-scrollbar > div:hover {
-  background: var(--muted);
-}
-
 .terminal-failure {
   position: absolute;
   inset: 0;

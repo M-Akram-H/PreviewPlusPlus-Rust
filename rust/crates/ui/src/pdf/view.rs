@@ -17,7 +17,7 @@ use crate::{
     browser::{self, closest},
     find::FindBar,
     state::{OpenDocument, use_app},
-    widgets::{Glyph, OnStage, Unavailable},
+    widgets::{Glyph, OnStage, StageFrame, Unavailable},
 };
 use leptos::{ev, prelude::*};
 use model::file::file_name;
@@ -67,6 +67,8 @@ pub fn PdfView(pane: Uuid) -> impl IntoView {
             let by = browser::zoomed(&event) - 1.0;
             let at = viewer.container.get_untracked().map(|pages| browser::pointer_in(&pages, &event));
             viewer.zoom_by(untrack(|| viewer.zoom_factor()) * by, at);
+        } else {
+            viewer.turned(&event);
         }
     };
     let cursor = Memo::new(move |_| viewer.hover.with(|hover| hover.cursor));
@@ -84,33 +86,34 @@ pub fn PdfView(pane: Uuid) -> impl IntoView {
                     </Unavailable>
                 }
             })}
-            <div
-                class="pages"
-                class:drawing=move || !matches!(viewer.tool.get(), None | Some(Tool::Markup(_)))
-                class:fits=move || viewer.stage.room().0 <= viewer.size.get().0 + 0.5
-                style:cursor=cursor
-                tabindex="0"
-                node_ref=viewer.container
-                on:scroll=move |_| viewer.scrolled()
-                on:wheel=on_wheel
-                on:pointerdown=move |event| viewer.pointer_down(event)
-                on:mousedown=move |event| viewer.mouse_down(event)
-                on:pointermove=move |event| viewer.pointer_move(event)
-                on:pointerup=move |event| viewer.pointer_up(event)
-                on:pointercancel=move |_| { viewer.cancel_gesture(); }
-                on:pointerleave=move |_| viewer.pointer_leave()
-                on:dblclick=move |event| viewer.double_click(event)
-                on:contextmenu=move |event| menu.open(viewer, event)
-                on:dragover=move |event| event.prevent_default()
-                on:drop=move |event| viewer.drop_files(&event)
-            >
-                <OnStage stage=viewer.stage>
-                    <For each=move || visible.get() key=|index| *index let(index)>
-                        <PageView index viewer />
-                    </For>
-                    <Follower viewer />
-                </OnStage>
-            </div>
+            <StageFrame stage=viewer.stage go=Callback::new(move |place| viewer.scroll_to(place))>
+                <div
+                    class="pages"
+                    class:drawing=move || !matches!(viewer.tool.get(), None | Some(Tool::Markup(_)))
+                    style:cursor=cursor
+                    tabindex="0"
+                    node_ref=viewer.container
+                    on:scroll=move |_| viewer.scrolled()
+                    on:wheel=on_wheel
+                    on:pointerdown=move |event| viewer.pointer_down(event)
+                    on:mousedown=move |event| viewer.mouse_down(event)
+                    on:pointermove=move |event| viewer.pointer_move(event)
+                    on:pointerup=move |event| viewer.pointer_up(event)
+                    on:pointercancel=move |_| { viewer.cancel_gesture(); }
+                    on:pointerleave=move |_| viewer.pointer_leave()
+                    on:dblclick=move |event| viewer.double_click(event)
+                    on:contextmenu=move |event| menu.open(viewer, event)
+                    on:dragover=move |event| event.prevent_default()
+                    on:drop=move |event| viewer.drop_files(&event)
+                >
+                    <OnStage stage=viewer.stage>
+                        <For each=move || visible.get() key=|index| *index let(index)>
+                            <PageView index viewer />
+                        </For>
+                        <Follower viewer />
+                    </OnStage>
+                </div>
+            </StageFrame>
             <PageContextMenu viewer menu />
             <BoxPanel viewer />
             <RedactionBar viewer />

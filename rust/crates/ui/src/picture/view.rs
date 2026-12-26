@@ -3,7 +3,7 @@ use crate::{
     browser,
     find::FindBar,
     state::{Jump, OpenDocument, use_app},
-    widgets::{Glyph, Icon, OnStage},
+    widgets::{Glyph, Icon, OnStage, StageFrame},
 };
 use leptos::{ev, html, prelude::*};
 use model::file::file_name;
@@ -59,35 +59,39 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
             let factor = untrack(|| picture.factor());
             let at = picture.area.get_untracked().map(|area| browser::pointer_in(&area, &event));
             picture.zoom_by(factor * (browser::zoomed(&event) - 1.0), at);
+        } else {
+            picture.stage.turned(&event, || {});
         }
     };
     view! {
         <div class="picture">
             <FindBar find=picture.find step=move |by| picture.step_match(by) />
-            <div
-                class="picture-area"
-                node_ref=picture.area
-                on:scroll=move |_| { picture.stage.scrolled(); }
-                on:wheel=on_wheel
-            >
-                <Show when=move || !is_broken.get() fallback=move || view! { <Broken path /> }>
-                    <OnStage stage=picture.stage>
-                        <div class="picture-frame" style=frame>
-                            <div class="picture-sheet" style=own>
-                                <img
-                                    src=source
-                                    alt=path
-                                    draggable="false"
-                                    node_ref=image
-                                    on:load=loaded
-                                    on:error=move |_| is_broken.set(true)
-                                />
-                                <PictureText picture />
+            <StageFrame stage=picture.stage go=Callback::new(move |place| picture.stage.go_to(place))>
+                <div
+                    class="picture-area"
+                    node_ref=picture.area
+                    on:scroll=move |_| { picture.stage.scrolled(); }
+                    on:wheel=on_wheel
+                >
+                    <Show when=move || !is_broken.get() fallback=move || view! { <Broken path /> }>
+                        <OnStage stage=picture.stage>
+                            <div class="picture-frame" style=frame>
+                                <div class="picture-sheet" style=own>
+                                    <img
+                                        src=source
+                                        alt=path
+                                        draggable="false"
+                                        node_ref=image
+                                        on:load=loaded
+                                        on:error=move |_| is_broken.set(true)
+                                    />
+                                    <PictureText picture />
+                                </div>
                             </div>
-                        </div>
-                    </OnStage>
-                </Show>
-            </div>
+                        </OnStage>
+                    </Show>
+                </div>
+            </StageFrame>
             <InfoPill picture version />
         </div>
     }

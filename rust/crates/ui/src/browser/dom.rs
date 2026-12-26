@@ -164,6 +164,14 @@ pub fn zoomed(event: &web_sys::WheelEvent) -> f64 {
     zoom_for(event.delta_y())
 }
 
+/// How far to scroll when the wheel is turned, to the right and down.
+pub fn turned_by(event: &web_sys::WheelEvent) -> (f64, f64) {
+    // Firefox counts in lines.
+    let unit = if event.delta_mode() == web_sys::WheelEvent::DOM_DELTA_PIXEL { 1.0 } else { 24.0 };
+    let (right, down) = (event.delta_x() * unit, event.delta_y() * unit);
+    if event.shift_key() && right == 0.0 { (down, 0.0) } else { (right, down) }
+}
+
 fn zoom_for(delta: f64) -> f64 {
     (-delta / 500.0).clamp(-0.2, 0.2).exp()
 }
