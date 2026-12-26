@@ -6,7 +6,7 @@
 mod entry;
 mod list;
 
-use super::{SpaceEmpty, SpaceHeader};
+use super::{COPY, SpaceEmpty, SpaceHeader};
 use crate::{
     browser::folded,
     state::{App, Shown, matching, use_app},
@@ -54,13 +54,13 @@ fn Header(app: App, shown: Memo<Arc<Vec<Shown>>>) -> impl IntoView {
     let count =
         Signal::derive(move || (chosen.get() == 0).then(|| shown.with(|files| files.iter().map(Shown::count).sum())));
     let can_copy = move || shown.with(|files| files.iter().any(|file| file.file.file.can_copy));
-    let label = Signal::derive(move || {
-        if chosen.get() == 0 {
-            "Copy visible highlights and notes with sources. Ctrl-click entries to copy only those."
+    let detail = Signal::derive(move || {
+        let text = if chosen.get() == 0 {
+            "Copies the ones shown, with their sources. Ctrl-click entries to copy only those."
         } else {
-            "Copy selected highlights and notes with sources"
-        }
-        .to_owned()
+            "Copies the selected ones, with their sources"
+        };
+        Some(text.to_owned())
     });
     let copy = move |_| {
         let ids = highlights.chosen.get_untracked();
@@ -77,7 +77,14 @@ fn Header(app: App, shown: Memo<Arc<Vec<Shown>>>) -> impl IntoView {
                     "Clear"
                 </button>
             </Show>
-            <IconButton glyph=Glyph::Copy label disabled=Signal::derive(move || !can_copy()) press=copy />
+            <IconButton
+                glyph=Glyph::Copy
+                label=COPY
+                in_bar=true
+                detail
+                disabled=Signal::derive(move || !can_copy())
+                press=copy
+            />
         </SpaceHeader>
     }
 }

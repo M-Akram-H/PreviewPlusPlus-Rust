@@ -44,6 +44,63 @@
   color: var(--tint-label);
 }
 
+/* The name of a button in a bar, when the pointer rests on it. */
+.hover-label {
+  position: fixed;
+  z-index: 80;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: var(--radius);
+  background: var(--island);
+  box-shadow: var(--leaf-shadow);
+  color: var(--ink);
+  font-size: 13px;
+  pointer-events: none;
+  /* Until it has its place. */
+  visibility: hidden;
+}
+
+.hover-label > div {
+  display: flex;
+  gap: 6px;
+}
+
+.hover-label strong {
+  font-weight: 600;
+}
+
+.hover-label span {
+  flex: none;
+}
+
+.hover-label span,
+.hover-label p {
+  color: var(--label);
+}
+
+.hover-label p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+@media (prefers-contrast: more) {
+  .hover-label {
+    border-color: color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+
+  .hover-label span,
+  .hover-label p {
+    color: var(--ink);
+  }
+}
+
+/* The bar notices the pointer instead, as `hover_label.rs` explains. */
+[data-name]:disabled {
+  pointer-events: none;
+}
+
 /* A key on its cap, in the colour of the text around it. */
 .keys {
   display: inline-flex;

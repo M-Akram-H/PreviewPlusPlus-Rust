@@ -120,16 +120,18 @@ fn Header() -> impl IntoView {
             <span class="space"></span>
             <IconButton
                 glyph=Glyph::Plus
-                label=Signal::derive(move || Command::NewTerminalTab.hint(app, "New Terminal Tab"))
+                label="New Terminal Tab"
+                in_bar=true
+                keys=Signal::derive(move || Command::NewTerminalTab.shown_shortcut(app))
                 press=move |_| app.open_terminal_tab()
             />
             <Show when=move || is_bottom.get()>
                 <IconButton
                     glyph=Glyph::ChevronDown
-                    label=Signal::derive(move || {
-                        let command = Command::ToggleTerminal(TerminalPlacement::Bottom);
-                        format!("{}. It keeps running.", command.hint(app, "Hide Terminal"))
-                    })
+                    label="Hide Terminal"
+                    in_bar=true
+                    keys=Signal::derive(move || Command::ToggleTerminal(TerminalPlacement::Bottom).shown_shortcut(app))
+                    detail=Signal::stored(Some("It keeps running.".to_owned()))
                     press=move |_| app.hide_terminal()
                 />
             </Show>

@@ -113,6 +113,7 @@ pub fn Sections() -> impl IntoView {
                     label=Signal::derive(move || {
                         if are_closed.get() { "Expand All Sections" } else { "Collapse All Sections" }.to_owned()
                     })
+                    in_bar=true
                     press=move |_| {
                         let next = if are_closed.get_untracked() { HashSet::new() } else { parents.get_untracked() };
                         closed.set(next);

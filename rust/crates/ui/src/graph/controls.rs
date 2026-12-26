@@ -3,7 +3,7 @@
 use super::scene::{Scene, now};
 use crate::{
     browser,
-    widgets::{Glyph, Icon, IconButton, Popup, PopupAt},
+    widgets::{Glyph, Icon, IconButton, Popup, PopupAt, named},
 };
 use graph::Filters;
 use leptos::prelude::*;
@@ -13,14 +13,14 @@ pub fn ControlBar(scene: Scene) -> impl IntoView {
     let filters = scene.filters;
     let filters_at: PopupAt = RwSignal::new(None);
     let is_local = move || filters.with(|filters| filters.is_local);
-    let scope = move |local: bool, label: &'static str, glyph, title: &'static str| {
+    let scope = move |local: bool, label: &'static str, glyph, detail: &'static str| {
         view! {
             <button
                 type="button"
                 class:active=move || is_local() == local
                 aria-pressed=move || (is_local() == local).to_string()
-                title=title
                 on:click=move |_| filters.update(|filters| filters.is_local = local)
+                {..named(move || Some(label.to_owned()), || None, move || Some(detail.to_owned()))}
             >
                 <Icon glyph />
                 {label}
@@ -38,30 +38,34 @@ pub fn ControlBar(scene: Scene) -> impl IntoView {
             <button
                 type="button"
                 class="icon-only"
-                title="Graph Filters"
                 aria-label="Graph Filters"
                 on:click=move |event| filters_at.set(browser::below(&event))
+                {..named(|| Some("Graph Filters".to_owned()), || None, || None)}
             >
                 <Icon glyph=Glyph::Filter />
             </button>
             <button
                 type="button"
                 class="icon-only"
-                title="Fit All Nodes"
                 aria-label="Fit All Nodes"
                 on:click=move |_| scene.change(|stage| stage.fit(Some(now())))
+                {..named(|| Some("Fit All Nodes".to_owned()), || None, || None)}
             >
                 <Icon glyph=Glyph::Expand />
             </button>
             <button
                 type="button"
                 class="icon-only"
-                title=move || if scene.is_list.get() { "Visual Graph" } else { "Accessible List View" }
                 aria-label=move || if scene.is_list.get() { "Switch to Visual Graph" } else { "Switch to Accessible Table" }
                 on:click=move |_| {
                     scene.is_list.update(|is_list| *is_list = !*is_list);
                     scene.draw();
                 }
+                {..named(
+                    move || Some(if scene.is_list.get() { "Visual Graph" } else { "Accessible List View" }.to_owned()),
+                    || None,
+                    || None,
+                )}
             >
                 <Icon glyph=Signal::derive(move || if scene.is_list.get() { Glyph::Graph } else { Glyph::List }) />
             </button>

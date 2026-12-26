@@ -3,7 +3,7 @@
 use crate::{
     browser,
     state::{OpenDocument, use_app},
-    widgets::{Glyph, Icon, Popup, PopupAt},
+    widgets::{Glyph, Icon, Popup, PopupAt, named},
 };
 use leptos::{ev, prelude::*};
 use model::ask::AskSite;
@@ -31,10 +31,11 @@ pub fn AskButton() -> impl IntoView {
         Some(OpenDocument::Picture(_)) => "the text in this image",
         _ => "this file",
     };
-    let hint = move || match document() {
+    let name = move || if app.is_asking() { "Reading the text…".to_owned() } else { label() };
+    let detail = move || match document() {
         None => "Open a document to ask about it".to_owned(),
-        _ if app.is_asking() => "Reading the text… Click to cancel".to_owned(),
-        _ => format!("{}: copies {} and your selection, then opens the site", label(), part()),
+        _ if app.is_asking() => "Click to cancel".to_owned(),
+        _ => format!("Copies {} and your selection, then opens the site", part()),
     };
     let press = move |event: ev::MouseEvent| {
         if untrack(|| app.is_asking()) {
@@ -49,11 +50,11 @@ pub fn AskButton() -> impl IntoView {
         <button
             type="button"
             class="icon-only"
-            title=hint
             aria-label=move || if app.is_asking() { "Cancel Reading This Document".to_owned() } else { label() }
             disabled=move || document().is_none()
             // The click must not take the selection away.
             on:mousedown=move |event| event.prevent_default()
+            {..named(move || Some(name()), || None, move || Some(detail()))}
             on:click=press
         >
             {move || if app.is_asking() {

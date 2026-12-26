@@ -110,6 +110,9 @@ impl App {
             if let Err(error) = api::remove_pod(place.id, &name).await {
                 return self.report(error);
             }
+            if let Some(pod) = place.pods.iter().find(|pod| pod.name == name) {
+                self.chosen_removed(&pod.folder);
+            }
             self.refresh_workspaces().await;
             self.refresh_tree().await;
             self.tell(format!("Removed the Pod “{name}”. Its files were not deleted."));

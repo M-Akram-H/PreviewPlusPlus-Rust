@@ -1,7 +1,7 @@
 use crate::{
     commands::Command,
     state::use_app,
-    widgets::{Glyph, Icon},
+    widgets::{Glyph, Icon, named},
 };
 use leptos::prelude::*;
 
@@ -17,15 +17,19 @@ pub fn TabAdders() -> impl IntoView {
             <button
                 type="button"
                 class="round-button"
-                title=move || open.hint(app, "Search & Open Workspace File")
                 aria-label="Open File in New Tab"
                 disabled=move || !open.is_available(app)
                 on:click=move |_| open.run(app)
+                {..named(
+                    || Some("Search & Open Workspace File".to_owned()),
+                    move || open.shown_shortcut(app),
+                    || None,
+                )}
             >
                 <Icon glyph=Glyph::Plus />
             </button>
             <Show when=move || app.current_group().is_none()>
-                <button type="button" class="round-button new-group" title="New Group" aria-label="New Group" on:click=move |_| app.new_group()>
+                <button type="button" class="round-button new-group" aria-label="New Group" on:click=move |_| app.new_group() {..named(|| Some("New Group".to_owned()), || None, || None)}>
                     <Icon glyph=Glyph::Group />
                 </button>
             </Show>

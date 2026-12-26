@@ -11,7 +11,7 @@ pub use tabs::OpenTabs;
 use crate::{
     commands::Command,
     state::use_app,
-    widgets::{Glyph, Icon},
+    widgets::{Glyph, Icon, named},
 };
 use leptos::prelude::*;
 use model::session::SidebarPanel;
@@ -41,10 +41,14 @@ pub fn Sidebar() -> impl IntoView {
                     type="button"
                     class:hidden=move || !is_visible(option)
                     class:active=move || space.get() == Some(option)
-                    title=move || Command::Space(option).hint(app, option.label())
                     aria-label=option.label()
                     aria-pressed=move || (space.get() == Some(option)).to_string()
                     on:click=move |_| app.session.update(|session| session.sidebar.panel = option)
+                    {..named(
+                        move || Some(option.label().to_owned()),
+                        move || Command::Space(option).shown_shortcut(app),
+                        || None,
+                    )}
                 >
                     <Icon glyph=glyph(option) />
                 </button>

@@ -1,6 +1,6 @@
 //! What was marked in a book.
 
-use super::{SpaceEmpty, SpaceHeader};
+use super::{COPY, SpaceEmpty, SpaceHeader};
 use crate::{
     book::{BookDocument, dot, glyph},
     browser,
@@ -29,7 +29,13 @@ pub fn BookMarks(document: BookDocument) -> impl IntoView {
     view! {
         <SpaceHeader title="Highlights & Notes" count=Signal::derive(move || Some(marks.with(Vec::len)))>
             <Show when=move || !is_empty()>
-                <IconButton glyph=Glyph::Copy label="Copy visible highlights and notes with sources" press=copy_all />
+                <IconButton
+                    glyph=Glyph::Copy
+                    label=COPY
+                    in_bar=true
+                    detail=Signal::stored(Some("Copies the ones shown, with their sources".to_owned()))
+                    press=copy_all
+                />
             </Show>
         </SpaceHeader>
         <div class="space-line"></div>

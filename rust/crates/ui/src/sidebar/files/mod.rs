@@ -60,7 +60,7 @@ pub fn Files() -> impl IntoView {
                 <CommandButton command=Command::GraphView glyph=Glyph::Graph title="Graph View" />
             </Show>
             <Show when=move || app.can_add_pod()>
-                <IconButton glyph=Glyph::Pod label="Add Pod" press=move |_| app.choose_pod_folder(None) />
+                <IconButton glyph=Glyph::Pod label="Add Pod" in_bar=true press=move |_| app.choose_pod_folder(None) />
             </Show>
             <Show when=move || !is_group.get() && has_folder.get()>
                 <CommandButton command=Command::NewGroup glyph=Glyph::Group title="New Group" />
@@ -69,7 +69,7 @@ pub fn Files() -> impl IntoView {
                 <CommandButton command=Command::NewDocument glyph=Glyph::Compose title="New Document" />
             </Show>
             <Show when=move || has_folder.get()>
-                <IconButton glyph=Glyph::FolderPlus label="New Folder" press=new_folder />
+                <IconButton glyph=Glyph::FolderPlus label="New Folder" in_bar=true press=new_folder />
             </Show>
         </SpaceHeader>
         <Show when=has_list fallback=|| view! { <NoFolder /> }>

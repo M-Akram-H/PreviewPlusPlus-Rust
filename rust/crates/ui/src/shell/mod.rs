@@ -30,6 +30,7 @@ use crate::{
     state::{App, Screen, use_app},
     terminal::{BottomTerminal, DragChip, DropHint},
     tour::TourCard,
+    widgets::HoverLabels,
 };
 use floating::FloatingWindow;
 use frame::{FullScreenBar, UpperEdge, use_handle};
@@ -73,6 +74,7 @@ pub fn Root() -> impl IntoView {
             Screen::Ready => view! { <Window /><UpperEdge /> }.into_any(),
         }}
         <Notices />
+        <HoverLabels />
         <Show when=move || !app.is_floating()>
             <UpdateStrip />
         </Show>

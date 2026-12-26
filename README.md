@@ -87,7 +87,9 @@ and about building from source, is in [rust/README.md](rust/README.md).
 - **Solo windows or workspaces**: Open one file on its own, or keep each course in a numbered workspace with groups.
 - **Split panes**: Drag a tab to the side of a document, or press `Ctrl+\`.
 - **Find anything**: Quick Open (`Ctrl+T`), search inside every file (`Ctrl+Shift+F`), hold `Ctrl` over a file to preview it.
+- **Pods**: Add a folder from outside a workspace, such as your book library, to search it and link to its files.
 - **Import**: **File → Import Files…** and **Import Folder…** copy whatever you choose into your workspace.
+- **All your highlights in one list (`Alt+3`)**: Search the highlights and notes from every PDF and EPUB in a workspace, and copy them with links back to the source.
 - **Terminal (`Ctrl+J`)**: Your own shell below or beside the document, with `ppp` ready for coding agents.
 - **Picture in Picture (`Alt+Shift+P`)**: Float any document while you work elsewhere.
 - **Picks up where you left off**: `Ctrl+Shift+T` reopens closed tabs and windows, even after a restart.
@@ -105,7 +107,7 @@ and about building from source, is in [rust/README.md](rust/README.md).
 - **Formulas without knowing LaTeX**: Pick from about 850 symbols, or type a word such as `/fraction`. Mistakes are explained, mostly with a button that corrects them.
 - **Diagrams without knowing Mermaid**: Pick a flowchart, sequence, mind map, plan, chart or one of many building blocks, and it fits itself into your diagram. `Tab` goes from word to word, the picture grows along below, and mistakes are explained with a button that corrects them.
 - **Vim motions**: Modes, counts, text objects and `.`. Off by default: **Settings → Markdown**.
-- **Linked notes**: `[[wikilinks]]` with suggestions, backlinks, `#tags` and a knowledge graph (`Ctrl+Alt+Shift+G`).
+- **Linked notes**: `[[wikilinks]]` with suggestions, backlinks, `#tags` and a knowledge graph (`Ctrl+Alt+Shift+G`). Links keep working after you rename, move or tag a file in the app.
 - **Copy with Source (`Alt+Shift+C`)**: Paste a quote into a note with a link back to its page, or to the passage in a book.
 
 <p align="center">

@@ -25,7 +25,7 @@ pub fn CommandItem(command: Command, #[prop(into, optional)] title: String) -> i
     }
 }
 
-/// A button with only an icon. The tooltip tells the shortcut.
+/// A button with only an icon in one of the bars.
 #[component]
 pub fn CommandButton(
     command: Command,
@@ -36,7 +36,9 @@ pub fn CommandButton(
     view! {
         <IconButton
             glyph
-            label=Signal::derive(move || command.hint(app, &title.get()))
+            label=title
+            in_bar=true
+            keys=Signal::derive(move || command.shown_shortcut(app))
             disabled=Signal::derive(move || !command.is_available(app))
             press=move |_| command.run(app)
         />

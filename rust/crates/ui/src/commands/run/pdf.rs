@@ -16,7 +16,7 @@ impl Command {
     pub(super) fn run_in_pdf(self, viewer: Viewer) {
         let document = viewer.document;
         let page = untrack(|| viewer.page());
-        let layout = |layout: PdfLayout| viewer.app.update_view(viewer.pane, |view| view.pdf_layout = layout);
+        let layout = |layout: PdfLayout| viewer.app.update_view(viewer.pane, |view| view.lay_out(layout));
         let current = viewer.view.with_untracked(|view| view.pdf_layout);
         match self {
             Self::Undo => viewer.undo(),

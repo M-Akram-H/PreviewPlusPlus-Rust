@@ -4,7 +4,7 @@ use crate::{
     commands::Command,
     state::use_app,
     terminal::PlacementItems,
-    widgets::{Glyph, Icon, Menu, PopupAt},
+    widgets::{Glyph, Icon, Menu, PopupAt, named},
 };
 use leptos::{ev, prelude::*};
 use model::{
@@ -61,10 +61,10 @@ fn PillButton(
             type="button"
             class="icon-only"
             class:active=move || command.is_on(app)
-            title=move || command.hint(app, title.get())
             aria-label=title
             disabled=move || !command.is_available(app)
             on:click=move |_| command.run(app)
+            {..named(move || Some(title.get().to_owned()), move || command.shown_shortcut(app), || None)}
         >
             <Icon glyph />
         </button>
@@ -87,9 +87,9 @@ fn TerminalButton() -> impl IntoView {
             type="button"
             class="icon-only"
             class:active=move || app.is_terminal_visible()
-            title=move || command().hint(app, "Terminal")
             aria-label="Terminal"
             on:click=move |_| app.toggle_terminal()
+            {..named(|| Some("Terminal".to_owned()), move || command().shown_shortcut(app), || None)}
             on:contextmenu=context_menu
         >
             <Icon glyph=Glyph::Terminal />
@@ -117,9 +117,13 @@ fn ModePill() -> impl IntoView {
                 <button
                     type="button"
                     class:chosen=move || current.get() == mode
-                    title=move || Command::ToggleReadOnly.hint(app, mode.label())
                     aria-pressed=move || (current.get() == mode).to_string()
                     on:click=move |_| choose(mode)
+                    {..named(
+                        move || Some(mode.label().to_owned()),
+                        move || Command::ToggleReadOnly.shown_shortcut(app),
+                        || None,
+                    )}
                 >
                     <Icon glyph=glyph(mode) />
                     <span class="pill-label">{mode.label()}</span>
@@ -143,9 +147,13 @@ fn WidthPill() -> impl IntoView {
         <div class="pill">
             <button
                 type="button"
-                title=move || Command::ContentWidth.hint(app, "Toggle Content Width: Readable / Full Width")
                 aria-label=move || format!("Content Width: {}", label())
                 on:click=move |_| Command::ContentWidth.run(app)
+                {..named(
+                    || Some("Toggle Content Width: Readable / Full Width".to_owned()),
+                    move || Command::ContentWidth.shown_shortcut(app),
+                    || None,
+                )}
             >
                 <Icon glyph />
                 <span class="pill-label">{label}</span>

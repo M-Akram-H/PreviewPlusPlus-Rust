@@ -2,7 +2,7 @@ use crate::{
     browser,
     commands::{Command, CommandItem},
     state::{OpenDocument, use_app},
-    widgets::{Glyph, Icon, Menu, MenuLine, PopupAt},
+    widgets::{Glyph, Icon, Menu, MenuLine, PopupAt, named},
 };
 use leptos::prelude::*;
 use model::{document::DocumentKind, session::Zoom};
@@ -37,10 +37,10 @@ pub fn NavigationPill() -> impl IntoView {
             <button
                 type="button"
                 class="icon-only narrow"
-                title=move || command.hint(app, command.title())
                 aria-label=command.title()
                 disabled=move || !command.is_available(app)
                 on:click=move |_| command.run(app)
+                {..named(move || Some(command.title().to_owned()), move || command.shown_shortcut(app), || None)}
             >
                 <Icon glyph />
             </button>

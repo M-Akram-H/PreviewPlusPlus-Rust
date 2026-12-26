@@ -101,6 +101,16 @@ impl ViewState {
             ..Default::default()
         }
     }
+
+    /// Pages that follow each other are not shown one at a time, so “Fit Page” ends with them.
+    ///
+    /// Swift: setPDFDisplayMode in WorkspaceSessionController+DocumentDisplay.swift
+    pub fn lay_out(&mut self, layout: PdfLayout) {
+        self.pdf_layout = layout;
+        if layout.is_continuous() && self.zoom == Some(Zoom::FitPage) {
+            self.zoom = Some(Zoom::FitWidth);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -318,6 +328,19 @@ mod tests {
     fn view_modes_go_around() {
         assert_eq!(PdfLayout::Single.step(-1), PdfLayout::TwoPagesContinuous);
         assert_eq!(PdfLayout::Continuous.step(1), PdfLayout::TwoPages);
+    }
+
+    /// Swift: testRightClickLayoutIsKeptByTheTabThatWasClicked
+    #[test]
+    fn fit_page_ends_where_pages_follow_each_other() {
+        let mut view = ViewState { zoom: Some(Zoom::FitPage), ..ViewState::default() };
+        view.lay_out(PdfLayout::TwoPages);
+        assert_eq!((view.pdf_layout, view.zoom), (PdfLayout::TwoPages, Some(Zoom::FitPage)));
+        view.lay_out(PdfLayout::Continuous);
+        assert_eq!((view.pdf_layout, view.zoom), (PdfLayout::Continuous, Some(Zoom::FitWidth)));
+        view.zoom = Some(Zoom::Scale(1.5));
+        view.lay_out(PdfLayout::TwoPagesContinuous);
+        assert_eq!(view.zoom, Some(Zoom::Scale(1.5)));
     }
 
     #[test]

@@ -70,7 +70,7 @@ the package and opens the app from `target`.
 | `hover` | the preview of what a link leads to |
 | `find`, `ask` | the find bar, and questions to a chat site |
 | `overlays` | dialogs, quick open, search, settings, tab switcher |
-| `widgets`, `browser` | small building blocks |
+| `widgets`, `browser` | small building blocks, such as the names of buttons under the pointer |
 
 `styles` has one numbered file per part as well. They are joined in that order. `vendor` contains
 MathJax and Mermaid, so that notes look the same offline.
@@ -117,6 +117,10 @@ Solo window with files from anywhere. Each has a session of its own, which says 
   that is running already (`desktop/src/handover.rs`).
 - **Files outside of a workspace** can only be read by a place that has them on its list. The server
   checks that for every request.
+- **Pods** are folders outside of a workspace that the user trusts (`model/src/pod.rs`). The workspace can search
+  them, open their files and link into them, but nothing in them is ever renamed, moved or deleted. A link begins with
+  the name of the Pod, not with the way to its folder, so it still works when the folder is somewhere else. Their files
+  are known by absolute paths, like all files from elsewhere.
 - **Tabs, panes and split groups** are plain data with rules, in `model/src/session`. The interface
   shows them and says what was dragged where.
 - **Picture in Picture** is a small window with a page of its own. On Linux it is an X11 window, because
@@ -206,6 +210,16 @@ connects them to the keys. `crates/highlight` knows the languages, each describe
   together, and writes the file from them.
 - **PDFs in a note** are the ordinary viewer in a smaller frame (`ui/src/pdf/embedded`).
 - **Previews in the file manager** come from `ppp glance`, which `packaging/sushi` calls.
+
+## Links, highlights and search
+
+- **Links follow a file** that the app renames, moves or tags. `links::Rewriter` finds the links that have to change and
+  leaves everything else in a note as it is. `server/src/relinking.rs` writes the notes. If somebody is typing in one
+  of them, what they save next still has the old links, so it is changed on its way to the disk.
+- **All highlights of a workspace** are read file by file on the server, and the list
+  (`ui/src/state/highlights`) grows while that goes on. What was read is kept until the file changes.
+- **The search in the workspace** answers in parts of a fifth of a second, so that the first results show up at once.
+  Files whose text is known come first, scans that still have to be read last.
 
 ## Formulas
 

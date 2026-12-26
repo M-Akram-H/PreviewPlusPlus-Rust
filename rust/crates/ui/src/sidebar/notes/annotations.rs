@@ -1,4 +1,4 @@
-use super::{SpaceEmpty, SpaceHeader, card::Card};
+use super::{COPY, SpaceEmpty, SpaceHeader, card::Card};
 use crate::{
     pdf::Viewer,
     steering::use_rows,
@@ -77,7 +77,13 @@ pub fn Annotations(viewer: Viewer) -> impl IntoView {
     view! {
         <SpaceHeader title="Highlights & Notes" count=Signal::derive(move || Some(entries.with(Vec::len)))>
             <Show when=move || has_words.get()>
-                <IconButton glyph=Glyph::Copy label="Copy visible highlights and notes with sources" press=copy_all />
+                <IconButton
+                    glyph=Glyph::Copy
+                    label=COPY
+                    in_bar=true
+                    detail=Signal::stored(Some("Copies the ones shown, with their sources".to_owned()))
+                    press=copy_all
+                />
             </Show>
         </SpaceHeader>
         <div class="space-line"></div>

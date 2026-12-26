@@ -171,6 +171,11 @@ impl Command {
         if is_browser && matches!(self, Self::Tab(_)) { None } else { self.keys() }
     }
 
+    /// "Ctrl+Alt+Shift+G", for the names of buttons.
+    pub fn shown_shortcut(self, app: App) -> Option<String> {
+        self.shown_keys(app).map(|keys| keys.label())
+    }
+
     /// "Graph View (Ctrl+Alt+Shift+G)", for tooltips.
     pub fn hint(self, app: App, title: &str) -> String {
         self.shown_keys(app).map_or_else(|| title.to_owned(), |keys| format!("{title} ({})", keys.label()))

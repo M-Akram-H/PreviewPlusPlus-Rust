@@ -21,6 +21,9 @@ use leptos::prelude::*;
 use model::{document::DocumentKind, workspace::WorkspaceKind};
 use outline::Outline;
 
+/// What the button at the top is called, whatever it copies.
+const COPY: &str = "Copy Highlights and Notes";
+
 #[component]
 pub fn Notes() -> impl IntoView {
     let app = use_app();

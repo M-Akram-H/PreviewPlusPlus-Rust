@@ -14,8 +14,11 @@ pub fn GraphView() -> impl IntoView {
     let Some(project) = app.project() else { return ().into_any() };
     let container = NodeRef::<html::Div>::new();
     let scene = Scene::new(project, use_size(container));
+    // A link into a Pod leads somewhere, without one it does not.
+    let pods = Memo::new(move |_| app.current_workspace().map(|place| place.pods));
     Effect::new(move || {
         app.changed.track();
+        pods.track();
         scene.load();
     });
     follow_filters(scene);

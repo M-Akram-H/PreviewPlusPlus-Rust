@@ -115,8 +115,12 @@
 }
 
 .space-switcher .icon {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
+}
+
+.space-switcher button:hover:not(.active) {
+  color: var(--label-hover);
 }
 
 .space-switcher button.active {

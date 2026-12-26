@@ -10,8 +10,8 @@ to look before calling something finished, and to tick off what gets done.
 - **Partly**: works, but something named here is missing.
 - **Missing**: there is nothing yet.
 
-The Swift files named here are in the repository of the macOS app. The last look at it was on 25 December
-2026, at commit [`972ad58`](https://github.com/CptChangotra/PreviewPlusPlus/commit/972ad58).
+The Swift files named here are in the repository of the macOS app. The last look at it was on 26 December
+2026, at commit [`19e42c6`](https://github.com/CptChangotra/PreviewPlusPlus/commit/19e42c6).
 
 ## The window
 
@@ -24,7 +24,8 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Pills above a document | `NavigationPillView`, `WorkspaceDocumentControls` | `shell/pills` | Same |
 | Menus and shortcuts | `PreviewCommands` | `commands` | Same, but for the list under “Decided differently” |
 | Quick open | `QuickOpenAddressBar` | `overlays/quick_open` | Works, with the search on the whole computer |
-| Search in the workspace | `WorkspaceContentSearchView` | `overlays/search` | Works, with options, file types and copying |
+| Search in the workspace | `WorkspaceContentSearchView` | `overlays/search` | Works, with options, file types and copying. Results of a long search show up while it goes on |
+| Names of buttons under the pointer | `ChromeButton` | `widgets/hover_label` | Same |
 | Shortcut guide | `ShortcutGuideView` | `overlays/shortcuts` | Same |
 | Settings, six tabs | `SettingsView` | `overlays/settings` | Same |
 | Ask | `AskButton`, `+Ask` | `ask` | Works |
@@ -43,8 +44,10 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Part | Swift, in `Views/Sidebar` | Rust, in `crates/ui/src/sidebar` | State |
 | :--- | :--- | :--- | :--- |
 | Files | `SidebarFileTreeRows` | `files` | Works, without Share, and Open With has no app icons |
+| Pods | `SidebarFileTreeRows`, `+Pods`, `WorkspacePod` | `files/menu/pod`, `state/pods` | Same |
 | Pages | `PDFPagesGridSpaceView` | `pages` | Same |
 | Highlights and notes | `NotesAndHighlightsSpaceView` | `notes` | Same |
+| Highlights and notes of a whole workspace | `WorkspaceHighlightsView`, `WorkspaceHighlights` | `notes/everywhere`, `state/highlights` | Same |
 | Sections | `TableOfSectionsSpaceView` | `sections` | Same |
 | Tabs | `VerticalTabsSpaceView` | `tabs` | Works: rows swap while dragging, the original draws a line |
 | Moving through a list with the keyboard | `SidebarKeyList` | `steering` | Works |
@@ -59,6 +62,7 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Reading view, callouts, tables, code colours | `Rendering`, `CodeSyntaxHighlighter` | `markdown`, `highlight` | Same |
 | Formulas | `Math` | `latex`, `ui/notes/math` | Same, and more: library and checker |
 | Print and export as PDF | `MarkdownPrintSheetView`, `MarkdownPDFExporter` | `ui/print`, `desktop/window/printer` | Same, without the field for an author |
+| Links that follow a renamed, moved or tagged file | `WorkspaceLinkRewriter`, `AppCoordinator+LinkUpdates` | `links`, `server/relinking` | Same |
 | Vim keys | `VimKeys`, `VimMotions`, `VimTextView` | `vim`, `steering` | Works |
 
 ## PDF
@@ -116,6 +120,11 @@ Everywhere:
 - A workspace always has a folder. On macOS it can do without.
 - A tag becomes part of a file's name, as on macOS: “Essay #todo.md”. Here, links still find such a note
   by its name without the tag.
+- What is copied with a link from the window of a group links to the file as its workspace would. macOS only
+  writes the name of the file.
+- A book in a Pod that is really a link to a file outside of the Pod is not shown. macOS shows it.
+- The search in the workspace also looks into rich text and code. Scans that still have to be read do not
+  hold up the pages behind them.
 - Shift+Click chooses several files in a row, Alt+Click single ones, the middle button opens a new tab.
 - Hidden islands wait in the outermost 6 pixels, not 14, because scroll bars are always visible here.
 - On a phone, in the browser version, the islands lie on top of the document for want of room.
