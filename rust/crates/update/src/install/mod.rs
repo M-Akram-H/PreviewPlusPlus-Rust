@@ -10,8 +10,11 @@ pub use windows::Windows;
 
 use crate::{File, Release, Result, UpdateError, Version};
 use std::{
+    io::ErrorKind,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    thread,
+    time::Duration,
 };
 
 #[derive(Clone, Debug)]
@@ -106,7 +109,18 @@ impl Install {
 }
 
 fn version_of(program: &Path) -> Option<Version> {
-    let output = Command::new(program).arg("--version").stdin(Stdio::null()).output().ok()?;
+    let start = || Command::new(program).arg("--version").stdin(Stdio::null()).output();
+    let mut output = start();
+    // Whatever the app starts while a new version is being written has it open for a moment too. Linux does not start
+    // it until then.
+    for _ in 0..50 {
+        if !matches!(&output, Err(error) if error.kind() == ErrorKind::ExecutableFileBusy) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+        output = start();
+    }
+    let output = output.ok()?;
     String::from_utf8(output.stdout).ok()?.split_whitespace().last()?.parse().ok()
 }
 

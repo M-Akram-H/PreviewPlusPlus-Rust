@@ -107,6 +107,20 @@ mod tests {
     }
 
     #[test]
+    fn a_program_that_is_still_open_elsewhere_gets_a_moment() {
+        let temp = tempfile::tempdir().unwrap();
+        let appimage = appimage(temp.path());
+        // Linux starts nothing that somebody can still write to.
+        let open = fs::OpenOptions::new().append(true).open(&appimage.file).unwrap();
+        let closing = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(open);
+        });
+        assert_eq!(version_of(&appimage.file), Some(Version(0, 1, 0)));
+        closing.join().unwrap();
+    }
+
+    #[test]
     fn one_that_does_not_run_here_changes_nothing() {
         let temp = tempfile::tempdir().unwrap();
         let appimage = appimage(temp.path());
