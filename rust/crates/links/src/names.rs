@@ -90,6 +90,11 @@ pub(crate) fn untagged_name(name: &str) -> String {
     format!("{}{}", untagged(stem), &name[stem.len()..])
 }
 
+/// Whether people would say that these are the same name.
+pub fn same_name(a: &str, b: &str) -> bool {
+    fold(a) == fold(b)
+}
+
 /// Ignores case and the different ways of storing "ü".
 pub(crate) fn fold(text: &str) -> String {
     text.nfc().collect::<String>().to_lowercase()

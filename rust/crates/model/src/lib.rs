@@ -17,6 +17,7 @@ pub mod link;
 pub mod markdown;
 pub mod name;
 pub mod pdf;
+pub mod pod;
 pub mod print;
 pub mod quick_open;
 pub mod recent;

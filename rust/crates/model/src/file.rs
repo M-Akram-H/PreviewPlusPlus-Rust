@@ -32,6 +32,8 @@ pub enum FileEntry {
     Other {
         tag: Option<StatusTag>,
     },
+    /// The folder of a Pod that is not there right now.
+    Missing,
 }
 
 impl FileNode {
@@ -40,25 +42,25 @@ impl FileNode {
         match &self.entry {
             FileEntry::File { .. } => vec![self],
             FileEntry::Folder { children } => children.iter().flat_map(Self::files).collect(),
-            FileEntry::Other { .. } => Vec::new(),
+            FileEntry::Other { .. } | FileEntry::Missing => Vec::new(),
         }
     }
 
     pub fn tag(&self) -> Option<StatusTag> {
         match self.entry {
             FileEntry::File { tag, .. } | FileEntry::Other { tag } => tag,
-            FileEntry::Folder { .. } => None,
+            FileEntry::Folder { .. } | FileEntry::Missing => None,
         }
     }
 
     pub fn is_folder(&self) -> bool {
-        matches!(self.entry, FileEntry::Folder { .. })
+        matches!(self.entry, FileEntry::Folder { .. } | FileEntry::Missing)
     }
 
     pub fn kind(&self) -> Option<DocumentKind> {
         match self.entry {
             FileEntry::File { kind, .. } => Some(kind),
-            FileEntry::Folder { .. } | FileEntry::Other { .. } => None,
+            _ => None,
         }
     }
 }

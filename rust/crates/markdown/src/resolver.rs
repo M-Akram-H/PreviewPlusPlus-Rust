@@ -5,6 +5,10 @@ use percent_encoding::percent_decode_str;
 pub trait Resolver {
     /// `target` is as written, without its anchor. `wiki` links may name a note anywhere in the workspace.
     fn resolve(&self, target: &str, wiki: bool) -> Option<String>;
+    /// Why a link leads nowhere, if nobody can write a note there.
+    fn problem(&self, _target: &str, _wiki: bool) -> Option<String> {
+        None
+    }
     /// Address of a file's content.
     fn file_url(&self, path: &str) -> String;
     /// Address of a picture of one PDF page, counted from zero.

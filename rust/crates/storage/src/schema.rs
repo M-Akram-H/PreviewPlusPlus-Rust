@@ -88,6 +88,14 @@ const MIGRATIONS: &[&str] = &[
         content TEXT NOT NULL,
         PRIMARY KEY (workspace_id, path)
      );",
+    // Folders outside of a workspace that it may search and link into.
+    "CREATE TABLE pods (
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        folder TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        PRIMARY KEY (workspace_id, name)
+     );",
 ];
 
 pub fn migrate(connection: &mut Connection) -> Result<()> {
@@ -161,6 +169,21 @@ mod tests {
         }
         let name: String = connection.query_row("SELECT name FROM workspaces", [], |row| row.get(0)).unwrap();
         assert_eq!(name, "A");
+    }
+
+    #[test]
+    fn workspaces_from_before_pods_have_none() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..7] {
+            connection.execute_batch(sql).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 7).unwrap();
+        let row = "INSERT INTO workspaces (id, name, root, color, kind, position) VALUES ('a', 'A', '/a', '', '', 0)";
+        connection.execute(row, []).unwrap();
+        migrate(&mut connection).unwrap();
+        let count = "SELECT (SELECT COUNT(*) FROM workspaces), (SELECT COUNT(*) FROM pods)";
+        let known: (u32, u32) = connection.query_row(count, [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        assert_eq!(known, (1, 0));
     }
 
     #[test]

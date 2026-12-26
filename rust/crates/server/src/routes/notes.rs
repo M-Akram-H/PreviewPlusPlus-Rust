@@ -100,6 +100,10 @@ impl Resolver for NoteResolver<'_> {
         self.project.find(self.index, target, wiki, self.note)
     }
 
+    fn problem(&self, target: &str, wiki: bool) -> Option<String> {
+        self.project.problem(target, wiki, self.note)
+    }
+
     fn file_url(&self, path: &str) -> String {
         format!("/api/workspaces/{}/raw?path={}", self.project.id, encode(path))
     }

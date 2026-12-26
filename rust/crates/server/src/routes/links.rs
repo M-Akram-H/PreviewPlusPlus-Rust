@@ -55,7 +55,10 @@ pub async fn tagged(State(app): Shared, Path(id): Path<Uuid>, Query(tag): Query<
 }
 
 pub async fn graph(State(app): Shared, Path(id): Path<Uuid>) -> Result<Json<Graph>> {
-    in_project(app, id, |_, project| project.with_index(|index| Json(index.graph()))).await
+    in_project(app, id, |_, project| {
+        project.with_index(|index| Json(index.graph(|target| project.leads_into_pod(target))))
+    })
+    .await
 }
 
 pub async fn graph_places(State(app): Shared, Path(id): Path<Uuid>) -> Result<Json<GraphPlaces>> {

@@ -18,14 +18,20 @@ impl Store {
                 }
             }
         }
-        for table in ["listed_files", "recents", "book_states", "book_marks"] {
+        for (table, column) in [
+            ("listed_files", "path"),
+            ("pods", "folder"),
+            ("recents", "path"),
+            ("book_states", "path"),
+            ("book_marks", "path"),
+        ] {
             let connection = self.connection();
-            let mut statement = connection.prepare(&format!("SELECT DISTINCT path FROM {table}"))?;
+            let mut statement = connection.prepare(&format!("SELECT DISTINCT {column} FROM {table}"))?;
             let known = statement.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
             for path in known {
                 if let Some(rest) = below(&path, from) {
                     // The new path may be on the list as well. Then the old one is one too many.
-                    let sql = format!("UPDATE OR REPLACE {table} SET path = ?2 WHERE path = ?1");
+                    let sql = format!("UPDATE OR REPLACE {table} SET {column} = ?2 WHERE {column} = ?1");
                     connection.execute(&sql, [&path, &format!("{to}{rest}")])?;
                 }
             }
@@ -39,6 +45,7 @@ mod tests {
     use super::*;
     use model::{
         document::{DocumentKind, StatusTag},
+        pod::Pod,
         session::{Pane, Session, Tab},
         workspace::{Workspace, WorkspaceColor},
     };
@@ -49,6 +56,8 @@ mod tests {
         let color = WorkspaceColor::Sage;
         let course = Workspace::folder("Algebra", "/study/algebra", color);
         let group = Workspace::group("Exam", None, color, vec!["/study/algebra/old/a.pdf".into()]);
+        let course =
+            Workspace { pods: vec![Pod { name: "B".into(), folder: "/study/algebra/old/b".into() }], ..course };
         for (place, path) in [(&course, "old/a.pdf"), (&group, "/study/algebra/old/a.pdf")] {
             store.save_workspace(place).unwrap();
             let tabs = vec![Tab::new(Pane::new(path, DocumentKind::Pdf))];
@@ -61,5 +70,7 @@ mod tests {
             assert_eq!(store.status_tags(place.id).unwrap().into_keys().collect::<Vec<_>>(), [path]);
         }
         assert_eq!(store.workspace(group.id).unwrap().unwrap().files, ["/study/algebra/new/a.pdf"]);
+        let pod = store.workspace(course.id).unwrap().unwrap().pods.remove(0);
+        assert_eq!((pod.name.as_str(), pod.folder.as_str()), ("B", "/study/algebra/new/b"), "its links keep working");
     }
 }

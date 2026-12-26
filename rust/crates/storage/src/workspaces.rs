@@ -1,4 +1,4 @@
-use crate::{Result, Store, listed_files};
+use crate::{Result, Store, listed_files, pods};
 use model::workspace::{Workspace, WorkspaceKind};
 use rusqlite::{OptionalExtension, Row, params};
 use uuid::Uuid;
@@ -10,9 +10,11 @@ impl Store {
         let connection = self.connection();
         let mut statement = connection.prepare(&format!("SELECT {COLUMNS} FROM workspaces ORDER BY position, name"))?;
         let mut all: Vec<Workspace> = statement.query_map([], read)?.collect::<rusqlite::Result<_>>()?;
-        let mut lists = listed_files::read(&connection)?;
+        let (mut lists, mut pods) = (listed_files::read(&connection)?, pods::read(&connection)?);
         for workspace in &mut all {
-            workspace.files = lists.remove(&workspace.id.to_string()).unwrap_or_default();
+            let id = workspace.id.to_string();
+            workspace.files = lists.remove(&id).unwrap_or_default();
+            workspace.pods = pods.remove(&id).unwrap_or_default();
         }
         Ok(all)
     }
@@ -45,6 +47,7 @@ impl Store {
                 params![workspace.id.to_string(), path, position as i64],
             )?;
         }
+        pods::write(&transaction, workspace.id, &workspace.pods)?;
         Ok(transaction.commit()?)
     }
 
@@ -108,6 +111,7 @@ fn read(row: &Row<'_>) -> rusqlite::Result<Workspace> {
         position: row.get(5)?,
         parent: row.get::<_, Option<String>>(6)?.and_then(|parent| parent.parse().ok()),
         files: Vec::new(),
+        pods: Vec::new(),
     })
 }
 

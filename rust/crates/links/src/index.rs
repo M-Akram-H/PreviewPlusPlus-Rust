@@ -151,7 +151,7 @@ mod tests {
     fn the_graph_knows_notes_that_are_still_missing() {
         let (_temp, _folder, index) =
             workspace(&[("a.md", "[[b]] [[Later#Idea]] ![[gone.png]] [site](https://example.com)"), ("b.md", "[[a]]")]);
-        let graph = index.graph();
+        let graph = index.graph(|_| false);
         assert_eq!(graph.edges, [(0, 1)]);
         assert_eq!(graph.missing, [(0, "Later".to_owned())]);
     }

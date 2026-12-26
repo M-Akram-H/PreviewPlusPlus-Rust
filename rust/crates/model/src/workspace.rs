@@ -2,7 +2,10 @@
 //!
 //! Swift: Workspace.swift.
 
-use crate::file::{below, is_absolute, join};
+use crate::{
+    file::{below, is_absolute, join},
+    pod::Pod,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -26,6 +29,9 @@ pub struct Workspace {
     /// what was added to a workspace from elsewhere.
     #[serde(default)]
     pub files: Vec<String>,
+    /// Folders from elsewhere that it may search and link into. Only a workspace with a folder has them.
+    #[serde(default)]
+    pub pods: Vec<Pod>,
 }
 
 impl Workspace {
@@ -39,6 +45,7 @@ impl Workspace {
             position: 0,
             parent: None,
             files: Vec::new(),
+            pods: Vec::new(),
         }
     }
 
@@ -78,7 +85,29 @@ impl Workspace {
 
     /// Whether all these files, given by absolute paths, belong here.
     pub fn has_all(&self, files: &[String]) -> bool {
-        files.iter().all(|file| self.files.contains(file) || !is_absolute(&self.local(file)))
+        files
+            .iter()
+            .all(|file| self.files.contains(file) || !is_absolute(&self.local(file)) || self.pod_with(file).is_some())
+    }
+
+    /// The Pod that a file lies in.
+    pub fn pod_with(&self, path: &str) -> Option<&Pod> {
+        self.pods.iter().find(|pod| pod.contains(path))
+    }
+
+    /// The Pod whose folder this is.
+    pub fn pod_at(&self, folder: &str) -> Option<&Pod> {
+        self.pods.iter().find(|pod| pod.folder == folder)
+    }
+
+    /// Whether Pods can be added to it.
+    pub fn takes_pods(&self) -> bool {
+        self.kind == WorkspaceKind::Folder && self.has_folder()
+    }
+
+    /// What people read instead of a path. Files in a Pod are called after it.
+    pub fn shown(&self, path: &str) -> String {
+        self.pods.iter().find_map(|pod| pod.path_of(path)).unwrap_or_else(|| path.to_owned())
     }
 
     /// The other way around.
@@ -253,6 +282,17 @@ mod tests {
     }
 
     #[test]
+    fn files_in_pods_belong_to_the_workspace() {
+        let mut course = Workspace::folder("Algebra", "/study/algebra", WorkspaceColor::Sage);
+        course.pods.push(Pod { name: "Books".into(), folder: "/books".into() });
+        assert!(course.has_all(&["/books/a.pdf".into(), "/study/algebra/b.pdf".into()]));
+        assert!(!course.has_all(&["/books 2/a.pdf".into()]));
+        assert_eq!(course.shown("/books/x/a.pdf"), "Books/x/a.pdf");
+        assert_eq!((course.shown("b.pdf"), course.shown("/c.pdf")), ("b.pdf".into(), "/c.pdf".into()));
+        assert!(!course.contains("/books/a.pdf"), "but not to its folder");
+    }
+
+    #[test]
     fn a_typed_name_finds_the_closest_workspace() {
         let folder = |name| Workspace::folder(name, "/x", WorkspaceColor::Sage);
         let known = [folder("linear algebra"), folder("Linear Algebra"), folder("Biology")];
@@ -268,6 +308,6 @@ mod tests {
     fn older_servers_and_windows_understand_each_other() {
         let old = r#"{"id":"6f1c0000-0000-4000-8000-000000000000","name":"A","root":"/a","color":"sage","kind":"folder","position":0}"#;
         let workspace: Workspace = serde_json::from_str(old).unwrap();
-        assert_eq!((workspace.parent, workspace.files.len()), (None, 0));
+        assert_eq!((workspace.parent, workspace.files.len(), workspace.pods.len()), (None, 0, 0));
     }
 }

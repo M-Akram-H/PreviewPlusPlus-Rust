@@ -10,8 +10,9 @@ use model::{
 use std::collections::{BTreeSet, HashMap};
 
 impl Index {
-    /// Every document, and one edge per linked pair whichever way the links point.
-    pub fn graph(&self) -> Graph {
+    /// Every document, and one edge per linked pair whichever way the links point. `is_elsewhere` knows whether a
+    /// Markdown link leads to a file that is not in the index, so that it does not count as missing.
+    pub fn graph(&self, is_elsewhere: impl Fn(&str) -> bool) -> Graph {
         let position: HashMap<&str, usize> =
             self.entries.keys().enumerate().map(|(index, path)| (path.as_str(), index)).collect();
         let nodes = self
@@ -25,6 +26,9 @@ impl Index {
             let from = position[path.as_str()];
             for link in &entry.outline.links {
                 let Some(target) = self.resolve(link, path) else {
+                    if !link.wiki && is_elsewhere(&split_anchor(&link.target, false).0) {
+                        continue;
+                    }
                     missing.extend(missing_note(&link.target, link.wiki).map(|name| (from, name)));
                     continue;
                 };

@@ -26,6 +26,6 @@ pub use names::check_name;
 pub use operations::{create_file, create_folder, duplicate, movable, move_to, paste, rename, with_extension};
 pub use paths::{path_text, real_path};
 pub use trash_can::{Discarded, TrashCan};
-pub use tree::{file_paths, listed_files, read_tree, sort};
+pub use tree::{file_paths, listed_files, read_tree, read_tree_in, sort};
 pub use version::version_of;
 pub use watcher::Watcher;

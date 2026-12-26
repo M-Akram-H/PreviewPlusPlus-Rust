@@ -11,7 +11,7 @@ static CLEANER: LazyLock<Builder<'static>> = LazyLock::new(|| {
     builder
         .add_tags(["input", "section", "u"])
         .add_generic_attributes(["class", "id", "align", "data-block"])
-        .add_tag_attributes("a", ["data-path", "data-anchor", "data-target", "data-tag", "target"])
+        .add_tag_attributes("a", ["data-path", "data-anchor", "data-target", "data-problem", "data-tag", "target"])
         .add_tag_attributes("input", ["type", "checked", "disabled", "data-line"])
         .add_tag_attributes("details", ["open"])
         .add_tag_attributes("pre", ["data-language"])

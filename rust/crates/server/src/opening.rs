@@ -11,6 +11,7 @@ use model::{
     event::ServerEvent,
     file::file_stem,
     name::available_name,
+    pod::overlap,
     session::Session,
     window::{Start, Wish},
     workspace::{NewGroup, NewSolo, Workspace, WorkspaceColor, WorkspaceKind, named},
@@ -228,6 +229,10 @@ impl App {
     /// Checks a folder that the workspace `id` is to move to.
     pub(crate) fn new_root(&self, id: Uuid, root: &Path) -> Result<String> {
         let root = path_text(self.allowed_folder(root)?.root());
+        if let Some(pod) = self.known(id)?.pods.iter().find(|pod| overlap(&pod.folder, &root)) {
+            let message = format!("This folder overlaps the Pod “{}”. Remove the Pod first.", pod.name);
+            return Err(AppError::new(ErrorCode::Invalid, message));
+        }
         let is_taken = |other: &Workspace| other.id != id && other.root == root && other.kind == WorkspaceKind::Folder;
         match self.store.workspaces()?.iter().find(|other| is_taken(other)) {
             Some(other) => {

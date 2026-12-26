@@ -1,5 +1,6 @@
 //! Workspaces that are in use.
 
+mod pods;
 mod project;
 
 pub use project::Project;
@@ -8,6 +9,7 @@ use crate::error::{AppError, Result};
 use library::Folder;
 use links::Index;
 use model::{app::ErrorCode, event::ServerEvent, workspace::Workspace};
+use pods::Pods;
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -26,10 +28,12 @@ pub struct Projects {
 /// What is known about the links in a folder, by where that is. It outlives the projects, so that not every note has to
 /// be read again whenever a file gets another name.
 #[derive(Default)]
-pub struct Indices(Mutex<HashMap<PathBuf, (Folder, Arc<Mutex<Index>>)>>);
+pub struct Indices(Mutex<Known>);
+
+type Known = HashMap<PathBuf, (Folder, Arc<Mutex<Index>>)>;
 
 impl Indices {
-    fn all(&self) -> MutexGuard<'_, HashMap<PathBuf, (Folder, Arc<Mutex<Index>>)>> {
+    fn all(&self) -> MutexGuard<'_, Known> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -58,7 +62,10 @@ impl Projects {
             .workspace(id)?
             .ok_or_else(|| AppError::new(ErrorCode::NotFound, "That workspace no longer exists."))?;
         let parent = workspace.parent.map(|parent| store.workspace(parent)).transpose()?.flatten();
-        let project = Arc::new(Project::open(&workspace, parent.as_ref(), &self.indices, self.events.clone())?);
+        let all = store.workspaces()?.into_iter().flat_map(|workspace| workspace.pods).collect();
+        let pods = Pods { own: workspace.pods.clone(), all };
+        let project = Project::open(&workspace, parent.as_ref(), pods, &self.indices, self.events.clone())?;
+        let project = Arc::new(project);
         open.insert(id, project.clone());
         Ok(project)
     }

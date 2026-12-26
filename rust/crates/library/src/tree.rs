@@ -38,9 +38,14 @@ pub fn sort(nodes: &mut [FileNode]) {
 }
 
 pub fn read_tree(folder: &Folder, tags: &HashMap<String, StatusTag>) -> Result<Vec<FileNode>> {
+    read_tree_in(folder, folder.root(), tags)
+}
+
+/// The same for one of the other folders that `folder` lets in.
+pub fn read_tree_in(folder: &Folder, directory: &Path, tags: &HashMap<String, StatusTag>) -> Result<Vec<FileNode>> {
     // An unreadable root is an error worth showing. An unreadable subfolder is not.
-    fs::read_dir(folder.root())?;
-    Ok(children(folder, folder.root(), tags, 0))
+    fs::read_dir(directory)?;
+    Ok(children(folder, directory, tags, 0))
 }
 
 /// Every document in the workspace.

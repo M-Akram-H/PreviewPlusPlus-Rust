@@ -43,9 +43,10 @@ impl Folder {
         Self { others: others.into(), ..self }
     }
 
-    /// Lets everything in `folder` in, by absolute paths.
-    pub fn with_folder(self, folder: &Self) -> Self {
-        let others = self.others.iter().cloned().chain([folder.root.clone()]).collect();
+    /// Lets everything in these folders in, by absolute paths. They have to be real ones, as [`root`](Self::root) is.
+    /// Should one be missing, or a symlink by now, then nothing is in there.
+    pub fn with_folders(self, folders: impl IntoIterator<Item = PathBuf>) -> Self {
+        let others = self.others.iter().cloned().chain(folders).collect();
         Self { others, ..self }
     }
 
@@ -177,6 +178,6 @@ mod tests {
         assert!(alone.existing(&path("papers/a.md")).is_ok());
         assert!(alone.resolve("a.md").is_err() && alone.resolve("").is_err(), "there is no folder to be relative to");
         assert!(alone.existing(&path("course/a.md")).is_err());
-        assert!(alone.with_folder(&course).existing(&path("course/a.md")).is_ok());
+        assert!(alone.with_folders([course.root().to_owned()]).existing(&path("course/a.md")).is_ok());
     }
 }

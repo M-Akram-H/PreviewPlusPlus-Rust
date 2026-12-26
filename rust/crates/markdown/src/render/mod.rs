@@ -6,7 +6,7 @@ mod inline;
 mod sanitize;
 
 use crate::{
-    resolver::{Resolver, is_external, link_target},
+    resolver::{Resolver, is_external, link_target, split_anchor},
     syntax::{Lines, options},
 };
 use callout::Callout;
@@ -313,10 +313,13 @@ impl<'a> Renderer<'a> {
             return;
         }
         let link = link_target(self.resolver, target, wiki, self.path);
+        let is_missing = link.path.is_none();
+        let problem = is_missing.then(|| self.resolver.problem(&split_anchor(target, wiki).0, wiki)).flatten();
         self.note.links.push(RenderedLink {
             target: target.to_owned(),
             path: link.path.clone(),
             anchor: link.anchor.clone(),
+            problem: problem.clone(),
             ..Default::default()
         });
         let attribute = |name: &str, value: Option<&str>| {
@@ -326,7 +329,10 @@ impl<'a> Renderer<'a> {
         self.raw(match &link.path {
             Some(path) => format!("<a class=\"document\" href=\"#\"{}{anchor}>", attribute("path", Some(path))),
             // Following a link to a note that does not exist offers to create it.
-            None => format!("<a class=\"missing\" href=\"#\"{}>", attribute("target", Some(target))),
+            None => {
+                let problem = attribute("problem", problem.as_deref());
+                format!("<a class=\"missing\" href=\"#\"{}{problem}>", attribute("target", Some(target)))
+            }
         });
     }
 }

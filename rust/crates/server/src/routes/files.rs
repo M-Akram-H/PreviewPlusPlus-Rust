@@ -52,6 +52,7 @@ pub async fn operate(
                 Some(path)
             }
             FileOperation::Move { path, folder: destination } => {
+                project.check_move(&path, &destination)?;
                 let _turn = app.relinking.turn();
                 let before = movable(folder, &path)?;
                 let moved = move_to(folder, &path, &destination)?;

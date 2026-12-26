@@ -1,4 +1,7 @@
-use super::Indices;
+use super::{
+    Indices,
+    pods::{self, Pods},
+};
 use crate::error::{AppError, Result};
 use library::{Folder, LibraryError, Watcher, file_paths, listed_files, path_text, read_tree, sort};
 use links::Index;
@@ -6,12 +9,13 @@ use model::{
     app::ErrorCode,
     document::{DocumentKind, StatusTag},
     event::ServerEvent,
-    file::{FileNode, join, parent_of},
+    file::{FileNode, below, is_absolute, join, parent_of},
+    pod::Pod,
     workspace::{SOLO, Workspace, WorkspaceKind},
 };
 use std::{
     collections::HashMap,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -28,6 +32,8 @@ pub struct Project {
     kind: WorkspaceKind,
     /// The documents that do not come from the folder, by absolute path.
     files: Vec<String>,
+    /// Folders from elsewhere that belong to the workspace as well.
+    pods: Pods,
     /// Whether the sidebar lists them. In a plain Solo window, the open tabs are list enough.
     has_list: bool,
     /// The folder whose notes know each other. For a group, that of its workspace.
@@ -37,7 +43,8 @@ pub struct Project {
     is_stale: Arc<AtomicBool>,
     /// Without it changes go unnoticed, so the index can never be trusted.
     library_watcher: Option<Watcher>,
-    _file_watcher: Option<Watcher>,
+    /// For the files and folders from elsewhere.
+    _other_watchers: Vec<Watcher>,
 }
 
 impl Project {
@@ -45,6 +52,7 @@ impl Project {
     pub fn open(
         workspace: &Workspace,
         parent: Option<&Workspace>,
+        pods: Pods,
         indices: &Indices,
         events: broadcast::Sender<ServerEvent>,
     ) -> Result<Self> {
@@ -64,11 +72,16 @@ impl Project {
             None => None,
         };
         let folder = match &library {
-            Some(library) if is_group => Folder::nowhere().with_folder(library),
+            Some(library) if is_group => Folder::nowhere().with_folders([library.root().to_owned()]),
             Some(library) => library.clone(),
             None => Folder::nowhere(),
         };
-        let folder = folder.with_files(workspace.files.iter().map(String::as_str));
+        // A file that was added on its own is listed only once when its folder becomes a Pod.
+        let files: Vec<String> = workspace.files.iter().filter(|file| pods.with(file).is_none()).cloned().collect();
+        let folder = folder.with_files(files.iter().map(String::as_str)).with_folders(pods.folders());
+        // Files in a Pod may link to everything in it, in every window that shows them.
+        let around = files.iter().filter_map(|file| pods.around(file)).map(|pod| PathBuf::from(&pod.folder));
+        let folder = folder.with_folders(around);
 
         let id = workspace.id;
         let is_stale = Arc::new(AtomicBool::new(true));
@@ -81,23 +94,27 @@ impl Project {
             };
             told(Watcher::start(library.clone(), changed))
         });
-        let file_watcher = if workspace.files.is_empty() {
-            None
-        } else {
-            let changed = move |paths| drop(events.send(ServerEvent::FilesChanged { workspace: id, paths }));
-            told(Watcher::files(&workspace.files, changed))
-        };
+        let changed = move |paths| drop(events.send(ServerEvent::FilesChanged { workspace: id, paths }));
+        let mut other_watchers = Vec::new();
+        if !files.is_empty() {
+            other_watchers.extend(told(Watcher::files(&files, changed.clone())));
+        }
+        for folder in pods.folders().filter(|folder| folder.is_dir()) {
+            let folder = Folder::nowhere().with_folders([folder]);
+            other_watchers.extend(told(Watcher::start(folder, changed.clone())));
+        }
         Ok(Self {
             id,
             folder,
             kind: workspace.kind,
-            files: workspace.files.clone(),
+            files,
+            pods,
             has_list: workspace.kind != WorkspaceKind::Solo || workspace.name != SOLO && !workspace.has_folder(),
             index: library.as_ref().map(|library| indices.of(library)).unwrap_or_default(),
             library,
             is_stale,
             library_watcher,
-            _file_watcher: file_watcher,
+            _other_watchers: other_watchers,
         })
     }
 
@@ -108,14 +125,17 @@ impl Project {
             nodes.extend(listed_files(&self.files, tags));
             sort(&mut nodes);
         }
+        nodes.extend(self.pods.nodes(tags));
         Ok(nodes)
     }
 
     /// Every document that belongs here.
     pub fn documents(&self) -> Result<Vec<(String, DocumentKind)>> {
         let mut documents = if self.folder.has_root() { file_paths(&self.folder)? } else { Vec::new() };
-        let listed = listed_files(&self.files, &HashMap::new());
-        documents.extend(listed.into_iter().filter_map(|node| Some((node.path.clone(), node.kind()?))));
+        let mut others = listed_files(&self.files, &HashMap::new());
+        others.extend(self.pods.nodes(&HashMap::new()));
+        let others = others.iter().flat_map(FileNode::files);
+        documents.extend(others.filter_map(|node| Some((node.path.clone(), node.kind()?))));
         Ok(documents)
     }
 
@@ -138,7 +158,14 @@ impl Project {
 
     /// The document that a link in the note `from` leads to.
     pub fn find(&self, index: &Index, target: &str, wiki: bool, from: &str) -> Option<String> {
+        if let Some(pod) = self.pod_around(from) {
+            return pods::find_inside(pod, target, wiki, from);
+        }
         let known = index.find(target, wiki, &self.to_library(from)).map(|path| self.local_name(path));
+        // The workspace's own file comes first, so that a new Pod never changes where a link leads.
+        if target.starts_with('/') {
+            return known.or_else(|| self.pods.linked(target).filter(|_| !wiki));
+        }
         known.or_else(|| {
             // A note opened on its own has no index, but its pictures are still next to it.
             let beside = join(parent_of(from), target);
@@ -147,6 +174,38 @@ impl Project {
             let path = self.folder.existing(&beside).ok()?;
             self.folder.relative(&path)
         })
+    }
+
+    /// Why a link leads nowhere, if there is no note to be written there.
+    pub fn problem(&self, target: &str, wiki: bool, from: &str) -> Option<String> {
+        if let Some(pod) = self.pod_around(from) {
+            return Some(pods::problem(pod, target, wiki, from));
+        }
+        let is_note = DocumentKind::detect(target).is_none_or(|kind| kind == DocumentKind::Markdown);
+        let is_quote = !wiki && target.starts_with('/');
+        (!is_note || is_quote).then(|| format!("No file named “{target}” was found."))
+    }
+
+    /// Whether a Markdown link leads into a Pod.
+    pub fn leads_into_pod(&self, target: &str) -> bool {
+        self.pods.linked(target).is_some()
+    }
+
+    /// The Pod that the links in this file may not leave.
+    fn pod_around(&self, file: &str) -> Option<&Pod> {
+        let is_at_home = !is_absolute(&self.to_library(file));
+        self.pods.around(file).filter(|_| !is_at_home)
+    }
+
+    /// Files are never moved into Pods, or out of them.
+    pub fn check_move(&self, path: &str, destination: &str) -> Result<()> {
+        let inside = |path| self.pods.own.iter().find(|pod| below(path, &pod.folder).is_some());
+        let Some(pod) = inside(path).or_else(|| inside(destination)) else { return Ok(()) };
+        let message = format!(
+            "Preview++ doesn’t move files into Pods or out of them. Use your file manager to change what is in “{}”.",
+            pod.name
+        );
+        Err(AppError::new(ErrorCode::Invalid, message))
     }
 
     /// The name of a document in the index.

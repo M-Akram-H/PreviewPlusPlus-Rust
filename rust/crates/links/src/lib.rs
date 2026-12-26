@@ -11,4 +11,5 @@ mod names;
 mod rewriting;
 
 pub use index::Index;
+pub use names::same_name;
 pub use rewriting::{Moves, Rewriter, Rewritten};

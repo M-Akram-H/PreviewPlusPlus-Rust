@@ -9,6 +9,7 @@ mod formats;
 mod groups;
 mod notes;
 mod pdfs;
+mod pods;
 mod relinking;
 mod support;
 mod terminal;

@@ -33,6 +33,9 @@ pub struct RenderedLink {
     pub path: Option<String>,
     pub anchor: Option<String>,
     pub is_external: bool,
+    /// Why it leads nowhere, if nobody can write a note there.
+    #[serde(default)]
+    pub problem: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

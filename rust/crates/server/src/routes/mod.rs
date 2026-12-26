@@ -10,6 +10,7 @@ mod kept;
 mod links;
 mod notes;
 mod pdfs;
+mod pods;
 mod practice;
 mod raw;
 mod recognition;
@@ -117,6 +118,7 @@ fn workspace_routes() -> Router<Arc<App>> {
     Router::new()
         .route("/session", get(workspaces::session).put(workspaces::save_session))
         .route("/listed", put(workspaces::list_files).delete(workspaces::unlist_files))
+        .route("/pods", post(pods::add).delete(pods::remove))
         .route("/tree", get(files::tree))
         .route("/files", post(files::operate))
         .route("/upload", post(files::upload))

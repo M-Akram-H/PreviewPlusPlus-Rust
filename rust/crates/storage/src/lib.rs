@@ -11,6 +11,7 @@ mod listed_files;
 mod location;
 mod moves;
 mod open_windows;
+mod pods;
 mod recents;
 mod schema;
 mod sessions;
