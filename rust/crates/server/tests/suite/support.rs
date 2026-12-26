@@ -164,7 +164,7 @@ impl TestApp {
 }
 
 pub fn wanted(query: &str, stage: SearchStage) -> SearchRequest {
-    SearchRequest { query: query.to_owned(), options: FindOptions::default(), kind: None, stage }
+    SearchRequest { query: query.to_owned(), options: FindOptions::default(), kind: None, stage, from: 0 }
 }
 
 pub fn request(method: Method, address: &str) -> axum::http::request::Builder {

@@ -12,6 +12,7 @@ mod notes;
 mod pdfs;
 mod pods;
 mod relinking;
+mod searching;
 mod support;
 mod terminal;
 mod updates;

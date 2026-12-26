@@ -30,6 +30,13 @@ pub struct MarkedPdf {
     highlights: Vec<Highlight>,
 }
 
+impl MarkedPdf {
+    /// About how many bytes this takes.
+    pub fn size(&self) -> usize {
+        self.highlights.iter().map(|highlight| highlight.excerpt.len() + 250).sum()
+    }
+}
+
 /// Why a file is not in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Missing {

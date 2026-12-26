@@ -2,7 +2,7 @@
 
 mod matches;
 
-use super::{Documents, in_parallel::in_parallel, recognizing::text_of, sections::Section};
+use super::{Documents, in_parallel::in_parallel, recognizing::text_of};
 use crate::{error::Result, projects::Project};
 use find::Pattern;
 use library::read_words;
@@ -11,40 +11,47 @@ use model::{
     document::DocumentKind,
     file::file_name,
     name::natural_order,
-    search::{MOST_HITS, Place, Scan, SearchHit, SearchResults, SearchStage},
+    search::{MOST_HITS, Place, Scan, SearchHit, SearchRequest, SearchResults, SearchStage},
+};
+use std::{
+    sync::atomic::{self, AtomicUsize},
+    time::{Duration, Instant},
 };
 
+/// After this long, the window gets to see what has been found so far.
+const TURN: Duration = Duration::from_millis(200);
+
+/// One step of a search, or a part of it if there are many files.
 pub fn search(
     documents: &Documents,
     project: &Project,
     pattern: &Pattern,
-    kind: Option<DocumentKind>,
-    stage: &SearchStage,
+    request: &SearchRequest,
 ) -> Result<SearchResults> {
-    match stage {
+    let wanted = match &request.stage {
         SearchStage::Scan(scan) => return search_scan(documents, project, pattern, scan),
-        SearchStage::Names => {}
-        SearchStage::Texts(_) => {}
-    }
+        SearchStage::Names => request.kind,
+        SearchStage::Texts(kind) => Some(*kind),
+    };
     let mut files = project.documents()?;
-    files.retain(|(_, known)| match stage {
-        SearchStage::Texts(wanted) => known == wanted,
-        _ => kind.is_none_or(|kind| *known == kind),
-    });
+    files.retain(|(_, known)| wanted.is_none_or(|wanted| *known == wanted));
     files.sort_by(|(a, _), (b, _)| natural_order(file_name(a), file_name(b)).then_with(|| natural_order(a, b)));
-    let found = in_parallel(
-        &files,
-        |_| true,
-        |(path, kind)| {
-            if *stage == SearchStage::Names {
-                SearchResults { hits: matches::in_name(pattern, path, *kind).into_iter().collect(), scans: Vec::new() }
-            } else {
-                search_file(documents, project, pattern, path, *kind)
-            }
-        },
-    );
-    let mut results = SearchResults::default();
-    for SearchResults { hits, scans } in found {
+    let started = Instant::now();
+    let count = AtomicUsize::new(0);
+    let goes_on = |given| given == 0 || started.elapsed() < TURN && count.load(atomic::Ordering::Relaxed) < MOST_HITS;
+    let found = in_parallel(files.get(request.from..).unwrap_or_default(), goes_on, |(path, kind)| {
+        let found = if request.stage == SearchStage::Names {
+            let hits = matches::in_name(pattern, path, *kind).into_iter().collect();
+            SearchResults { hits, ..SearchResults::default() }
+        } else {
+            search_file(documents, project, pattern, path, *kind)
+        };
+        count.fetch_add(found.hits.len(), atomic::Ordering::Relaxed);
+        found
+    });
+    let next = request.from + found.len();
+    let mut results = SearchResults { next: (next < files.len()).then_some(next), ..SearchResults::default() };
+    for SearchResults { hits, scans, .. } in found {
         results.hits.extend(hits);
         results.scans.extend(scans);
     }
@@ -68,18 +75,17 @@ fn search_file(
         return results;
     }
     let read = documents.sections(project, path, kind);
-    for (index, section) in read.sections.iter().enumerate() {
+    for (index, section) in read.sections().enumerate() {
         match section {
-            Section::Text(text) => {
+            Some(text) => {
                 let place = match kind {
                     DocumentKind::Pdf => Some(Place::Page(index)),
                     DocumentKind::Epub => Some(Place::Chapter(index)),
                     _ => None,
                 };
-                let chapter = read.names.get(index).and_then(Option::as_deref);
-                results.hits.extend(matches::in_text(pattern, text, &source(place, chapter, read.can_copy)));
+                results.hits.extend(matches::in_text(pattern, text, &source(place, read.name(index), read.can_copy)));
             }
-            Section::Scan => results.scans.push(Scan { path: path.to_owned(), page: index }),
+            None => results.scans.push(Scan { path: path.to_owned(), page: index }),
         }
         if results.hits.len() >= MOST_HITS {
             break;
@@ -95,5 +101,5 @@ fn search_scan(documents: &Documents, project: &Project, pattern: &Pattern, scan
     let can_copy = kind != DocumentKind::Pdf || documents.pdf(project, &scan.path)?.file.allows_copying();
     let source = Source { path: &scan.path, kind, place, chapter: None, can_copy };
     let hits: Vec<SearchHit> = matches::in_text(pattern, &text, &source);
-    Ok(SearchResults { hits, scans: Vec::new() })
+    Ok(SearchResults { hits, ..SearchResults::default() })
 }

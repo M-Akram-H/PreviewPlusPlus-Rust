@@ -2,7 +2,7 @@
 
 use crate::document::DocumentKind;
 use serde::{Deserialize, Serialize};
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range};
 
 /// How many matches are listed.
 pub const MOST_HITS: usize = 1000;
@@ -15,6 +15,9 @@ pub struct SearchRequest {
     /// Leaves out all files of other kinds.
     pub kind: Option<DocumentKind>,
     pub stage: SearchStage,
+    /// The number of the file to go on with, from the last answer.
+    #[serde(default)]
+    pub from: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,10 +34,20 @@ pub enum SearchStage {
 impl SearchStage {
     /// What to ask for, in this order. The scans follow when they are known.
     pub fn all(kind: Option<DocumentKind>) -> Vec<Self> {
-        use DocumentKind::{Epub, Image, Json, Markdown, Pdf, Text};
-        let kinds = [Markdown, Text, Json, Epub, Pdf, Image];
+        use DocumentKind::{Code, Epub, Image, Json, Markdown, Pdf, Rtf, Text};
+        let kinds = [Markdown, Text, Rtf, Json, Code, Epub, Pdf, Image];
         let wanted = kinds.into_iter().filter(|known| kind.is_none_or(|kind| kind == *known));
         [Self::Names].into_iter().chain(wanted.map(Self::Texts)).collect()
+    }
+
+    /// Recognising a page takes far longer than reading one, so the files with the fewest of them come first.
+    pub fn of_scans(mut scans: Vec<Scan>) -> Vec<Self> {
+        let mut pages = HashMap::<String, usize>::new();
+        for scan in &scans {
+            *pages.entry(scan.path.clone()).or_default() += 1;
+        }
+        scans.sort_by_key(|scan| pages[&scan.path]);
+        scans.into_iter().map(Self::Scan).collect()
     }
 }
 
@@ -77,6 +90,8 @@ pub struct SearchResults {
     pub hits: Vec<SearchHit>,
     /// What could only be searched after its text has been recognised.
     pub scans: Vec<Scan>,
+    /// The file to go on with, if there are more. What was found so far can be shown in the meantime.
+    pub next: Option<usize>,
 }
 
 /// Where in the document a hit is. Counted from zero.
@@ -116,4 +131,25 @@ pub struct FindRequest {
     pub text: String,
     pub query: String,
     pub options: FindOptions,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_of_file_is_searched() {
+        for kind in DocumentKind::FILES {
+            assert!(SearchStage::all(None).contains(&SearchStage::Texts(kind)), "{kind:?}");
+            assert_eq!(SearchStage::all(Some(kind)), [SearchStage::Names, SearchStage::Texts(kind)]);
+        }
+    }
+
+    #[test]
+    fn the_files_with_the_fewest_scans_come_first() {
+        let scan = |(path, page): (&str, usize)| Scan { path: path.into(), page };
+        let scans = [("A.pdf", 0), ("A.pdf", 1), ("B.pdf", 1), ("D.png", 0)].map(scan);
+        let ordered = [("B.pdf", 1), ("D.png", 0), ("A.pdf", 0), ("A.pdf", 1)].map(scan);
+        assert_eq!(SearchStage::of_scans(scans.to_vec()), ordered.map(SearchStage::Scan));
+    }
 }

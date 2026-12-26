@@ -211,7 +211,7 @@ async fn pages_without_text_have_to_be_recognised_first() {
 async fn a_wrong_expression_is_told() {
     let app = TestApp::start().await;
     let options = FindOptions { regex: true, ..FindOptions::default() };
-    let request = SearchRequest { query: "(".into(), options, kind: None, stage: SearchStage::Names };
+    let request = SearchRequest { query: "(".into(), options, kind: None, stage: SearchStage::Names, from: 0 };
     let answer = app.post(&app.at("search"), &request).await;
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
 }

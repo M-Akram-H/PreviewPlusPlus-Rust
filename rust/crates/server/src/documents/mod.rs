@@ -48,9 +48,9 @@ impl Documents {
         Self {
             pdfs: PdfCache::default(),
             reduced: Reduced::default(),
-            texts: FileCache::default(),
-            marked: FileCache::default(),
-            chapters: FileCache::default(),
+            texts: FileCache::new(KnownText::size),
+            marked: FileCache::new(|pdf| pdf.as_ref().map_or(0, MarkedPdf::size) + 40),
+            chapters: FileCache::new(|names| names.iter().flatten().map(|name| name.len() + 40).sum::<usize>() + 40),
             foreign: Foreign::default(),
             histories: Mutex::default(),
             recognized: Recognized::new(recognized),

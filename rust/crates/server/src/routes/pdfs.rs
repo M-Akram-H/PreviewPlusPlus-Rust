@@ -9,7 +9,7 @@ use axum::{
     response::IntoResponse,
 };
 use model::{
-    document::FileVersion,
+    document::{DocumentKind, FileVersion},
     file::FileOperationResult,
     pdf::{Annotation, ExportRequest, PageLink, PageMatches, PdfEditRequest, PdfInfo, TextLine},
     search::FindOptions,
@@ -130,9 +130,15 @@ pub async fn search(State(app): Shared, Path(id): Path<Uuid>, Query(find): Query
             return Ok(Json(found));
         }
         let open = app.documents.pdf(project, &path)?;
-        for page in 0..open.file.page_count() {
-            match app.documents.known_text(&open, page)? {
-                Some(lines) => found.matches.extend(pdf::find(&lines, page, &pattern)),
+        let known = app.documents.sections(project, &path, DocumentKind::Pdf);
+        for (page, text) in known.sections().enumerate() {
+            match text {
+                // Finding out where the words are takes much longer than finding out that there are none.
+                Some(text) if text.lines().all(|line| pattern.ranges(line, 1).is_empty()) => {}
+                Some(_) => {
+                    let lines = app.documents.known_text(&open, page)?.unwrap_or_default();
+                    found.matches.extend(pdf::find(&lines, page, &pattern));
+                }
                 None => found.scans.push(page),
             }
             if found.matches.len() >= MAX_MATCHES {

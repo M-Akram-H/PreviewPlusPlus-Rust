@@ -225,7 +225,7 @@ pub async fn search(
         let Some(pattern) = pattern(&search.query, search.options)? else {
             return Ok(Json(SearchResults::default()));
         };
-        Ok(Json(documents::search(&app.documents, project, &pattern, search.kind, &search.stage)?))
+        Ok(Json(documents::search(&app.documents, project, &pattern, &search)?))
     })
     .await
 }

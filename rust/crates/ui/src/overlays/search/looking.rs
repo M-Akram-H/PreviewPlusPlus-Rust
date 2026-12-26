@@ -9,7 +9,7 @@ use model::{
     document::DocumentKind,
     search::{FindOptions, MOST_HITS, Scan, SearchRequest, SearchStage},
 };
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -44,44 +44,51 @@ async fn search(panel: Panel, wanted: Memo<Wanted>, now: Wanted) {
     let Some(project) = panel.app.project() else { return };
     panel.app.save_all_notes().await;
     let (query, options, kind) = now.clone();
-    let mut stages = SearchStage::all(kind);
+    let mut stages = VecDeque::from(SearchStage::all(kind));
     let mut scans: Vec<Scan> = Vec::new();
-    while !stages.is_empty() {
-        for stage in stages {
-            let is_scan = matches!(stage, SearchStage::Scan(_));
-            let request = SearchRequest { query: query.clone(), options, kind, stage };
-            let result = project.search(&request).await;
-            // Only the answer to the latest question counts, and only while the panel is open.
-            if wanted.try_with_untracked(|wanted| *wanted == now) != Some(true) {
+    let mut from = 0;
+    while let Some(stage) = stages.pop_front() {
+        let is_scan = matches!(stage, SearchStage::Scan(_));
+        let request = SearchRequest { query: query.clone(), options, kind, stage, from };
+        let result = project.search(&request).await;
+        // Only the answer to the latest question counts, and only while the panel is open.
+        if wanted.try_with_untracked(|wanted| *wanted == now) != Some(true) {
+            return;
+        }
+        from = 0;
+        match result {
+            Ok(found) => {
+                // The rest of this step comes next.
+                if let Some(next) = found.next {
+                    from = next;
+                    stages.push_front(request.stage);
+                }
+                scans.extend(found.scans);
+                if !found.hits.is_empty() {
+                    let new = found.hits.into_iter().map(Arc::new);
+                    panel.hits.update(|hits| {
+                        hits.extend(new);
+                        hits.truncate(MOST_HITS);
+                    });
+                }
+            }
+            // One picture that nobody can read does not matter.
+            Err(_) if is_scan => {}
+            Err(error) => {
+                let is_invalid = error.code == ErrorCode::Invalid;
+                panel.state.set(if is_invalid { State::Invalid } else { State::Done });
+                if !is_invalid {
+                    panel.app.report(error);
+                }
                 return;
             }
-            match result {
-                Ok(found) => {
-                    scans.extend(found.scans);
-                    if !found.hits.is_empty() {
-                        let new = found.hits.into_iter().map(Arc::new);
-                        panel.hits.update(|hits| {
-                            hits.extend(new);
-                            hits.truncate(MOST_HITS);
-                        });
-                    }
-                }
-                // One picture that nobody can read does not matter.
-                Err(_) if is_scan => {}
-                Err(error) => {
-                    let is_invalid = error.code == ErrorCode::Invalid;
-                    panel.state.set(if is_invalid { State::Invalid } else { State::Done });
-                    if !is_invalid {
-                        panel.app.report(error);
-                    }
-                    return;
-                }
-            }
-            if panel.hits.with_untracked(Vec::len) >= MOST_HITS {
-                return panel.state.set(State::Done);
-            }
         }
-        stages = scans.drain(..).map(SearchStage::Scan).collect();
+        if panel.hits.with_untracked(Vec::len) >= MOST_HITS {
+            return panel.state.set(State::Done);
+        }
+        if stages.is_empty() {
+            stages.extend(SearchStage::of_scans(std::mem::take(&mut scans)));
+        }
     }
     panel.state.set(State::Done);
 }
