@@ -7,6 +7,7 @@ use super::{
 use gloo_net::http::Method;
 use model::{
     app::Capabilities,
+    pod::{NewPod, Pod},
     settings::Settings,
     workspace::{FolderListing, NewWorkspace, Workspace, WorkspaceUpdate},
 };
@@ -47,6 +48,15 @@ pub async fn create_workspace(new: &NewWorkspace) -> Result<Workspace> {
 
 pub async fn update_workspace(id: Uuid, change: &WorkspaceUpdate) -> Result<Workspace> {
     send(Method::PATCH, &format!("/api/workspaces/{id}"), change).await
+}
+
+/// Adds a Pod or changes its folder. Without the user's trust it only tells what that would lead to.
+pub async fn add_pod(workspace: Uuid, new: &NewPod) -> Result<Pod> {
+    post(&format!("/api/workspaces/{workspace}/pods"), new).await
+}
+
+pub async fn remove_pod(workspace: Uuid, name: &str) -> Result<()> {
+    send(Method::DELETE, &format!("/api/workspaces/{workspace}/pods?name={}", encode(name)), &()).await
 }
 
 /// The workspace the tour takes place in.

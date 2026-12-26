@@ -29,8 +29,8 @@ impl Range {
         let place = untrack(|| app.current_workspace());
         match self {
             Self::Folder(path) => Scope {
-                glyph: Glyph::Folder,
-                name: file_name(path).to_owned(),
+                glyph: if app.pod_at(path).is_some() { Glyph::Pod } else { Glyph::Folder },
+                name: folder_name(app, path),
                 has_cross: true,
                 hint: "Click or press Backspace in the empty field to search the whole workspace",
                 ..Default::default()
@@ -56,7 +56,7 @@ impl Range {
 
     pub fn placeholder(&self, app: App) -> String {
         match self {
-            Self::Folder(path) => format!("Search in {} (⌫ for Workspace)…", file_name(path)),
+            Self::Folder(path) => format!("Search in {} (⌫ for Workspace)…", folder_name(app, path)),
             Self::Place => format!("Search files in {} (⌫ for Computer)…", title(app)),
             Self::Computer => "Search files on this computer…".into(),
         }
@@ -64,7 +64,7 @@ impl Range {
 
     pub fn nothing_found(&self, app: App) -> String {
         match self {
-            Self::Folder(path) => format!("No matching files in {}", file_name(path)),
+            Self::Folder(path) => format!("No matching files in {}", folder_name(app, path)),
             Self::Place if files_here(app).is_empty() && !has_place(app) => {
                 "Open files or link a workspace folder (Ctrl+Shift+O) to search.".into()
             }
@@ -98,6 +98,11 @@ impl Range {
     }
 }
 
+/// A Pod may be called otherwise than its folder.
+fn folder_name(app: App, path: &str) -> String {
+    app.pod_at(path).map_or_else(|| file_name(path).to_owned(), |pod| pod.name)
+}
+
 fn title(app: App) -> String {
     untrack(|| app.current_workspace().map(|place| app.header_title(&place))).unwrap_or_else(|| "Solo".into())
 }
@@ -118,7 +123,10 @@ fn files_here(app: App) -> Vec<FoundFile> {
                 path: file.path.clone(),
                 name: file.name.clone(),
                 // The files of a group lie wherever they are.
-                location: if is_group { file.name.clone() } else { file.path.clone() },
+                location: match &place {
+                    Some(place) if !is_group => place.shown(&file.path),
+                    _ => file.name.clone(),
+                },
                 kind: file.kind()?,
             })
         });

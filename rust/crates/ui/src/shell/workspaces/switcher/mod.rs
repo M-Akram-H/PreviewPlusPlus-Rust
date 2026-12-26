@@ -2,6 +2,7 @@
 
 mod colors;
 mod group_row;
+mod pod_row;
 mod workspace_row;
 
 use crate::{
@@ -12,6 +13,7 @@ use crate::{
 use colors::Colors;
 use group_row::GroupRow;
 use leptos::prelude::*;
+use pod_row::PodRow;
 use uuid::Uuid;
 use workspace_row::WorkspaceRow;
 

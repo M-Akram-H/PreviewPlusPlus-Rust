@@ -21,6 +21,8 @@ pub fn follow(document: NoteDocument, link: &web_sys::HtmlElement, is_beside: bo
         }
     } else if let Some(path) = link.get_attribute("data-path") {
         open(document, &path, anchor, is_beside);
+    } else if let Some(problem) = link.get_attribute("data-problem") {
+        document.app.tell(problem);
     } else if let Some(target) = link.get_attribute("data-target") {
         create_note(document, &target);
     } else if link.class_list().contains("external") {
@@ -35,7 +37,10 @@ pub fn follow_target(document: NoteDocument, target: &str, is_beside: bool) {
         Some(link) if link.is_external => open_externally(target),
         Some(link) => match link.path {
             Some(path) => open(document, &path, link.anchor, is_beside),
-            None => create_note(document, target),
+            None => match link.problem {
+                Some(problem) => document.app.tell(problem),
+                None => create_note(document, target),
+            },
         },
         // It was only just written.
         None if target.contains("://") => open_externally(target),

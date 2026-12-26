@@ -88,11 +88,10 @@ fn Card(document: BookDocument, mark: BookMark) -> impl IntoView {
 }
 
 fn copy(document: BookDocument, marks: &[BookMark]) {
-    let path = document.path.get_untracked();
+    let file = document.app.cited(&document.path.get_untracked());
     let quotes = marks.iter().map(|mark| {
         let name = document.chapter_name(mark.chapter);
-        Source::new(&path, Some(Place::Chapter(mark.chapter))).in_chapter(name.as_deref()).quote(&mark.excerpt())
+        Source::new(&file, Some(Place::Chapter(mark.chapter))).in_chapter(name.as_deref()).quote(&mark.excerpt())
     });
-    browser::copy_text(&quotes.collect::<Vec<_>>().join("\n\n"));
-    document.app.tell("Copied as Markdown");
+    document.app.copy_quotes(&file, &quotes.collect::<Vec<_>>().join("\n\n"));
 }

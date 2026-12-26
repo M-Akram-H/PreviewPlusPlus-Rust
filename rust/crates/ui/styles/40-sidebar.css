@@ -221,6 +221,16 @@
   stroke-width: 2.6;
 }
 
+.pod-sign {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+}
+
+.file-row.missing .file-name {
+  opacity: 0.55;
+}
+
 .file-name {
   flex: 1;
   overflow: hidden;

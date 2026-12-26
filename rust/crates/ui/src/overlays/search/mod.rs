@@ -10,7 +10,7 @@ mod row;
 
 use super::palette::{PaletteEmpty, PaletteFrame, Scope, show_nearest};
 use crate::{
-    browser::{copy_text, on_window_key},
+    browser::on_window_key,
     find::{FindOptionsControls, flip_option},
     state::{App, use_app},
     widgets::{Glyph, PopupAt},
@@ -54,9 +54,9 @@ impl Panel {
     /// Copies a match as a quote that leads back to its file.
     fn copy(self, index: usize) {
         let Some(hit) = self.hit(index).filter(|hit| hit.can_copy) else { return };
-        let source = Source::new(&hit.path, hit.place).in_chapter(hit.chapter.as_deref());
-        copy_text(&source.quote(if hit.is_name { "" } else { &hit.snippet }));
-        self.app.tell("Copied as Markdown");
+        let file = self.app.cited(&hit.path);
+        let source = Source::new(&file, hit.place).in_chapter(hit.chapter.as_deref());
+        self.app.copy_quotes(&file, &source.quote(if hit.is_name { "" } else { &hit.snippet }));
         self.copied.set(Some(index));
         let copied = self.copied;
         let forget = move || {

@@ -21,6 +21,10 @@ pub fn WorkspaceItems() -> impl IntoView {
         <ImportItems folder />
         <MenuLine />
         {(!has_folder).then(|| view! { <CommandItem command=Command::OpenWorkspace /> <MenuLine /> })}
+        {untrack(|| app.can_add_pod()).then(|| view! {
+            <MenuItem label="Add Pod…" glyph=Glyph::Pod press=move |()| app.choose_pod_folder(None) />
+            <MenuLine />
+        })}
         <CommandItem command=Command::QuickOpen title="Find in Workspace…" />
         <CommandItem command=Command::GraphView title="Open Graph View" />
         {has_folder.then(|| view! {

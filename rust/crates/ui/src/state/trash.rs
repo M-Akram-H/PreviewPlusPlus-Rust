@@ -25,6 +25,7 @@ pub struct Trashing {
 impl App {
     /// Asks first if it is more than a single file or an empty folder.
     pub fn trash_files(self, paths: Vec<String>) {
+        let paths = self.without_pods(paths);
         // What is in a folder goes with it.
         let is_inner = |path: &String| paths.iter().any(|outer| outer != path && below(path, outer).is_some());
         let paths: Vec<String> = paths.iter().filter(|path| !is_inner(path)).cloned().collect();

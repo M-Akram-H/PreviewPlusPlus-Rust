@@ -3,7 +3,7 @@
 use super::{App, Side};
 use leptos::prelude::*;
 use model::{
-    file::{FileOperation, file_name, parent_of},
+    file::{FileOperation, below, file_name, parent_of},
     session::SidebarPanel,
 };
 
@@ -56,11 +56,15 @@ impl App {
     /// Opens a folder in the file tree, and all folders around it.
     pub(super) fn show_folder(self, folder: &str) {
         self.open_island(Side::Left, true);
+        let pod = untrack(|| self.current_workspace())
+            .and_then(|place| place.pods.into_iter().find(|pod| below(folder, &pod.folder).is_some()));
         self.session.update(|session| {
             let sidebar = &mut session.sidebar;
             sidebar.panel = SidebarPanel::Files;
+            // The folders around a Pod are not in the list.
+            let start = pod.map_or(1, |pod| pod.folder.len());
             let ends = folder.match_indices('/').map(|(index, _)| index).chain([folder.len()]);
-            for part in ends.map(|end| &folder[..end]).filter(|part| !part.is_empty()) {
+            for part in ends.filter(|end| *end >= start).map(|end| &folder[..end]) {
                 if !sidebar.expanded_folders.iter().any(|known| known == part) {
                     sidebar.expanded_folders.push(part.to_owned());
                 }

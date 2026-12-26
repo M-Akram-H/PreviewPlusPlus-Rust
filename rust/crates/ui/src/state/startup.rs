@@ -167,7 +167,7 @@ impl App {
 
     /// Another window may have deleted what this one shows, or put a file on its list.
     async fn workspaces_changed(self) {
-        let files = |app: Self| untrack(|| app.current_workspace()).map(|place| place.files);
+        let files = |app: Self| untrack(|| app.current_workspace()).map(|place| (place.files, place.pods));
         let before = files(self);
         self.refresh_workspaces().await;
         let is_open = self.workspace.get_untracked().is_some();

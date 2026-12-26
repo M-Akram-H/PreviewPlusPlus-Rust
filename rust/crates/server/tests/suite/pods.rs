@@ -6,7 +6,7 @@ use crate::support::{TestApp, wanted};
 use axum::http::StatusCode;
 use model::{
     document::DocumentKind,
-    file::{FileEntry, FileNode},
+    file::{FileEntry, FileNode, Pasted},
     link::{Graph, LinkTarget},
     markdown::RenderedNote,
     pod::{NewPod, Pod},
@@ -144,6 +144,9 @@ async fn nothing_leads_out_of_a_pod() {
     for blocked in ["/Books/Alias.md", "/Books/Shelf/Other.pdf"] {
         assert_eq!(leads_to(&app, blocked, false, "Note.md").await, None, "{blocked}");
     }
+    let request = json!({ "path": app.absolute("Books/Guide.md"), "text": "[a](Alias.md)" });
+    let note: RenderedNote = app.post(&app.at("render"), &request).await.json();
+    assert!(note.links[0].problem.as_ref().unwrap().contains("can only link to other files in it"));
     let shown = format!("{:?}", tree(&app).await);
     assert!(!shown.contains("Alias.md") && !shown.contains("Other.pdf"), "{shown}");
 }
@@ -247,7 +250,7 @@ async fn removing_a_pod_leaves_its_files() {
 }
 
 #[tokio::test]
-async fn files_are_not_moved_into_a_pod_or_out_of_it() {
+async fn files_are_only_copied_out_of_a_pod() {
     let app = with_pod().await;
     for (path, folder) in
         [("Note.md".to_owned(), app.absolute("Books")), (app.absolute("Books/Guide.md"), String::new())]
@@ -256,4 +259,12 @@ async fn files_are_not_moved_into_a_pod_or_out_of_it() {
         assert!(answer.text().contains("doesn’t move files into Pods"), "{}", answer.text());
     }
     assert!(app.documents.join("Notes/Note.md").exists() && app.documents.join("Books/Guide.md").exists());
+
+    // Dropped on a folder of the workspace, a file from the Pod leaves a copy there. A browser may do that as well, but
+    // it reaches no other files.
+    let copied: Pasted = app.post(&app.at("import?path="), &json!([app.absolute("Books/Guide.md")])).await.json();
+    assert_eq!(copied.paths, ["Guide.md"]);
+    assert!(app.documents.join("Books/Guide.md").exists());
+    let other = app.post(&app.at("import?path="), &json!([app.absolute("Private.md")])).await;
+    assert_eq!(other.status, StatusCode::FORBIDDEN);
 }

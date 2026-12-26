@@ -6,7 +6,10 @@ use crate::{
     widgets::{Glyph, MenuItem},
 };
 use leptos::prelude::*;
-use model::{document::DocumentKind, file::FileOperation};
+use model::{
+    document::DocumentKind,
+    file::{FileOperation, folders_in},
+};
 
 #[component]
 pub fn NewItems(parent: String) -> impl IntoView {
@@ -41,6 +44,22 @@ pub fn PasteItem(folder: String) -> impl IntoView {
 }
 
 #[component]
+pub fn ChildrenItems(folder: String) -> impl IntoView {
+    let app = use_app();
+    let folder = StoredValue::new(folder);
+    let set = move |is_open: bool| {
+        move |()| {
+            let inner = app.tree.with_untracked(|tree| folder.with_value(|folder| folders_in(tree, folder)));
+            app.session.update(|session| session.sidebar.set_folders(&inner, is_open));
+        }
+    };
+    view! {
+        <MenuItem label="Expand All Children" press=set(true) />
+        <MenuItem label="Collapse All Children" press=set(false) />
+    }
+}
+
+#[component]
 pub fn RenameItems(path: String) -> impl IntoView {
     let app = use_app();
     let path = StoredValue::new(path);
@@ -64,12 +83,12 @@ pub fn PathItems(path: String) -> impl IntoView {
 
 /// "Reveal in Finder" of the macOS app. In a browser the files lie elsewhere and are downloaded instead.
 #[component]
-pub fn RevealItem(paths: Vec<String>) -> impl IntoView {
+pub fn RevealItem(paths: Vec<String>, #[prop(optional)] disabled: bool) -> impl IntoView {
     let app = use_app();
     let paths = StoredValue::new(paths);
     if app.is_desktop() {
         let show = move |()| app.reveal(paths.get_value());
-        return view! { <MenuItem label="Show in Files" glyph=Glyph::Folder press=show /> }.into_any();
+        return view! { <MenuItem label="Show in Files" glyph=Glyph::Folder disabled press=show /> }.into_any();
     }
     let has_folder = paths.with_value(|paths| paths.iter().any(|path| DocumentKind::detect(path).is_none()));
     let download = move |()| {

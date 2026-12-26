@@ -51,7 +51,12 @@ impl App {
         // With a tag chosen, all folders are open and stay so.
         let is_filtered = self.session.with_untracked(|session| session.sidebar.tag_filter.is_some());
         let toggle = || self.session.update(|session| session.sidebar.toggle_folder(&rows[row].path));
-        match (rows[row].kind, key) {
+        // A Pod opens and closes like any folder.
+        let kind = match rows[row].kind {
+            RowKind::Pod { is_open, .. } => RowKind::Folder { is_open },
+            kind => kind,
+        };
+        match (kind, key) {
             (RowKind::Folder { is_open: true }, ListKey::Collapse | ListKey::Open) if !is_filtered => toggle(),
             (_, ListKey::Collapse) => {
                 let parent = parent_of(&rows[row].path);
@@ -63,7 +68,7 @@ impl App {
             {
                 choose(row + 1);
             }
-            (RowKind::Folder { .. }, _) => {}
+            (RowKind::Folder { .. } | RowKind::Pod { .. }, _) => {}
             (RowKind::File { .. }, _) => {
                 self.open_here(&rows[row].path);
                 self.enter_document(None);

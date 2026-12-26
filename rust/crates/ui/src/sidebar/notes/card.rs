@@ -45,10 +45,9 @@ pub fn Card(entry: Entry, viewer: Viewer) -> impl IntoView {
         None => show(),
     };
     let copy = move |()| {
-        let path = viewer.document.path.get_untracked();
         if let Some(words) = words.get_value() {
-            browser::copy_text(&Source::new(&path, Some(Place::Page(page))).quote(&words));
-            viewer.app.tell("Copied as Markdown");
+            let file = viewer.app.cited(&viewer.document.path.get_untracked());
+            viewer.app.copy_quotes(&file, &Source::new(&file, Some(Place::Page(page))).quote(&words));
         }
     };
     let delete = move |()| {

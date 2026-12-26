@@ -2,6 +2,7 @@
 
 use crate::{
     file::{file_name, file_stem, join, parent_of},
+    pod::Pod,
     session::ContentWidth,
 };
 use serde::{Deserialize, Serialize};
@@ -61,8 +62,9 @@ impl NoteSettings {
     pub const WIDTHS: (u16, u16) = (480, 1100);
 
     /// The link that shows `file` in the note at `note`.
-    pub fn attachment_link(&self, note: &str, file: &str) -> String {
-        match self.link_format {
+    /// In a Pod nothing is found by its name alone, so links there always say where the file is.
+    pub fn attachment_link(&self, note: &str, file: &str, pod: Option<&Pod>) -> String {
+        match pod.map_or(self.link_format, |_| LinkFormat::Markdown) {
             LinkFormat::Wikilink => format!("![[{}]]", file_name(file)),
             LinkFormat::Markdown => {
                 let path = relative(parent_of(note), file);
@@ -72,12 +74,12 @@ impl NoteSettings {
         }
     }
 
-    pub fn attachments_of(&self, note: &str) -> String {
-        self.attachment_folder.of(note, &self.custom_folder)
+    pub fn attachments_of(&self, note: &str, pod: Option<&Pod>) -> String {
+        self.attachment_folder.of(note, pod, &self.custom_folder)
     }
 
-    pub fn pasted_into(&self, note: &str) -> String {
-        self.paste_folder.of(note, &self.custom_folder)
+    pub fn pasted_into(&self, note: &str, pod: Option<&Pod>) -> String {
+        self.paste_folder.of(note, pod, &self.custom_folder)
     }
 }
 
@@ -182,16 +184,18 @@ impl AttachmentFolder {
         }
     }
 
-    /// The folder for the files of the note at `note`, relative to the workspace.
-    fn of(self, note: &str, custom: &str) -> String {
+    /// The folder for the files of the note at `note`, relative to the workspace. If the note is in a Pod, then so are
+    /// its files, because it cannot link out of there.
+    fn of(self, note: &str, pod: Option<&Pod>, custom: &str) -> String {
         let parent = parent_of(note);
+        let top = |name: &str| join(pod.map_or("", |pod| &pod.folder), name);
         match self {
-            Self::Root => DEFAULT_FOLDER.to_owned(),
+            Self::Root => top(DEFAULT_FOLDER),
             Self::Custom => {
                 // The name is typed by hand. It must not lead out of the workspace or into a hidden folder.
                 let name = custom.trim().replace(['/', '\\', ':'], "-");
                 let name = name.trim_start_matches('.');
-                if name.is_empty() { DEFAULT_FOLDER.to_owned() } else { name.to_owned() }
+                top(if name.is_empty() { DEFAULT_FOLDER } else { name })
             }
             Self::SameAsNote => parent.to_owned(),
             Self::AssetsSubfolder => join(parent, "assets"),
@@ -221,11 +225,11 @@ impl LinkFormat {
 
 /// The way from a folder to a file, with `..` where it leads upwards.
 fn relative(folder: &str, file: &str) -> String {
-    let base: Vec<&str> = folder.split('/').filter(|part| !part.is_empty()).collect();
-    let target: Vec<&str> = file.split('/').collect();
+    let parts = |path: &'_ str| path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+    let (base, target) = (parts(folder), parts(file));
     let shared = base.iter().zip(&target).take_while(|(a, b)| a == b).count();
     let up = std::iter::repeat_n("..", base.len() - shared);
-    up.chain(target[shared..].iter().copied()).collect::<Vec<_>>().join("/")
+    up.chain(target[shared..].iter().map(String::as_str)).collect::<Vec<_>>().join("/")
 }
 
 #[cfg(test)]
@@ -234,7 +238,7 @@ mod tests {
 
     #[test]
     fn attachments_have_their_place() {
-        let folder = |folder: AttachmentFolder, custom| folder.of("Week 1/Rings.md", custom);
+        let folder = |folder: AttachmentFolder, custom| folder.of("Week 1/Rings.md", None, custom);
         assert_eq!(folder(AttachmentFolder::Root, ""), "attachments");
         assert_eq!(folder(AttachmentFolder::Custom, " Pictures "), "Pictures");
         assert_eq!(folder(AttachmentFolder::Custom, "../../etc"), "-..-etc");
@@ -242,15 +246,26 @@ mod tests {
         assert_eq!(folder(AttachmentFolder::SameAsNote, ""), "Week 1");
         assert_eq!(folder(AttachmentFolder::AssetsSubfolder, ""), "Week 1/assets");
         assert_eq!(folder(AttachmentFolder::DocumentAssets, ""), "Week 1/Rings.assets");
-        assert_eq!(AttachmentFolder::DocumentAssets.of("Rings.md", ""), "Rings.assets");
+        assert_eq!(AttachmentFolder::DocumentAssets.of("Rings.md", None, ""), "Rings.assets");
+
+        let books = Pod { name: "Books".into(), folder: "/books".into() };
+        let folder = |folder: AttachmentFolder| folder.of("/books/Week 1/Rings.md", Some(&books), "Pictures");
+        assert_eq!(folder(AttachmentFolder::Root), "/books/attachments");
+        assert_eq!(folder(AttachmentFolder::Custom), "/books/Pictures");
+        assert_eq!(folder(AttachmentFolder::DocumentAssets), "/books/Week 1/Rings.assets");
     }
 
     #[test]
     fn links_come_in_two_formats() {
         let mut settings = NoteSettings::default();
-        assert_eq!(settings.attachment_link("a/n.md", "a/n.assets/x.png"), "![[x.png]]");
+        assert_eq!(settings.attachment_link("a/n.md", "a/n.assets/x.png", None), "![[x.png]]");
+        let pod = Pod { name: "A".into(), folder: "/a".into() };
+        assert_eq!(settings.attachment_link("/a/n.md", "/a/n.assets/x.png", Some(&pod)), "![x](n.assets/x.png)");
         settings.link_format = LinkFormat::Markdown;
-        assert_eq!(settings.attachment_link("a/n.md", "a/n.assets/x.png"), "![x](n.assets/x.png)");
-        assert_eq!(settings.attachment_link("a/b/n.md", "attachments/x y.png"), "![x y](<../../attachments/x y.png>)");
+        assert_eq!(settings.attachment_link("a/n.md", "a/n.assets/x.png", None), "![x](n.assets/x.png)");
+        assert_eq!(
+            settings.attachment_link("a/b/n.md", "attachments/x y.png", None),
+            "![x y](<../../attachments/x y.png>)"
+        );
     }
 }

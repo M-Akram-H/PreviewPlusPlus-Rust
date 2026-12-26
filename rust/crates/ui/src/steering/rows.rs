@@ -40,6 +40,14 @@ pub fn show_row(row: &Element) {
     row.scroll_into_view_with_scroll_into_view_options(&options);
 }
 
+/// Scrolls to the file that was just chosen in the left island, once its row is there.
+pub fn show_chosen_file() {
+    request_animation_frame(|| {
+        let row = document().query_selector(".file-row.chosen").ok().flatten();
+        row.iter().for_each(show_row);
+    });
+}
+
 fn press(row: &Element) {
     let button =
         if row.tag_name() == "BUTTON" { Some(row.clone()) } else { row.query_selector("button").ok().flatten() };

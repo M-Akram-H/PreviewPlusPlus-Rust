@@ -91,6 +91,7 @@ pub enum Glyph {
     Pin,
     PinFilled,
     Plus,
+    Pod,
     Print,
     Question,
     Readable,

@@ -1,6 +1,5 @@
 use super::{SpaceEmpty, SpaceHeader, card::Card};
 use crate::{
-    browser,
     pdf::Viewer,
     steering::use_rows,
     widgets::{Glyph, IconButton},
@@ -68,12 +67,10 @@ pub fn Annotations(viewer: Viewer) -> impl IntoView {
     });
     let has_words = Memo::new(move |_| entries.with(|entries| entries.iter().any(|entry| entry.words().is_some())));
     let copy_all = move |_| {
-        let path = viewer.document.path.get_untracked();
-        let quote = |entry: &Entry| Some(Source::new(&path, Some(Place::Page(entry.place().0))).quote(entry.words()?));
-        browser::copy_text(
-            &entries.with_untracked(|all| all.iter().filter_map(quote).collect::<Vec<_>>().join("\n\n")),
-        );
-        viewer.app.tell("Copied as Markdown");
+        let file = viewer.app.cited(&viewer.document.path.get_untracked());
+        let quote = |entry: &Entry| Some(Source::new(&file, Some(Place::Page(entry.place().0))).quote(entry.words()?));
+        let quotes = entries.with_untracked(|all| all.iter().filter_map(quote).collect::<Vec<_>>().join("\n\n"));
+        viewer.app.copy_quotes(&file, &quotes);
     };
     let list = NodeRef::new();
     use_rows(viewer.app, list);

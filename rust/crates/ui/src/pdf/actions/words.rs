@@ -15,10 +15,9 @@ impl Viewer {
     /// "Copy with Source": a quote for a note, with a link that leads back to the page.
     pub fn copy_with_source(self) {
         let pages = untrack(|| self.selected_text());
-        let path = self.document.path.get_untracked();
-        let quote = |page: &SelectedPage| Source::new(&path, Some(Place::Page(page.page))).quote(&page.text);
-        browser::copy_text(&pages.iter().map(quote).collect::<Vec<_>>().join("\n\n"));
-        self.app.tell("Copied as Markdown");
+        let file = self.app.cited(&self.document.path.get_untracked());
+        let quote = |page: &SelectedPage| Source::new(&file, Some(Place::Page(page.page))).quote(&page.text);
+        self.app.copy_quotes(&file, &pages.iter().map(quote).collect::<Vec<_>>().join("\n\n"));
     }
 
     /// Reads scanned pages, one after the other, starting with the one in view.

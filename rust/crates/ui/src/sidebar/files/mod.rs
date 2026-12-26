@@ -59,6 +59,9 @@ pub fn Files() -> impl IntoView {
             <Show when=move || has_folder.get()>
                 <CommandButton command=Command::GraphView glyph=Glyph::Graph title="Graph View" />
             </Show>
+            <Show when=move || app.can_add_pod()>
+                <IconButton glyph=Glyph::Pod label="Add Pod" press=move |_| app.choose_pod_folder(None) />
+            </Show>
             <Show when=move || !is_group.get() && has_folder.get()>
                 <CommandButton command=Command::NewGroup glyph=Glyph::Group title="New Group" />
             </Show>
@@ -138,12 +141,22 @@ fn FileTree() -> impl IntoView {
         let folder = folder.unwrap_or_else(|| untrack(|| app.top_folder()));
         tree.drop_folder.set(None);
         let files = browser::files_of(event.data_transfer().and_then(|data| data.files()));
+        let dragged = tree.dragged.try_update(Option::take).flatten();
+        let is_back = dragged.as_ref().is_some_and(|path| parent_of(path) == folder);
+        if is_back || app.is_closed_to_files(&folder) {
+            return;
+        }
         if !files.is_empty() {
             app.receive(folder, files);
-        } else if let Some(path) = tree.dragged.get_untracked() {
-            tree.dragged.set(None);
+        } else if let Some(path) = dragged {
             // The files of a group lie wherever they are.
-            if parent_of(&path) != folder && untrack(|| app.current_group()).is_none() {
+            if untrack(|| app.current_group()).is_some() {
+                return;
+            }
+            // Those of a Pod stay there.
+            if app.pod_with(&path).is_some() {
+                app.copy_out_of_pod(path, folder);
+            } else {
                 app.operate(FileOperation::Move { path, folder }, |_| {});
             }
         }

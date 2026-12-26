@@ -1,4 +1,4 @@
-use super::{GroupRow, List};
+use super::{GroupRow, List, PodRow};
 use crate::{
     browser,
     state::{delete_workspace_question, use_app},
@@ -7,7 +7,7 @@ use crate::{
 use leptos::{ev, prelude::*};
 use model::{file::file_name, workspace::Workspace};
 
-/// A workspace. Its groups come out below it while the pointer is there, or for good with the arrow.
+/// A workspace. Its groups and Pods come out below it while the pointer is there, or for good with the arrow.
 #[component]
 pub fn WorkspaceRow(number: usize, workspace: Workspace, list: List) -> impl IntoView {
     let app = use_app();
@@ -28,7 +28,8 @@ pub fn WorkspaceRow(number: usize, workspace: Workspace, list: List) -> impl Int
     };
 
     let groups = Memo::new(move |_| app.groups_in(id));
-    let has_groups = Memo::new(move |_| groups.with(|groups| !groups.is_empty()));
+    let pods = Memo::new(move |_| app.place(id).map(|place| place.pods).unwrap_or_default());
+    let has_groups = Memo::new(move |_| groups.with(|groups| !groups.is_empty()) || pods.with(|pods| !pods.is_empty()));
     let is_pinned = RwSignal::new(is_home.get_untracked());
     let is_hovered = RwSignal::new(false);
     let shows_groups = move || has_groups.get() && (is_pinned.get() || is_hovered.get());
@@ -50,7 +51,7 @@ pub fn WorkspaceRow(number: usize, workspace: Workspace, list: List) -> impl Int
         is_foreign().into_iter().for_each(|group| app.assign_group(group, id));
     };
     let Workspace { name, root, color, .. } = workspace.get_value();
-    let hint = format!("Show groups in {name}");
+    let hint = format!("Show groups and Pods in {name}");
     view! {
         <div
             class="switcher-place"
@@ -84,6 +85,7 @@ pub fn WorkspaceRow(number: usize, workspace: Workspace, list: List) -> impl Int
             <Show when=shows_groups>
                 <div class="switcher-groups">
                     {move || groups.get().into_iter().map(|group| view! { <GroupRow group list /> }).collect_view()}
+                    {move || pods.get().into_iter().map(|pod| view! { <PodRow pod workspace=id list /> }).collect_view()}
                 </div>
             </Show>
         </div>

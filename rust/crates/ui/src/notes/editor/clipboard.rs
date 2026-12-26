@@ -8,7 +8,7 @@ use crate::{
     notes::{code::with_break, editing::Change, rich},
 };
 use leptos::{ev, prelude::*};
-use model::document::DocumentKind;
+use model::{document::DocumentKind, pod::Pod};
 use rtf::Runs;
 use std::ops::Range;
 
@@ -48,7 +48,9 @@ impl Editor {
         let Some(data) = event.clipboard_data() else { return };
         let files = files_of(data.files());
         if !files.is_empty() {
-            let folder = self.document.path.with_untracked(|note| self.settings(|settings| settings.pasted_into(note)));
+            let pod = self.pod();
+            let into = |note: &String| self.settings(|settings| settings.pasted_into(note, pod.as_ref()));
+            let folder = self.document.path.with_untracked(into);
             return self.insert_files(files, folder);
         }
         let text = data.get_data("text/plain").unwrap_or_default().replace("\r\n", "\n").replace('\r', "\n");
@@ -111,8 +113,9 @@ impl Editor {
         if !files.is_empty() {
             event.stop_propagation();
             self.select(at..at);
-            let folder =
-                self.document.path.with_untracked(|note| self.settings(|settings| settings.attachments_of(note)));
+            let pod = self.pod();
+            let into = |note: &String| self.settings(|settings| settings.attachments_of(note, pod.as_ref()));
+            let folder = self.document.path.with_untracked(into);
             return self.insert_files(files, folder);
         }
         let text = data.get_data("text/plain").unwrap_or_default();
@@ -141,10 +144,15 @@ impl Editor {
     }
 
     /// Puts files into the workspace and shows them in the note.
+    /// The Pod that the note is in. Its links cannot leave it.
+    fn pod(self) -> Option<Pod> {
+        self.document.path.with_untracked(|path| self.document.app.pod_with(path))
+    }
+
     fn insert_files(self, files: Vec<web_sys::File>, folder: String) {
-        let note = self.document.path.get_untracked();
+        let (note, pod) = (self.document.path.get_untracked(), self.pod());
         self.document.app.upload(folder, files, move |paths| {
-            let link = |path: &String| self.settings(|settings| settings.attachment_link(&note, path));
+            let link = |path: &String| self.settings(|settings| settings.attachment_link(&note, path, pod.as_ref()));
             let links = paths.iter().map(link).collect::<Vec<_>>().join("\n");
             if !links.is_empty() {
                 self.edit(|_, selection| Change::insert(selection, &links));

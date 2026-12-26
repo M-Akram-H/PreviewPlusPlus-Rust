@@ -1,5 +1,8 @@
 use super::Panel;
-use crate::widgets::{Glyph, Icon, Menu, MenuItem};
+use crate::{
+    state::App,
+    widgets::{Glyph, Icon, Menu, MenuItem},
+};
 use leptos::{ev, prelude::*};
 use model::{
     document::DocumentKind,
@@ -29,7 +32,7 @@ pub fn Row(panel: Panel, index: usize) -> impl IntoView {
             <Icon glyph=Glyph::for_kind(hit.kind) />
             <span class="choice-text">
                 <span class="match-head">
-                    <strong>{title(&hit)}</strong>
+                    <strong>{title(panel.app, &hit)}</strong>
                     <span class="choice-hint">{place(&hit)}</span>
                 </span>
                 {(!hit.is_name).then(|| view! {
@@ -40,11 +43,13 @@ pub fn Row(panel: Panel, index: usize) -> impl IntoView {
     })
 }
 
-/// The path. If the name was found, the match stands out in it.
-fn title(hit: &SearchHit) -> AnyView {
-    match hit.path.strip_suffix(&hit.snippet).filter(|_| hit.is_name) {
+/// The path, which begins with the name of the Pod if the file is in one. If the name was found, the match stands out
+/// in it.
+fn title(app: App, hit: &SearchHit) -> AnyView {
+    let path = untrack(|| app.current_workspace()).map_or_else(|| hit.path.clone(), |place| place.shown(&hit.path));
+    match path.strip_suffix(&hit.snippet).filter(|_| hit.is_name) {
         Some(folder) => view! { {folder.to_owned()} {highlighted(&hit.snippet, &hit.highlight)} }.into_any(),
-        None => hit.path.clone().into_any(),
+        None => path.into_any(),
     }
 }
 

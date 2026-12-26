@@ -129,15 +129,14 @@ impl BookDocument {
         let chapter = (!self.is_outside.get_untracked()).then(|| self.chapter.get_untracked());
         let opening = self.page.with_value(|page| page.as_ref()?.opening());
         let passage = chapter.zip(opening).map(|(chapter, Opening { words, nth })| BookMatch { chapter, words, nth });
-        let path = self.path.get_untracked();
+        let file = self.app.cited(&self.path.get_untracked());
         let source = match &passage {
-            Some(passage) => Source::passage(&path, passage),
+            Some(passage) => Source::passage(&file, passage),
             // The words are only missing if there was nothing to find them by.
-            None => Source::new(&path, chapter.map(Place::Chapter)),
+            None => Source::new(&file, chapter.map(Place::Chapter)),
         };
         let name = chapter.and_then(|chapter| self.chapter_name(chapter));
-        browser::copy_text(&source.in_chapter(name.as_deref()).quote(&text));
-        self.app.tell("Copied as Markdown");
+        self.app.copy_quotes(&file, &source.in_chapter(name.as_deref()).quote(&text));
     }
 
     /// What the page is to look like now.

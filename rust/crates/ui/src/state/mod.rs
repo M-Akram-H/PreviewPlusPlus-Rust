@@ -25,6 +25,7 @@ mod open_documents;
 mod outside;
 mod overlay;
 mod places;
+mod pods;
 mod preferences;
 mod recents;
 mod relinking;

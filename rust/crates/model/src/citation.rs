@@ -1,6 +1,11 @@
 //! Quotes that remember where they come from (Swift: WorkspaceSessionController+Sources.swift).
 
-use crate::{book::BookMatch, file::file_name, search::Place};
+use crate::{
+    book::BookMatch,
+    file::{file_name, is_absolute},
+    search::Place,
+    workspace::Workspace,
+};
 
 impl Place {
     /// The end of a link that leads there: "page=3". Counted from one, like everything people read.
@@ -49,23 +54,51 @@ impl BookMatch {
     }
 }
 
+/// A file as a quote names it, and as the notes of a place can link to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CitedFile {
+    name: String,
+    /// `/Week 1/Rings.pdf`. There is none if the notes cannot reach the file.
+    link: Option<String>,
+}
+
+impl CitedFile {
+    /// `path` is as `place` knows the file. `is_own` tells whether there is a file at some path in its folder.
+    pub fn new(place: Option<&Workspace>, path: &str, is_own: impl Fn(&str) -> bool) -> Self {
+        let link = match place.filter(|place| place.has_folder()) {
+            Some(place) => match place.pods.iter().find_map(|pod| pod.path_of(path)) {
+                // The link would open the workspace's own file.
+                Some(path) => (!is_own(&path)).then(|| format!("/{path}")),
+                None => (!is_absolute(path)).then(|| format!("/{path}")),
+            },
+            // Without a folder, the file next to the note is all that it can mean.
+            None => Some(file_name(path).to_owned()),
+        };
+        Self { name: file_name(path).replace('[', "(").replace(']', ")"), link }
+    }
+
+    pub const fn has_link(&self) -> bool {
+        self.link.is_some()
+    }
+}
+
 /// Where a quote comes from.
 #[derive(Clone, Debug)]
 pub struct Source<'a> {
-    path: &'a str,
+    file: &'a CitedFile,
     place: Option<Place>,
     anchor: Option<String>,
     chapter: Option<&'a str>,
 }
 
 impl<'a> Source<'a> {
-    pub fn new(path: &'a str, place: Option<Place>) -> Self {
-        Self { path, place, anchor: place.map(Place::anchor), chapter: None }
+    pub fn new(file: &'a CitedFile, place: Option<Place>) -> Self {
+        Self { file, place, anchor: place.map(Place::anchor), chapter: None }
     }
 
     /// Words in a book. The link leads to the passage and not only to its chapter.
-    pub fn passage(path: &'a str, passage: &BookMatch) -> Self {
-        Self { anchor: Some(passage.anchor()), ..Self::new(path, Some(Place::Chapter(passage.chapter))) }
+    pub fn passage(file: &'a CitedFile, passage: &BookMatch) -> Self {
+        Self { anchor: Some(passage.anchor()), ..Self::new(file, Some(Place::Chapter(passage.chapter))) }
     }
 
     /// The book's own name for the chapter takes the place of its number, because books count from their first chapter
@@ -85,7 +118,7 @@ impl<'a> Source<'a> {
     }
 
     fn citation(&self) -> String {
-        let name = file_name(self.path).replace('[', "(").replace(']', ")");
+        let CitedFile { name, link } = self.file;
         let label = match self.place {
             None => String::new(),
             Some(Place::Page(n)) => format!(" · p. {}", n + 1),
@@ -95,8 +128,9 @@ impl<'a> Source<'a> {
             },
             Some(Place::Line(n)) => format!(" · line {}", n + 1),
         };
+        let Some(link) = link else { return format!("{name}{label}") };
         let anchor = self.anchor.as_ref().map_or_else(String::new, |anchor| format!("#{anchor}"));
-        format!("[{name}{label}](/{}{anchor})", encode(self.path, b"/-._~"))
+        format!("[{name}{label}]({}{anchor})", encode(link, b"/-._~"))
     }
 }
 
@@ -146,14 +180,35 @@ fn encode(text: &str, plain: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{pod::Pod, workspace::WorkspaceColor};
+
+    fn cited(path: &str) -> CitedFile {
+        CitedFile::new(Some(&Workspace::folder("Algebra", "/study", WorkspaceColor::Sage)), path, |_| false)
+    }
+
+    #[test]
+    fn links_lead_only_where_notes_can_go() {
+        let mut study = Workspace::folder("Algebra", "/study", WorkspaceColor::Sage);
+        study.pods.push(Pod { name: "Books".into(), folder: "/library".into() });
+        let link = |place: Option<&Workspace>, path: &str, is_taken: bool| {
+            let file = CitedFile::new(place, path, |own| is_taken && own == "Books/a b.pdf");
+            Source::new(&file, Some(Place::Page(1))).quote("")
+        };
+        assert_eq!(link(Some(&study), "/library/a b.pdf", false), "[a b.pdf · p. 2](/Books/a%20b.pdf#page=2)");
+        assert_eq!(link(Some(&study), "/library/a b.pdf", true), "a b.pdf · p. 2", "that is another file");
+        assert_eq!(link(Some(&study), "/elsewhere/a.pdf", false), "a.pdf · p. 2");
+        let solo = Workspace::solo(String::new(), Vec::new());
+        assert_eq!(link(Some(&solo), "/elsewhere/a.pdf", false), "[a.pdf · p. 2](a.pdf#page=2)");
+        assert_eq!(link(None, "/elsewhere/a.pdf", false), "[a.pdf · p. 2](a.pdf#page=2)");
+    }
 
     #[test]
     fn quotes_lead_back_to_their_source() {
         assert_eq!(
-            Source::new("Week 1/Rings [a].pdf", Some(Place::Page(0))).quote("Two\nlines \n"),
+            Source::new(&cited("Week 1/Rings [a].pdf"), Some(Place::Page(0))).quote("Two\nlines \n"),
             "> Two\n> lines\n\n[Rings (a).pdf · p. 1](/Week%201/Rings%20%5Ba%5D.pdf#page=1)"
         );
-        assert_eq!(Source::new("a.md", None).quote(""), "[a.md](/a.md)");
+        assert_eq!(Source::new(&cited("a.md"), None).quote(""), "[a.md](/a.md)");
     }
 
     #[test]
@@ -169,7 +224,7 @@ mod tests {
     fn a_quote_from_a_book_leads_to_its_passage() {
         let mut passage = BookMatch { chapter: 1, words: "Another line".into(), nth: 0 };
         assert_eq!(
-            Source::passage("A Book.epub", &passage).quote("Another line\n"),
+            Source::passage(&cited("A Book.epub"), &passage).quote("Another line\n"),
             "> Another line\n\n[A Book.epub · ch. 2](/A%20Book.epub#chapter=2&text=Another%20line)"
         );
         (passage.words, passage.nth) = ("100% (sure) & 他".into(), 2);
@@ -181,7 +236,7 @@ mod tests {
     fn a_quote_names_the_chapter_like_the_book_does() {
         let place = Some(Place::Chapter(3));
         let label = |name: &str| {
-            let citation = Source::new("B.epub", place).in_chapter(Some(name)).quote("");
+            let citation = Source::new(&cited("B.epub"), place).in_chapter(Some(name)).quote("");
             citation.strip_prefix("[B.epub · ").unwrap().strip_suffix("](/B.epub#chapter=4)").unwrap().to_owned()
         };
         assert_eq!(label("Chapter 1:\n  Start"), "Chapter 1: Start");
@@ -193,7 +248,7 @@ mod tests {
         assert_eq!(label(&"字".repeat(121)), format!("{}…", "字".repeat(119)));
         assert_eq!(label(&"字".repeat(120)), "字".repeat(120));
         assert_eq!(
-            Source::new("a.pdf", Some(Place::Page(0))).in_chapter(Some("x")).quote(""),
+            Source::new(&cited("a.pdf"), Some(Place::Page(0))).in_chapter(Some("x")).quote(""),
             "[a.pdf · p. 1](/a.pdf#page=1)"
         );
     }

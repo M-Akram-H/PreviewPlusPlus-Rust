@@ -83,7 +83,8 @@ pub fn problem(pod: &Pod, target: &str, wiki: bool, from: &str) -> String {
     if wiki {
         return "Wikilinks don’t work in files from a Pod.".to_owned();
     }
-    let is_inside = address(pod, &target, from).and_then(|path| tidy(&path)).is_some_and(|path| pod.contains(&path));
+    // Following symlinks, as a file that one leads to is not in the Pod.
+    let is_inside = address(pod, &target, from).is_some_and(|path| folder_of(pod).resolve(&path).is_ok());
     if is_inside {
         format!("No file named “{target}” was found.")
     } else {
@@ -108,17 +109,4 @@ fn document(pod: &Pod, path: &str) -> Option<String> {
     let real = folder_of(pod).existing(path).ok().filter(|real| real.is_file())?;
     let path = path_text(real);
     DocumentKind::opens_as(&path).is_some().then_some(path)
-}
-
-/// Without the steps up and down.
-fn tidy(path: &str) -> Option<String> {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "." => {}
-            ".." => drop(parts.pop()?),
-            part => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
 }

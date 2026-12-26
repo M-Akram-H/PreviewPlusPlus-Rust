@@ -78,7 +78,10 @@ pub fn Outline(editor: Editor) -> impl IntoView {
         let open = move |_| match &link.path {
             _ if link.is_external => browser::open_externally(&link.target),
             Some(path) => app.open_link(document.pane, path, link.anchor.clone()),
-            None => create_note(document, &link.target),
+            None => match &link.problem {
+                Some(problem) => app.tell(problem.clone()),
+                None => create_note(document, &link.target),
+            },
         };
         view! { <button type="button" class="outline-link" on:click=open><Icon glyph=Glyph::Link /><span>{label}</span></button> }
     };

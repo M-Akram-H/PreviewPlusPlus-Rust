@@ -12,7 +12,7 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use library::{Folder, paste, places_in, search_places};
+use library::{Folder, paste, path_text, places_in, search_places};
 use model::{
     app::ErrorCode,
     file::{OtherApp, Pasted},
@@ -66,18 +66,19 @@ pub async fn paste_into(State(app): Shared, Path(id): Path<Uuid>, Query(folder):
 }
 
 /// Puts copies of files and folders from anywhere on the computer into a folder. The user has just chosen
-/// them in a dialog of the system.
+/// them in a dialog of the system, or dragged them out of a Pod.
 pub async fn import(
     State(app): Shared,
     Path(id): Path<Uuid>,
     Query(folder): Query<At>,
     Json(sources): Json<Vec<PathBuf>>,
 ) -> Result<Json<Pasted>> {
-    if !app.config.host.is_available() {
-        // Such a server only gives out the files in its own folder.
-        return Err(AppError::new(ErrorCode::Forbidden, "Only the desktop app can reach other folders."));
-    }
-    in_project(app, id, move |_, project| {
+    in_project(app, id, move |app, project| {
+        let is_here = |source: &PathBuf| project.folder.existing(&path_text(source)).is_ok();
+        if !app.config.host.is_available() && !sources.iter().all(is_here) {
+            // Such a server only gives out the files in its own folder.
+            return Err(AppError::new(ErrorCode::Forbidden, "Only the desktop app can reach other folders."));
+        }
         let copies = copy_in(&project.folder, sources, &folder.path);
         project.touch();
         Ok(Json(copies))

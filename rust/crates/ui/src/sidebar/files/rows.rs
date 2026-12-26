@@ -3,7 +3,7 @@
 use crate::state::Draft;
 use model::{
     document::{DocumentKind, StatusTag},
-    file::{FileEntry, FileNode, file_name},
+    file::{FileEntry, FileNode, file_name, is_absolute},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -27,8 +27,18 @@ pub struct Entry {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RowKind {
-    Folder { is_open: bool },
-    File { can_open: bool, tag: Option<StatusTag> },
+    Folder {
+        is_open: bool,
+    },
+    /// A folder from elsewhere, after everything in the workspace. It may not be there right now.
+    Pod {
+        is_open: bool,
+        is_missing: bool,
+    },
+    File {
+        can_open: bool,
+        tag: Option<StatusTag>,
+    },
 }
 
 /// Everything except the content of closed folders. With a tag, only the files that have it,
@@ -65,7 +75,9 @@ impl List<'_> {
             return;
         }
         let is_open = self.tag.is_some() || self.expanded.contains(&node.path);
-        let kind = if node.is_folder() {
+        let kind = if is_pod(node, depth) {
+            RowKind::Pod { is_open, is_missing: node.entry == FileEntry::Missing }
+        } else if node.is_folder() {
             RowKind::Folder { is_open }
         } else {
             RowKind::File { can_open: DocumentKind::opens_as(&node.path).is_some(), tag: node.tag() }
@@ -81,6 +93,11 @@ impl List<'_> {
             self.add_folder(&node.path, children, depth + 1);
         }
     }
+}
+
+/// The other folders in the list are part of the workspace's own.
+fn is_pod(node: &FileNode, depth: usize) -> bool {
+    depth == 0 && node.is_folder() && is_absolute(&node.path)
 }
 
 #[cfg(test)]
@@ -124,6 +141,45 @@ mod tests {
     fn a_tag_leaves_only_the_way_to_its_files() {
         assert_eq!(names(rows(&tree(), &[], Some(StatusTag::Done), None)), ["a", " a/x.pdf"]);
         assert!(rows(&tree(), &[], Some(StatusTag::Todo), None).is_empty());
+    }
+
+    #[test]
+    fn pods_are_no_ordinary_folders() {
+        let file = FileNode {
+            name: "Dune.epub".into(),
+            path: "/books/Fiction/Dune.epub".into(),
+            entry: FileEntry::File { kind: DocumentKind::Epub, tag: Some(StatusTag::Todo) },
+        };
+        let folder = |name: &str, path: &str, children| FileNode {
+            name: name.into(),
+            path: path.into(),
+            entry: FileEntry::Folder { children },
+        };
+        let inner = folder("Fiction", "/books/Fiction", vec![file]);
+        let mut gone = folder("Films", "/films", Vec::new());
+        gone.entry = FileEntry::Missing;
+        let tree = [folder("a", "a", Vec::new()), folder("Books", "/books", vec![inner]), gone];
+        let kinds = |tag| {
+            let open = ["/books".to_owned()];
+            let kind = |row| match row {
+                Row::Entry(entry) => (entry.name, entry.kind),
+                Row::Draft { .. } => unreachable!(),
+            };
+            rows(&tree, &open, tag, None).into_iter().map(kind).collect::<Vec<_>>()
+        };
+        let books = ("Books".to_owned(), RowKind::Pod { is_open: true, is_missing: false });
+        assert_eq!(
+            kinds(None),
+            [
+                ("a".to_owned(), RowKind::Folder { is_open: false }),
+                books.clone(),
+                ("Fiction".to_owned(), RowKind::Folder { is_open: false }),
+                ("Films".to_owned(), RowKind::Pod { is_open: false, is_missing: true }),
+            ]
+        );
+        // With a tag, those without a match are left out.
+        assert_eq!(kinds(Some(StatusTag::Todo))[0], books);
+        assert!(kinds(Some(StatusTag::Done)).is_empty());
     }
 
     #[test]

@@ -2,6 +2,7 @@
 
 mod file;
 mod folder;
+mod pod;
 mod shared;
 mod workspace;
 
@@ -9,12 +10,15 @@ use crate::widgets::{Menu, PopupAt};
 use file::{FileItems, SeveralItems};
 use folder::FolderItems;
 use leptos::prelude::*;
+use pod::PodItems;
 use workspace::WorkspaceItems;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuTarget {
     Workspace,
     Folder(String),
+    /// The folder of a Pod.
+    Pod(String),
     File(String),
     Several(Vec<String>),
 }
@@ -27,6 +31,7 @@ pub fn FileMenu(at: PopupAt, target: RwSignal<MenuTarget>) -> impl IntoView {
             {move || match target.get() {
                 MenuTarget::Workspace => view! { <WorkspaceItems /> }.into_any(),
                 MenuTarget::Folder(path) => view! { <FolderItems path /> }.into_any(),
+                MenuTarget::Pod(folder) => view! { <PodItems folder /> }.into_any(),
                 MenuTarget::File(path) => view! { <FileItems path /> }.into_any(),
                 MenuTarget::Several(paths) => view! { <SeveralItems paths /> }.into_any(),
             }}

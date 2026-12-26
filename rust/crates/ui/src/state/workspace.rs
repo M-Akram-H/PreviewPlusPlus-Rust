@@ -4,6 +4,7 @@ use super::{App, Overlay, Question, chosen::Chosen};
 use crate::{api, api::Project};
 use leptos::{prelude::*, task::spawn_local};
 use model::{
+    file::file_name,
     session::{Pane, Session, ViewState},
     workspace::{NewWorkspace, Workspace, WorkspaceColor, WorkspaceKind, WorkspaceUpdate},
 };
@@ -120,7 +121,10 @@ impl App {
     pub fn change_workspace(self, id: Uuid, change: WorkspaceUpdate) {
         spawn_local(async move {
             if let Err(error) = api::update_workspace(id, &change).await {
-                return self.report(error);
+                return match &change.root {
+                    Some(root) => self.explain(format!("Could Not Use “{}”", file_name(root)), error.message),
+                    None => self.report(error),
+                };
             }
             self.refresh_workspaces().await;
             if change.root.is_some() && self.workspace.get_untracked() == Some(id) {

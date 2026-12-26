@@ -58,9 +58,9 @@ impl App {
         if !self.capabilities.with_untracked(|capabilities| capabilities.native_dialogs) {
             return self.show_overlay(Overlay::PickFolder { title: title.to_owned(), chosen: Arc::new(chosen) });
         }
+        let title = title.to_owned();
         spawn_local(async move {
-            match api::pick_folder("Choose a folder with documents", untrack(|| self.dialog_folder()).as_deref()).await
-            {
+            match api::pick_folder(&title, untrack(|| self.dialog_folder()).as_deref()).await {
                 Ok(Some(folder)) => chosen(folder),
                 Ok(None) => {}
                 Err(error) => self.report(error),

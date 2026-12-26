@@ -13,7 +13,7 @@ mod panes;
 mod rows;
 
 pub use lists::{ListKey, use_list};
-pub use rows::{show_row, use_rows};
+pub use rows::{show_chosen_file, show_row, use_rows};
 
 use crate::{
     browser::{closest, is_editable},

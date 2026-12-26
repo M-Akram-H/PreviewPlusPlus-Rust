@@ -1,21 +1,16 @@
-use super::shared::{ImportItems, InfoItem, NewItems, PasteItem, PathItems, RenameItems, RevealItem, TrashItem};
+use super::shared::{
+    ChildrenItems, ImportItems, InfoItem, NewItems, PasteItem, PathItems, RenameItems, RevealItem, TrashItem,
+};
 use crate::{
     state::{Overlay, use_app},
     widgets::{Glyph, MenuItem, MenuLine},
 };
 use leptos::prelude::*;
-use model::file::folders_in;
 
 #[component]
 pub fn FolderItems(path: String) -> impl IntoView {
     let app = use_app();
     let path = StoredValue::new(path);
-    let children = move |is_open: bool| {
-        move |()| {
-            let inner = app.tree.with_untracked(|tree| path.with_value(|path| folders_in(tree, path)));
-            app.session.update(|session| session.sidebar.set_folders(&inner, is_open));
-        }
-    };
     let find = move |()| app.show_overlay(Overlay::QuickOpen { folder: Some(path.get_value()) });
     view! {
         <NewItems parent=path.get_value() />
@@ -33,8 +28,7 @@ pub fn FolderItems(path: String) -> impl IntoView {
         <PathItems path=path.get_value() />
         <InfoItem path=path.get_value() />
         <MenuLine />
-        <MenuItem label="Expand All Children" press=children(true) />
-        <MenuItem label="Collapse All Children" press=children(false) />
+        <ChildrenItems folder=path.get_value() />
         <MenuLine />
         <TrashItem paths=vec![path.get_value()] />
     }

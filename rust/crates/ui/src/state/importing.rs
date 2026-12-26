@@ -40,7 +40,7 @@ impl App {
         });
     }
 
-    async fn import(self, sources: Vec<String>, folder: String) {
+    pub(super) async fn import(self, sources: Vec<String>, folder: String) {
         let Some(project) = untrack(|| self.project()).filter(|_| !sources.is_empty()) else { return };
         // Large ones take a while.
         let _hold = self.hold(Stake::Work, "Files are still being copied.");

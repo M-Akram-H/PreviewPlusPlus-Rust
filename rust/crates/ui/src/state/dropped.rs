@@ -106,10 +106,11 @@ impl App {
         let Some(place) = untrack(|| self.current_workspace()) else { return self.open_files(paths) };
         let (mut here, mut listed, mut copied) = (Vec::new(), Vec::new(), Vec::new());
         for (path, file) in paths.into_iter().zip(files) {
-            let is_pdf = DocumentKind::detect(&path) == Some(DocumentKind::Pdf);
+            // The files of a Pod stay where they are, whichever workspace it belongs to.
+            let stays = DocumentKind::detect(&path) == Some(DocumentKind::Pdf) || self.pod_with(&path).is_some();
             if place.has_all(std::slice::from_ref(&path)) {
                 here.push(place.local(&path));
-            } else if is_pdf || place.kind != WorkspaceKind::Folder {
+            } else if stays || place.kind != WorkspaceKind::Folder {
                 listed.push(path);
             } else {
                 copied.push(file);

@@ -81,7 +81,7 @@ impl App {
         if chosen.paths.len() < 2 || !chosen.has(path) {
             return vec![path.to_owned()];
         }
-        self.listed_files().into_iter().filter(|path| chosen.has(path)).collect()
+        self.without_pods(self.listed_files().into_iter().filter(|path| chosen.has(path)).collect())
     }
 
     pub(super) fn chosen_renamed(self, from: &str, to: &str) {

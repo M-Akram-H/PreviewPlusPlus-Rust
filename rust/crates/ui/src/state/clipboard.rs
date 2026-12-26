@@ -7,7 +7,8 @@ use crate::{api, browser};
 use leptos::{prelude::*, task::spawn_local};
 use model::{
     address::native,
-    file::{FileOperation, file_name},
+    citation::{CitedFile, Source},
+    file::{FileNode, FileOperation, file_name},
 };
 
 impl App {
@@ -61,6 +62,40 @@ impl App {
             let _ = found.try_set(api::has_copied_files().await.unwrap_or(false));
         });
         has_files
+    }
+
+    /// A file as quotes name it. What is copied in a group is for the notes of its workspace as well.
+    pub fn cited(self, path: &str) -> CitedFile {
+        let place = untrack(|| self.home().or_else(|| self.current_workspace()));
+        let path = self.path_at_home(path);
+        let is_own =
+            |own: &str| self.tree.with_untracked(|tree| tree.iter().flat_map(FileNode::files).any(|f| f.path == own));
+        CitedFile::new(place.as_ref(), &path, is_own)
+    }
+
+    /// The path of a file in the workspace of the open group.
+    fn path_at_home(self, path: &str) -> String {
+        let (place, home) = untrack(|| (self.current_workspace(), self.home()));
+        match (place, home) {
+            (Some(place), Some(home)) if place.id != home.id => home.local(&place.absolute(path)),
+            _ => path.to_owned(),
+        }
+    }
+
+    /// What a file from the list becomes when it is dropped into a note. Only a link that names the Pod reaches into it.
+    pub fn link_in_note(self, path: &str) -> String {
+        let is_in_pod = untrack(|| self.current_workspace()).is_some_and(|place| place.pod_with(path).is_some());
+        if is_in_pod { Source::new(&self.cited(path), None).quote("") } else { format!("[[{path}]]") }
+    }
+
+    /// Copies quotes from one or more files. `file` is one that has no link, if there is any.
+    pub fn copy_quotes(self, file: &CitedFile, quotes: &str) {
+        browser::copy_text(quotes);
+        self.tell(if file.has_link() {
+            "Copied as Markdown"
+        } else {
+            "Copied without a link. This workspace can’t link to the file."
+        });
     }
 
     pub fn copy_paths(self, paths: &[String], is_relative: bool) {
