@@ -32,11 +32,20 @@ impl App {
     pub fn operate(self, operation: FileOperation, done: impl FnOnce(Option<String>) + 'static) {
         let Some(project) = self.project() else { return };
         spawn_local(async move {
+            let renamed = match &operation {
+                FileOperation::Rename { path, .. } | FileOperation::Move { path, .. } => Some(path.clone()),
+                _ => None,
+            };
+            let links = match renamed {
+                Some(_) => Some(self.begin_relinking().await),
+                None => None,
+            };
             match project.operate(&operation).await {
                 Ok(result) => {
-                    if let FileOperation::Rename { path, .. } | FileOperation::Move { path, .. } = &operation {
-                        self.follow_file(path, result.path.as_deref().unwrap_or(path));
+                    if let Some(path) = renamed {
+                        self.follow_file(&path, result.path.as_deref().unwrap_or(&path));
                     }
+                    links.into_iter().for_each(|links| links.done(result.links.clone()));
                     self.refresh_tree().await;
                     done(result.path);
                 }
@@ -102,9 +111,11 @@ impl App {
     pub fn set_tag(self, path: String, tag: Option<StatusTag>) {
         let Some(project) = self.project() else { return };
         spawn_local(async move {
+            let links = self.begin_relinking().await;
             match project.set_tag(&path, tag).await {
-                Ok(to) => {
-                    self.follow_file(&path, &to);
+                Ok(result) => {
+                    self.follow_file(&path, result.path.as_deref().unwrap_or(&path));
+                    links.done(result.links);
                     self.refresh_tree().await;
                 }
                 Err(error) => self.report(error),

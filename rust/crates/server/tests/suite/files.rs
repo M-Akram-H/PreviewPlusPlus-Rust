@@ -19,7 +19,11 @@ async fn files_can_be_organised() {
     assert_eq!(operate(json!({ "op": "create_note", "parent": "", "name": "Idea" })).await.as_deref(), Some("Idea.md"));
     assert_eq!(operate(json!({ "op": "create_folder", "parent": "", "name": "W1" })).await.as_deref(), Some("W1"));
     let tagged = app.put(&app.at("tag?path=Idea.md"), &Some(StatusTag::Done)).await;
-    assert_eq!(tagged.json::<String>(), "Idea #done.md", "the name shows it as well");
+    assert_eq!(
+        tagged.json::<FileOperationResult>().path.as_deref(),
+        Some("Idea #done.md"),
+        "the name shows it as well"
+    );
     assert_eq!(
         operate(json!({ "op": "rename", "path": "Idea #done.md", "name": "Plan" })).await.as_deref(),
         Some("Plan #done.md")
@@ -34,7 +38,7 @@ async fn files_can_be_organised() {
     assert!(matches!(file.entry, FileEntry::File { tag: Some(StatusTag::Done), .. }), "tags follow their file");
 
     let untagged = app.put(&app.at("tag?path=W1/Plan%20%23done.md"), &None::<StatusTag>).await;
-    assert_eq!(untagged.json::<String>(), "W1/Plan.md");
+    assert_eq!(untagged.json::<FileOperationResult>().path.as_deref(), Some("W1/Plan.md"));
 }
 
 #[tokio::test]

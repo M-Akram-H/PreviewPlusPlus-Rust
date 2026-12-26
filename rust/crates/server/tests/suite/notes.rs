@@ -1,8 +1,7 @@
 use crate::support::TestApp;
 use axum::http::StatusCode;
 use model::{
-    document::FileVersion,
-    file::{SaveText, TextFile},
+    file::{SaveText, SavedText, TextFile},
     link::{Graph, GraphPlaces, Mention},
     markdown::{RenderRequest, RenderedNote},
     search::{FindOptions, FindRequest},
@@ -14,7 +13,7 @@ async fn saving_never_overwrites_someone_elses_change() {
     app.write("a.md", "first");
     let file: TextFile = app.get(&app.at("text?path=a.md")).await.json();
     let save = SaveText { text: "second".into(), base: Some(file.version) };
-    let version: FileVersion = app.put(&app.at("text?path=a.md"), &save).await.json();
+    let version = app.put(&app.at("text?path=a.md"), &save).await.json::<SavedText>().version;
 
     app.write("a.md", "changed in vim");
     let stale = SaveText { text: "third".into(), base: Some(version) };

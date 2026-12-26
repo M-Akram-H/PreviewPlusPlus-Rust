@@ -33,8 +33,8 @@ impl Project {
         upload(&self.at(&format!("upload?folder={}&name={}", encode(folder), encode(name))), file).await
     }
 
-    /// Returns the path the file has now, since its name ends with the tag.
-    pub async fn set_tag(self, path: &str, tag: Option<StatusTag>) -> Result<String> {
+    /// The file has another path afterwards, since its name ends with the tag.
+    pub async fn set_tag(self, path: &str, tag: Option<StatusTag>) -> Result<FileOperationResult> {
         put(&self.about("tag", path), &tag).await
     }
 

@@ -1,5 +1,6 @@
 use crate::{
-    Config, documents::Documents, floating::FloatingWindows, projects::Projects, trashed::Trashed, windows::Windows,
+    Config, documents::Documents, floating::FloatingWindows, projects::Projects, relinking::Relinking,
+    trashed::Trashed, windows::Windows,
 };
 use library::{Folder, LibraryError};
 use model::{
@@ -19,6 +20,7 @@ pub struct App {
     pub(crate) windows: Windows,
     pub(crate) floating: FloatingWindows,
     pub(crate) trashed: Trashed,
+    pub(crate) relinking: Relinking,
     pub(crate) events: broadcast::Sender<ServerEvent>,
     /// What was said before any window listened.
     pub(crate) waiting: Mutex<Vec<ServerEvent>>,
@@ -59,6 +61,7 @@ impl App {
             windows: Windows::default(),
             floating: FloatingWindows::default(),
             trashed: Trashed::default(),
+            relinking: Relinking::default(),
             events,
             waiting: Mutex::default(),
         };

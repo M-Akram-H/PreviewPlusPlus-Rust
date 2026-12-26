@@ -15,6 +15,8 @@ pub enum ServerEvent {
     FilesChanged { workspace: Uuid, paths: Vec<String> },
     /// A file or folder has another absolute path now. Everything that shows it follows.
     FileMoved { from: String, to: String },
+    /// Links in these files lead to the new place of something that was moved. The paths are absolute.
+    LinksChanged { files: Vec<String> },
     /// Asks one window to show a workspace or group, because it is the right one for it.
     Show { window: Uuid, place: Uuid },
     /// Asks what a new PDF in this folder should look like. Without a window, the first one does.

@@ -1,11 +1,12 @@
+use crate::names::Names;
 use library::{Folder, Result, file_paths};
-use markdown::{Outline, outline};
+use markdown::{NoteLink, Outline, outline, split_anchor};
 use model::{
     document::DocumentKind,
     link::{Mention, TagCount},
 };
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashSet},
     fs,
     time::SystemTime,
 };
@@ -16,9 +17,7 @@ const MAX_NOTE_BYTES: u64 = 8 * 1024 * 1024;
 #[derive(Default)]
 pub struct Index {
     pub(crate) entries: BTreeMap<String, Entry>,
-    /// Folded names to paths, for links that name a document without its folder.
-    pub(crate) by_name: HashMap<String, Vec<String>>,
-    pub(crate) by_folded_path: HashMap<String, String>,
+    pub(crate) names: Names,
 }
 
 pub(crate) struct Entry {
@@ -48,8 +47,19 @@ impl Index {
             };
             self.entries.insert(path, entry);
         }
-        self.index_names();
+        self.names = Names::of(self.entries.keys().cloned());
         Ok(())
+    }
+
+    /// Where a link in the document `source` leads.
+    pub(crate) fn resolve(&self, link: &NoteLink, source: &str) -> Option<String> {
+        let (path, _) = split_anchor(&link.target, link.wiki);
+        if path.is_empty() { Some(source.to_owned()) } else { self.find(&path, link.wiki, source) }
+    }
+
+    /// Finds the document a link in `source` names, as written but without its anchor.
+    pub fn find(&self, target: &str, wiki: bool, source: &str) -> Option<String> {
+        self.names.find(target, wiki, source).map(str::to_owned)
     }
 
     /// Notes that link to `path`.

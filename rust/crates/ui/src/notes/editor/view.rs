@@ -1,6 +1,6 @@
 //! The editor on the page.
 
-use super::Editor;
+use super::{Editor, Selected};
 use crate::{
     browser::on_selection_change,
     notes::{
@@ -8,6 +8,7 @@ use crate::{
         editing::Change,
         embeds::is_in_embed,
         math::{EquationPopup, SizePicker},
+        staying::same_place,
         title::TitleField,
         vim::BlockCursor,
     },
@@ -129,13 +130,18 @@ impl Editor {
 
     /// The text comes from the disk. What was written before can still be undone.
     fn replaced(self, times_loaded: u32) {
-        let (can_undo, can_redo) = untrack(|| self.can_step());
-        if let Some((text, runs)) = self.document.take_before().filter(|_| can_undo || can_redo) {
+        if let Some((text, runs)) = self.document.take_before() {
             let new = self.document.written();
-            let selection = self.selected.get_value().range();
-            let change = Change { range: 0..text.len(), text: new, selection: 0..0 };
-            let looks = self.is_rich().then(|| (runs, self.document.rich.runs.get_untracked()));
-            self.history.update(|history| history.record(&text, &change, looks, selection, false));
+            let selection = self.selected.get_value();
+            let follow = |place: usize| same_place(place, &text, &new);
+            let selected = Selected { anchor: follow(selection.anchor), focus: follow(selection.focus) };
+            self.selected.set_value(selected);
+            let (can_undo, can_redo) = untrack(|| self.can_step());
+            if can_undo || can_redo {
+                let change = Change { range: 0..text.len(), text: new, selection: selected.range() };
+                let looks = self.is_rich().then(|| (runs, self.document.rich.runs.get_untracked()));
+                self.history.update(|history| history.record(&text, &change, looks, selection.range(), false));
+            }
         }
         let length = self.document.text.with_untracked(|text| {
             // The same place may be in the middle of a letter now.

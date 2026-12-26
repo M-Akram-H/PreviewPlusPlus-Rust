@@ -8,8 +8,7 @@ use gloo_net::http::Method;
 use model::{
     ask::Excerpt,
     book::{Book, BookMark, BookMatch, BookMemory, BookState},
-    document::FileVersion,
-    file::{SaveText, TextFile},
+    file::{SaveText, SavedText, TextFile},
     link::{Graph, GraphPlaces, Mention},
     markdown::{RenderRequest, RenderedNote},
     search::{FindOptions, FindRequest},
@@ -22,7 +21,7 @@ impl Project {
         get(&self.about("text", path)).await
     }
 
-    pub async fn save_text(self, path: &str, save: &SaveText) -> Result<FileVersion> {
+    pub async fn save_text(self, path: &str, save: &SaveText) -> Result<SavedText> {
         put(&self.about("text", path), save).await
     }
 

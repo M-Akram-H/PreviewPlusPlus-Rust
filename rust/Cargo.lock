@@ -2981,6 +2981,7 @@ dependencies = [
  "library",
  "markdown",
  "model",
+ "percent-encoding",
  "tempfile",
  "unicode-normalization",
 ]

@@ -1,3 +1,4 @@
+use super::Indices;
 use crate::error::{AppError, Result};
 use library::{Folder, LibraryError, Watcher, file_paths, listed_files, path_text, read_tree, sort};
 use links::Index;
@@ -31,7 +32,7 @@ pub struct Project {
     has_list: bool,
     /// The folder whose notes know each other. For a group, that of its workspace.
     library: Option<Folder>,
-    index: Mutex<Index>,
+    index: Arc<Mutex<Index>>,
     /// Files changed since the index was last refreshed.
     is_stale: Arc<AtomicBool>,
     /// Without it changes go unnoticed, so the index can never be trusted.
@@ -44,6 +45,7 @@ impl Project {
     pub fn open(
         workspace: &Workspace,
         parent: Option<&Workspace>,
+        indices: &Indices,
         events: broadcast::Sender<ServerEvent>,
     ) -> Result<Self> {
         let is_group = workspace.kind == WorkspaceKind::Group;
@@ -91,8 +93,8 @@ impl Project {
             kind: workspace.kind,
             files: workspace.files.clone(),
             has_list: workspace.kind != WorkspaceKind::Solo || workspace.name != SOLO && !workspace.has_folder(),
+            index: library.as_ref().map(|library| indices.of(library)).unwrap_or_default(),
             library,
-            index: Mutex::default(),
             is_stale,
             library_watcher,
             _file_watcher: file_watcher,

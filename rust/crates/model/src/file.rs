@@ -5,6 +5,7 @@
 
 use crate::{
     document::{DocumentKind, FileVersion, StatusTag},
+    link::LinkUpdate,
     pdf::PageStyle,
 };
 use serde::{Deserialize, Serialize};
@@ -124,6 +125,18 @@ pub struct FileOperationResult {
     pub path: Option<String>,
     /// What to restore to get it back from there.
     pub trashed: Option<Uuid>,
+    /// The links that followed it to its new name.
+    #[serde(default)]
+    pub links: LinkUpdate,
+}
+
+/// What a save has come to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedText {
+    pub version: FileVersion,
+    /// The text that is in the file, if it is not the one that was sent. A document that it links to was renamed just
+    /// before, and the text did not know that yet.
+    pub text: Option<String>,
 }
 
 /// What became of the files on the clipboard.

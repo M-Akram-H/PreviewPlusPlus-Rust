@@ -38,6 +38,7 @@ mod preview;
 mod problems;
 mod recovery;
 mod rich;
+mod staying;
 mod title;
 mod typing;
 mod view;

@@ -27,6 +27,7 @@ mod overlay;
 mod places;
 mod preferences;
 mod recents;
+mod relinking;
 mod signatures;
 mod splits;
 mod startup;
@@ -78,6 +79,7 @@ use model::{
     workspace::Workspace,
 };
 use open_documents::OpenDocuments;
+use relinking::Relinked;
 use signatures::Signatures;
 use std::collections::HashMap;
 use trash::Trashing;
@@ -169,6 +171,7 @@ pub struct App {
     /// What went to the trash and can come back.
     trashings: RwSignal<Vec<Trashing>>,
     floating: FloatingDocuments,
+    relinked: StoredValue<Relinked>,
     /// The question that is being prepared.
     pub asking: RwSignal<Asking>,
     /// The session as the server knows it. `None` while loading, so that nothing is saved over it.

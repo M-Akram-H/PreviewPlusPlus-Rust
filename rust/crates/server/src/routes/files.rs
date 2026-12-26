@@ -4,19 +4,21 @@ use super::{At, Shared, blocking, in_project, notes::pattern};
 use crate::{
     App, documents,
     error::{AppError, Result},
+    projects::Project,
 };
 use axum::{
     Json,
     body::Bytes,
     extract::{Path, Query, State},
 };
-use library::{Folder, create_file, create_folder, duplicate, move_to, rename, with_extension, write_new};
+use library::{Folder, create_file, create_folder, duplicate, movable, move_to, rename, with_extension, write_new};
 use model::{
     app::ErrorCode,
     ask::Excerpt,
     document::{DocumentKind, StatusTag, tagged_name},
     event::ServerEvent,
     file::{FileNode, FileOperation, FileOperationResult, file_name},
+    link::LinkUpdate,
     pdf::PageStyle,
     search::{SearchRequest, SearchResults},
 };
@@ -35,6 +37,7 @@ pub async fn operate(
     in_project(app, id, move |app, project| {
         let folder = &project.folder;
         let mut trashed = None;
+        let mut links = LinkUpdate::default();
         let path = match operation {
             FileOperation::CreateFolder { .. }
             | FileOperation::CreateFile { .. }
@@ -44,12 +47,15 @@ pub async fn operate(
             FileOperation::Rename { path, name } => {
                 let tag = app.store.status_tags(id)?.get(&path).copied();
                 let name = tagged_name(&with_extension(&folder.existing(&path)?, &name), None, tag);
-                Some(rename_everywhere(app, folder, &path, &name)?)
+                let (path, updated) = rename_everywhere(app, project, &path, &name)?;
+                links = updated;
+                Some(path)
             }
             FileOperation::Move { path, folder: destination } => {
-                let before = folder.existing(&path)?;
+                let _turn = app.relinking.turn();
+                let before = movable(folder, &path)?;
                 let moved = move_to(folder, &path, &destination)?;
-                follow(app, folder, &before, &moved)?;
+                links = follow(app, project, &before, &moved)?;
                 Some(moved)
             }
             FileOperation::Trash { path } => {
@@ -59,29 +65,29 @@ pub async fn operate(
             FileOperation::Restore { trashed } => folder.relative(&app.trashed.restore(trashed)?),
         };
         project.touch();
-        Ok(Json(FileOperationResult { path, trashed }))
+        Ok(Json(FileOperationResult { path, trashed, links }))
     })
     .await
 }
 
-fn rename_everywhere(app: &App, folder: &Folder, path: &str, name: &str) -> Result<String> {
-    let before = folder.existing(path)?;
-    let renamed = rename(folder, path, name)?;
-    if renamed != path {
-        follow(app, folder, &before, &renamed)?;
-    }
-    Ok(renamed)
+fn rename_everywhere(app: &App, project: &Project, path: &str, name: &str) -> Result<(String, LinkUpdate)> {
+    let _turn = app.relinking.turn();
+    let before = movable(&project.folder, path)?;
+    let renamed = rename(&project.folder, path, name)?;
+    let links = if renamed == path { LinkUpdate::default() } else { follow(app, project, &before, &renamed)? };
+    Ok((renamed, links))
 }
 
-/// Everyone who knows a file has to learn its new name.
-fn follow(app: &App, folder: &Folder, from: &std::path::Path, to: &str) -> Result<()> {
-    let to = folder.existing(to)?;
+/// Everyone who knows a file has to learn its new name. The caller has the turn.
+fn follow(app: &App, project: &Project, from: &std::path::Path, to: &str) -> Result<LinkUpdate> {
+    let to = movable(&project.folder, to)?;
     let (from, to) = (library::path_text(from), library::path_text(to));
     app.store.follow_move(&from, &to)?;
     app.projects.close_all();
     app.floating_moved(&from, &to)?;
-    app.announce(ServerEvent::FileMoved { from, to });
-    Ok(())
+    // The windows show the new name right away. The links may take a moment longer.
+    app.announce(ServerEvent::FileMoved { from: from.clone(), to: to.clone() });
+    Ok(app.relink(&from, &to))
 }
 
 /// Makes a document in a folder that belongs to no workspace, and returns its absolute path.
@@ -149,25 +155,25 @@ pub async fn upload(
         }
         let path = write_new(&project.folder, &upload.folder, &upload.name, &body)?;
         project.touch();
-        Ok(Json(FileOperationResult { path: Some(path), trashed: None }))
+        Ok(Json(FileOperationResult { path: Some(path), ..Default::default() }))
     })
     .await
 }
 
-/// The name shows the tag as well, so it is not lost with the app's own data. Returns the new path.
+/// The name shows the tag as well, so it is not lost with the app's own data.
 pub async fn set_tag(
     State(app): Shared,
     Path(id): Path<Uuid>,
     Query(at): Query<At>,
     Json(tag): Json<Option<StatusTag>>,
-) -> Result<Json<String>> {
+) -> Result<Json<FileOperationResult>> {
     in_project(app, id, move |app, project| {
         let before = app.store.status_tags(id)?.get(&at.path).copied();
         let name = tagged_name(file_name(&at.path), before, tag);
-        let path = rename_everywhere(app, &project.folder, &at.path, &name)?;
+        let (path, links) = rename_everywhere(app, project, &at.path, &name)?;
         app.store.set_status_tag(id, &path, tag)?;
         project.touch();
-        Ok(Json(path))
+        Ok(Json(FileOperationResult { path: Some(path), trashed: None, links }))
     })
     .await
 }

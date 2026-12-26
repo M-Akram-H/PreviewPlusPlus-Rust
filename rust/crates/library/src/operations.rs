@@ -138,7 +138,7 @@ fn name_of(path: &Path) -> Result<&str> {
 }
 
 /// The entry itself, not what a symlink points to, and never the workspace's own folder.
-pub(crate) fn movable(folder: &Folder, path: &str) -> Result<PathBuf> {
+pub fn movable(folder: &Folder, path: &str) -> Result<PathBuf> {
     folder.existing(path)?;
     let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
     // Without a parent, an absolute path is in the topmost folder of the disk.

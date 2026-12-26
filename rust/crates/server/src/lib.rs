@@ -9,6 +9,7 @@
 //! * `floating` knows what floats in windows of its own.
 //! * `left_open` brings back what was open before a crash.
 //! * `opening` finds the right window for a document, and `windows` knows which there are.
+//! * `relinking` keeps links working when a file gets another name.
 //! * `terminal` connects a shell with the window that shows it.
 //! * `updates` looks for newer versions of the app.
 //! * `routes` translates between HTTP and the crates that do the work.
@@ -24,6 +25,7 @@ pub mod instance;
 mod left_open;
 mod opening;
 mod projects;
+mod relinking;
 mod routes;
 mod state;
 mod terminal;

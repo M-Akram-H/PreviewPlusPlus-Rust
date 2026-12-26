@@ -46,8 +46,8 @@ impl NoteDocument {
         let (path, text) = (self.path.get_untracked(), self.source());
         spawn_local(async move {
             match self.project.save_text(&path, &SaveText { text: text.clone(), base: None }).await {
-                Ok(version) => {
-                    self.now_saved(version, &text);
+                Ok(saved) => {
+                    self.now_saved(saved.version, &text);
                     self.app.tell(format!("Saved {} (overwrote disk changes)", file_name(&path)));
                 }
                 Err(error) => self.not_saved(error),

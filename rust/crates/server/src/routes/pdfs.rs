@@ -194,7 +194,7 @@ pub async fn export(
     in_project(app, id, move |app, project| {
         let path = app.documents.export(project, &at.path, &request)?;
         project.touch();
-        Ok(Json(FileOperationResult { path: Some(path), trashed: None }))
+        Ok(Json(FileOperationResult { path: Some(path), ..Default::default() }))
     })
     .await
 }

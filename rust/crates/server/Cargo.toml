@@ -38,7 +38,7 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 tower-http = { version = "0.7", features = ["compression-gzip"] }
 
 [dev-dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+futures-util = { version = "0.3", default-features = false, features = ["async-await", "sink", "std"] }
 http-body-util = "0.1"
 image.workspace = true
 tempfile.workspace = true

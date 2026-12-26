@@ -10,12 +10,12 @@ use axum::{
     extract::{Path, Query, State},
 };
 use find::Pattern;
+use library::LibraryError;
 use links::Index;
 use markdown::{RenderStyle, Resolver};
 use model::{
     app::ErrorCode,
-    document::FileVersion,
-    file::{SaveText, TextFile},
+    file::{SaveText, SavedText, TextFile},
     markdown::{RenderRequest, RenderedNote},
     search::{FindOptions, FindRequest},
 };
@@ -35,14 +35,22 @@ pub async fn save(
     Path(id): Path<Uuid>,
     Query(at): Query<At>,
     Json(save): Json<SaveText>,
-) -> Result<Json<FileVersion>> {
-    in_project(app, id, move |_, project| {
-        let version = match &save.base {
-            Some(base) => library::replace_text(&project.folder, &at.path, base, &save.text)?,
-            None => library::overwrite_text(&project.folder, &at.path, &save.text)?,
+) -> Result<Json<SavedText>> {
+    in_project(app, id, move |app, project| {
+        let folder = &project.folder;
+        let as_sent = |version| SavedText { version, text: None };
+        let saved = match &save.base {
+            Some(base) => match library::replace_text(folder, &at.path, base, &save.text) {
+                // The app itself may have changed the file, because a document that it links to has another name now.
+                Err(LibraryError::Conflict) => {
+                    app.save_relinked(folder, &at.path, base, &save.text)?.ok_or(LibraryError::Conflict)?
+                }
+                version => as_sent(version?),
+            },
+            None => as_sent(library::overwrite_text(folder, &at.path, &save.text)?),
         };
         project.touch();
-        Ok(Json(version))
+        Ok(Json(saved))
     })
     .await
 }

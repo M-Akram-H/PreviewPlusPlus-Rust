@@ -5,10 +5,13 @@ mod project;
 pub use project::Project;
 
 use crate::error::{AppError, Result};
+use library::Folder;
+use links::Index;
 use model::{app::ErrorCode, event::ServerEvent, workspace::Workspace};
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 use storage::Store;
 use tokio::sync::broadcast;
@@ -16,12 +19,33 @@ use uuid::Uuid;
 
 pub struct Projects {
     open: Mutex<HashMap<Uuid, Arc<Project>>>,
+    indices: Indices,
     events: broadcast::Sender<ServerEvent>,
+}
+
+/// What is known about the links in a folder, by where that is. It outlives the projects, so that not every note has to
+/// be read again whenever a file gets another name.
+#[derive(Default)]
+pub struct Indices(Mutex<HashMap<PathBuf, (Folder, Arc<Mutex<Index>>)>>);
+
+impl Indices {
+    fn all(&self) -> MutexGuard<'_, HashMap<PathBuf, (Folder, Arc<Mutex<Index>>)>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn of(&self, folder: &Folder) -> Arc<Mutex<Index>> {
+        self.all().entry(folder.root().to_owned()).or_insert_with(|| (folder.clone(), Arc::default())).1.clone()
+    }
+
+    /// Forgets those of folders that nobody uses any more.
+    fn tidy(&self) {
+        self.all().retain(|_, (_, index)| Arc::strong_count(index) > 1);
+    }
 }
 
 impl Projects {
     pub fn new(events: broadcast::Sender<ServerEvent>) -> Self {
-        Self { open: Mutex::default(), events }
+        Self { open: Mutex::default(), indices: Indices::default(), events }
     }
 
     /// The workspace's project, opened on first use.
@@ -34,9 +58,22 @@ impl Projects {
             .workspace(id)?
             .ok_or_else(|| AppError::new(ErrorCode::NotFound, "That workspace no longer exists."))?;
         let parent = workspace.parent.map(|parent| store.workspace(parent)).transpose()?.flatten();
-        let project = Arc::new(Project::open(&workspace, parent.as_ref(), self.events.clone())?);
+        let project = Arc::new(Project::open(&workspace, parent.as_ref(), &self.indices, self.events.clone())?);
         open.insert(id, project.clone());
         Ok(project)
+    }
+
+    /// The folders whose notes know each other, of all places in use.
+    pub fn libraries(&self) -> Vec<Folder> {
+        self.indices.all().values().map(|(folder, _)| folder.clone()).collect()
+    }
+
+    /// Runs `read` on what is known about the links in a folder, once that is up to date.
+    pub fn with_index_of<T>(&self, folder: &Folder, read: impl FnOnce(&Index) -> T) -> Result<T> {
+        let index = self.indices.of(folder);
+        let mut index = index.lock().unwrap_or_else(PoisonError::into_inner);
+        index.refresh(folder)?;
+        Ok(read(&index))
     }
 
     /// They open again as soon as someone needs them, and see what has changed.
@@ -46,5 +83,6 @@ impl Projects {
 
     pub fn close(&self, id: Uuid) {
         self.open.lock().unwrap_or_else(PoisonError::into_inner).remove(&id);
+        self.indices.tidy();
     }
 }

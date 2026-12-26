@@ -82,6 +82,7 @@ impl App {
             trashings: RwSignal::new(Vec::new()),
             chosen: RwSignal::default(),
             floating: FloatingDocuments::new(),
+            relinked: StoredValue::default(),
             asking: RwSignal::new(Default::default()),
             saved_session: StoredValue::new(None),
             session_save: Debounce::saving(400),
@@ -209,6 +210,11 @@ impl App {
                     self.refresh_tree().await;
                 }
                 Ok(ServerEvent::FileMoved { from, to }) => self.file_moved(&from, &to).await,
+                Ok(ServerEvent::LinksChanged { files }) => {
+                    if let Some(place) = untrack(|| self.current_workspace()) {
+                        self.changed.set(files.iter().map(|file| place.local(file)).collect());
+                    }
+                }
                 Ok(ServerEvent::Show { window, place }) if window == self.window => {
                     self.refresh_workspaces().await;
                     self.stop_countdown();

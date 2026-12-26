@@ -186,17 +186,17 @@ impl NoteDocument {
             let Some(outbox) = self.outbox.try_get_value() else { return };
             match result {
                 Ok(file) => {
+                    if !is_forced && !is_first && self.status.get_untracked() == Status::Unsaved {
+                        // Somebody has gone on writing. Saving that finds out whether it fits to the file.
+                        return;
+                    }
                     let mut outbox = outbox.lock().unwrap_or_else(PoisonError::into_inner);
                     if outbox.base.replace(file.version.clone()) != Some(file.version) || is_forced {
-                        let before = (self.written(), self.rich.runs.get_untracked());
-                        let Some(text) = self.take_in(file.text) else {
+                        if !self.exchange(file.text) {
                             outbox.base = None;
                             return self.status.set(Status::Unreadable(NOT_RICH.to_owned()));
-                        };
+                        }
                         outbox.waiting = None;
-                        self.before.set_value(Some(before));
-                        self.text.set(text);
-                        self.replaced.update(|count| *count += 1);
                     }
                     self.status.set(Status::Saved);
                     kept.into_iter().for_each(|words| self.bring_back(words, true));
@@ -214,6 +214,16 @@ impl NoteDocument {
                 Err(error) => self.status.set(Status::Unreadable(error.message)),
             }
         });
+    }
+
+    /// Shows another content of the file. What was there can come back with undo. Returns whether it can be read.
+    fn exchange(self, file: String) -> bool {
+        let before = (self.written(), self.rich.runs.get_untracked());
+        let Some(text) = self.take_in(file) else { return false };
+        self.before.set_value(Some(before));
+        self.text.set(text);
+        self.replaced.update(|count| *count += 1);
+        true
     }
 
     /// What there is to see of a file.
@@ -310,10 +320,17 @@ impl NoteDocument {
         };
         while let Some((base, text)) = next() {
             match self.project.save_text(&path, &SaveText { text: text.clone(), base: Some(base) }).await {
-                Ok(version) => {
-                    outbox.lock().unwrap_or_else(PoisonError::into_inner).base = Some(version);
+                Ok(saved) => {
                     // More may have been typed while this was on its way.
-                    if self.try_source() == Some(text) {
+                    let is_newest = self.try_source() == Some(text);
+                    if saved.text.is_some() && !is_newest {
+                        // The app has changed links that these words do not know yet. The next save still says which
+                        // version they were made for, so it changes them there as well.
+                        continue;
+                    }
+                    outbox.lock().unwrap_or_else(PoisonError::into_inner).base = Some(saved.version);
+                    if is_newest {
+                        saved.text.map(|text| self.exchange(text));
                         self.status.set(Status::Saved);
                     }
                 }
