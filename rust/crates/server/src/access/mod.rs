@@ -67,7 +67,7 @@ pub async fn guard(State(app): State<Arc<App>>, request: Request, next: Next) ->
             }
             // Leaves the token out of the address from here on.
             let address = session::without_token(request.uri());
-            return ([(header::SET_COOKIE, session::cookie(secret))], Redirect::to(&address)).into_response();
+            return ([(header::SET_COOKIE, session::cookie(access))], Redirect::to(&address)).into_response();
         }
         // The login form is part of the UI, so the UI itself is public. It contains no documents.
         let needs_session = path.starts_with("/api/") && path != "/api/login";

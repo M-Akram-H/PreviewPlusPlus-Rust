@@ -29,6 +29,11 @@ pub fn set_address(address: &str) {
     }
 }
 
+/// Starts the interface anew, with nothing left of what it knew.
+pub fn load_page_again() {
+    let _ = window().location().reload();
+}
+
 /// Returns whether the browser allows that.
 pub fn open_tab(address: &str) -> bool {
     window().open_with_url_and_target(address, "_blank").is_ok_and(|tab| tab.is_some())

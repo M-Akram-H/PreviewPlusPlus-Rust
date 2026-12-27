@@ -3,6 +3,7 @@
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
+use web_sys::HtmlImageElement;
 
 /// Sharp when printed over a full page, without making the PDF huge.
 const MOST: f64 = 2000.0;
@@ -42,9 +43,18 @@ pub async fn read_as_png(file: &web_sys::Blob) -> Option<(String, (f64, f64))> {
     Some((png, (width, height)))
 }
 
+/// Lets the browser fetch the pictures on the page again that it could not get.
+pub fn fetch_missing_pictures() {
+    let pictures = document().images();
+    let all = (0..pictures.length()).filter_map(|index| pictures.item(index)?.dyn_into::<HtmlImageElement>().ok());
+    for picture in all.filter(|picture| picture.complete() && picture.natural_width() == 0) {
+        picture.set_src(&picture.src());
+    }
+}
+
 /// A picture that can be drawn at once.
-pub(super) async fn load(address: &str) -> Option<web_sys::HtmlImageElement> {
-    let picture = web_sys::HtmlImageElement::new().ok()?;
+pub(super) async fn load(address: &str) -> Option<HtmlImageElement> {
+    let picture = HtmlImageElement::new().ok()?;
     picture.set_src(address);
     JsFuture::from(picture.decode()).await.ok()?;
     Some(picture)

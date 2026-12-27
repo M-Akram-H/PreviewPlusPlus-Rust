@@ -20,7 +20,6 @@ use uuid::Uuid;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Starting,
-    SignIn,
     Ready,
 }
 
@@ -111,8 +110,8 @@ impl App {
         app
     }
 
-    /// Fetches everything the first screen needs. Also runs after signing in.
-    pub fn load(self) {
+    /// Fetches everything the first screen needs. Without a sign-in, all of it waits for that.
+    fn load(self) {
         spawn_local(async move {
             let loaded = futures_util::try_join!(api::capabilities(), api::settings(), api::workspaces());
             let (capabilities, settings, workspaces) = match loaded {
@@ -128,31 +127,21 @@ impl App {
             if let Start::Floating(id) = self.start {
                 self.begin_floating(id).await;
                 self.screen.set(Screen::Ready);
-                return self.listen().await;
+                return self.keep_listening().await;
             }
             // What the window was opened for is there from the first moment. An empty window before it
             // would be drawn for nothing.
-            if let Start::Place(id) = self.start
-                && self.workspace.get_untracked().is_none()
-                && self.is_known(id)
-            {
-                self.enter(id).await;
-                if self.screen.get_untracked() == Screen::SignIn {
-                    return;
-                }
-            }
-            if let Start::Moved(ticket) = self.start
-                && self.workspace.get_untracked().is_none()
-            {
-                self.begin_with_tab(ticket).await;
+            match self.start {
+                Start::Place(id) if self.is_known(id) => self.enter(id).await,
+                Start::Moved(ticket) => self.begin_with_tab(ticket).await,
+                _ => {}
             }
             self.screen.set(Screen::Ready);
             futures_util::join!(self.refresh_recents(), self.refresh_closed_window());
-            // After signing in again, the window goes on where it was.
             if self.workspace.get_untracked().is_none() {
                 self.begin_window();
             }
-            self.listen().await;
+            self.keep_listening().await;
         });
     }
 
@@ -173,6 +162,13 @@ impl App {
         }
     }
 
+    pub(super) async fn refresh_settings(self) {
+        if let Ok(settings) = api::settings().await {
+            self.settings.set(settings);
+            self.settings_saved.update(|times| *times += 1);
+        }
+    }
+
     pub(super) async fn refresh_workspaces(self) {
         if let Ok(workspaces) = api::workspaces().await {
             self.workspaces.set(workspaces);
@@ -180,7 +176,7 @@ impl App {
     }
 
     /// Another window may have deleted what this one shows, or put a file on its list.
-    async fn workspaces_changed(self) {
+    pub(super) async fn workspaces_changed(self) {
         let files = |app: Self| untrack(|| app.current_workspace()).map(|place| (place.files, place.pods));
         let before = files(self);
         self.refresh_workspaces().await;
@@ -208,13 +204,13 @@ impl App {
         }
     }
 
-    /// Reacts to what happens outside this window.
-    async fn listen(self) {
+    /// Reacts to what happens outside this window, until the server does not let it listen any more.
+    pub(super) async fn listen(self) {
         let Ok(mut source) = EventSource::new(&format!("/api/events?window={}", self.window)) else { return };
         let Ok(mut messages) = source.subscribe("message") else { return };
         while let Some(message) = messages.next().await {
-            // The browser reconnects by itself after an error.
-            let Ok((_, message)) = message else { continue };
+            // After a broken connection the browser comes back by itself. This is one that it has given up.
+            let Ok((_, message)) = message else { return };
             let text = message.data().as_string().unwrap_or_default();
             match serde_json::from_str(&text) {
                 Ok(ServerEvent::FilesChanged { workspace, paths })
@@ -258,12 +254,7 @@ impl App {
                 Ok(ServerEvent::BookMarksChanged) => self.highlights.changed(),
                 Ok(ServerEvent::WorkspacesChanged) => self.workspaces_changed().await,
                 Ok(ServerEvent::ClosedWindowsChanged) => self.refresh_closed_window().await,
-                Ok(ServerEvent::SettingsChanged { window }) if window != self.window => {
-                    if let Ok(settings) = api::settings().await {
-                        self.settings.set(settings);
-                        self.settings_saved.update(|times| *times += 1);
-                    }
-                }
+                Ok(ServerEvent::SettingsChanged { window }) if window != self.window => self.refresh_settings().await,
                 Ok(ServerEvent::UpdateChanged { update }) => self.update_changed(update),
                 Ok(ServerEvent::Updated { from, to }) => self.updated(&from, &to),
                 Ok(ServerEvent::LeftOpen { windows }) => self.offer_to_continue(&windows),

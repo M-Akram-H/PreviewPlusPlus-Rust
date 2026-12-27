@@ -74,6 +74,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 - Keeps links working when a file is renamed, moved or tagged
 - Shows what a search finds sooner, and also searches rich text and code
 - Shows the name and shortcut of a button when the pointer rests on it
+- Keeps tabs and unsaved words when somebody has to sign in again
 
 * Sat Dec 26 2026 Preview++ contributors - 0.5.2-1
 - Asks whether to go on after a crash, and brings back the windows

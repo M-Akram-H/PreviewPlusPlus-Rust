@@ -42,14 +42,18 @@ impl App {
                     text: format!("{reason} Closing the window now loses that."),
                     cancelled: Some(Arc::new(move |()| self.answer_goodbye(false))),
                     ..Question::new("Close this window?", "Close Anyway", move || {
-                        let session = self.session.get_untracked();
-                        session.panes().for_each(|pane| self.give_up_words(pane.id));
+                        self.give_up_all_words();
                         self.answer_goodbye(true);
                     })
                 });
             }
             self.answer_goodbye(true);
         });
+    }
+
+    pub(super) fn give_up_all_words(self) {
+        let session = self.session.get_untracked();
+        session.panes().for_each(|pane| self.give_up_words(pane.id));
     }
 
     fn answer_goodbye(self, may_close: bool) {
@@ -67,7 +71,7 @@ impl App {
     }
 
     /// Returns what is still in the way after a while.
-    async fn wait_until_saved(self) -> Option<String> {
+    pub(super) async fn wait_until_saved(self) -> Option<String> {
         for _ in 0..STEPS {
             match self.stake() {
                 None => return None,

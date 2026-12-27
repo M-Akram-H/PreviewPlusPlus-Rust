@@ -1,8 +1,8 @@
 //! Short messages at the edge of the window, one at a time (Swift: `showStatus` in WorkspaceSessionController.swift).
 
-use super::{App, Screen};
+use super::App;
 use leptos::prelude::*;
-use model::app::{ApiError, ErrorCode};
+use model::app::ApiError;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -33,11 +33,7 @@ impl App {
 
     /// Every failed request ends up here.
     pub fn report(self, error: ApiError) {
-        if error.code == ErrorCode::NotSignedIn {
-            self.screen.set(Screen::SignIn);
-        } else {
-            self.fail(error.message);
-        }
+        self.fail(error.message);
     }
 
     pub(super) fn dismiss(self, id: Uuid) {

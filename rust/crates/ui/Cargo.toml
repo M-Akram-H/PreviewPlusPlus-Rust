@@ -35,7 +35,7 @@ features = [
     "AudioContext", "AudioDestinationNode", "AudioNode", "AudioParam", "BinaryType", "Blob", "BlobPropertyBag", "CanvasGradient", "CanvasRenderingContext2d", "Clipboard", "ClipboardEvent",
     "CompositionEvent", "CssStyleDeclaration", "CustomEvent",
     "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DomRect", "DomRectList", "DragEvent", "Element",
-    "File", "FileList", "FileReader", "FocusOptions", "FontFaceSet", "GainNode", "HtmlAnchorElement", "HtmlCanvasElement", "HtmlDocument", "HtmlElement", "HtmlIFrameElement",
+    "File", "FileList", "FileReader", "FocusOptions", "FontFaceSet", "GainNode", "HtmlAnchorElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlDocument", "HtmlElement", "HtmlIFrameElement",
     "HtmlImageElement", "HtmlInputElement", "ImageData", "InputEvent", "IntersectionObserver", "IntersectionObserverEntry",
     "IntersectionObserverInit", "KeyboardEvent", "KeyboardEventInit", "Location", "MediaQueryList", "MessageEvent", "MouseEvent", "Navigator", "Node", "NodeList", "OscillatorNode",
     "PointerEvent", "Range", "ResizeObserver", "ResizeObserverEntry", "ScrollBehavior", "ScrollIntoViewOptions", "ScrollLogicalPosition",

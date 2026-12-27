@@ -41,6 +41,7 @@ All of this comes from the [macOS app](https://github.com/CptChangotra/PreviewPl
 
 - Quotes from a book name the chapter as the book does.
 - `\*` and other signs with a backslash in front lose it in the finished note, also in the description of a picture.
+- In the browser with a password: having to sign in again no longer closes your tabs or loses the words you just typed. **Sign Out** saves everything first.
 - After “Fit Page”, choosing a layout where pages follow each other shows them in full width again.
 
 ## Known limits

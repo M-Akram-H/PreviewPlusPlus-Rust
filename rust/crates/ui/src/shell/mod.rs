@@ -69,7 +69,6 @@ pub fn Root() -> impl IntoView {
     view! {
         {move || match app.screen.get() {
             Screen::Starting => view! { <div class="starting" aria-busy="true"></div> }.into_any(),
-            Screen::SignIn => view! { <SignIn /> }.into_any(),
             Screen::Ready if app.is_floating() => view! { <FloatingWindow /> }.into_any(),
             Screen::Ready => view! { <Window /><UpperEdge /> }.into_any(),
         }}
@@ -78,6 +77,7 @@ pub fn Root() -> impl IntoView {
         <Show when=move || !app.is_floating()>
             <UpdateStrip />
         </Show>
+        <SignIn />
     }
 }
 

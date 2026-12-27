@@ -43,7 +43,7 @@ impl App {
         });
     }
 
-    fn tell_window(self) {
+    pub(super) fn tell_window(self) {
         let place = self.workspace.get_untracked();
         let start = match place {
             Some(place) => Start::Place(place),

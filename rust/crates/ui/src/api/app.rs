@@ -1,8 +1,8 @@
 //! Routes that belong to no workspace.
 
 use super::{
-    Result, encode,
-    request::{get, post, put, send},
+    Result, door, encode,
+    request::{get, knock, post, put, send},
 };
 use gloo_net::http::Method;
 use model::{
@@ -13,8 +13,19 @@ use model::{
 };
 use uuid::Uuid;
 
+/// What the server has refused until now is sent again afterwards.
 pub async fn login(password: &str) -> Result<()> {
-    post("/api/login", &serde_json::json!({ "password": password })).await
+    knock("/api/login", &serde_json::json!({ "password": password })).await?;
+    door::open();
+    Ok(())
+}
+
+/// Waits for the password if the server wants to know it. Returns whether that was so.
+///
+/// For whatever the browser fetches by its address. That is refused as well, but nobody hears of it.
+pub async fn had_to_sign_in() -> bool {
+    let before = door::times_opened();
+    capabilities().await.is_ok() && door::times_opened() != before
 }
 
 pub async fn logout() -> Result<()> {

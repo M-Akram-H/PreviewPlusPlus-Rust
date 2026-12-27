@@ -18,9 +18,6 @@ impl NoteDocument {
 
     /// Saving did not work.
     pub(super) fn not_saved(self, error: ApiError) {
-        if error.code == ErrorCode::NotSignedIn {
-            return self.app.report(error);
-        }
         let (reason, needs_choice) = match error.code {
             ErrorCode::Conflict => ("The file has changed on disk since it was opened.".to_owned(), true),
             ErrorCode::NotFound => ("The original file was moved or deleted.".to_owned(), true),

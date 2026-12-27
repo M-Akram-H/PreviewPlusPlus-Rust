@@ -6,11 +6,15 @@ use super::{
     script::{Message, OpenPage, Opening, PageMark, Setup, Target},
     style::{layout, style},
 };
-use crate::browser::{self, open_externally};
-use leptos::prelude::*;
+use crate::{
+    api,
+    browser::{self, open_externally},
+};
+use leptos::{prelude::*, task::spawn_local};
 use model::{book::BookMatch, citation::Source, search::Place};
 use std::time::Duration;
 use wasm_bindgen::{JsCast, closure::Closure};
+use web_sys::{Document, HtmlIFrameElement};
 
 /// The pills above the page, and the bar of a window that floats.
 const PILLS: f64 = 40.0;
@@ -75,13 +79,29 @@ impl BookDocument {
             };
             return set_timeout(load, Duration::ZERO);
         }
+        // No chapter of a book is JSON, but every refusal of the server is.
+        if page.content_type() == "application/json" {
+            return spawn_local(async move {
+                let was_signed_out = api::had_to_sign_in().await;
+                if self.page.is_disposed() {
+                } else if was_signed_out {
+                    self.load();
+                } else {
+                    self.arrived(&frame, &page);
+                }
+            });
+        }
+        self.arrived(&frame, &page);
+    }
+
+    fn arrived(self, frame: &HtmlIFrameElement, page: &Document) {
         let chapter = page.location().and_then(|page| self.chapter_at(&page.pathname().ok()?));
         if let Some(chapter) = chapter.filter(|chapter| *chapter != self.chapter.get_untracked()) {
             return self.go_to(chapter);
         }
         self.is_outside.set(chapter.is_none());
-        send_keys_outside(&frame);
-        let page = OpenPage::new(&frame, move |message| self.hear(message));
+        send_keys_outside(frame);
+        let page = OpenPage::new(frame, move |message| self.hear(message));
         let target = self.resumes().filter(|_| chapter.is_some());
         page.apply(&untrack(|| self.setup(target)));
         self.page.set_value(Some(page));
@@ -107,7 +127,7 @@ impl BookDocument {
     }
 
     /// The page of the open chapter.
-    pub fn page(self) -> Option<web_sys::Document> {
+    pub fn page(self) -> Option<Document> {
         self.frame.get_untracked()?.content_document()
     }
 
@@ -228,7 +248,7 @@ fn decoded(address: &str) -> String {
 }
 
 /// Whoever clicked into the chapter still wants the shortcuts of the app.
-fn send_keys_outside(frame: &web_sys::HtmlIFrameElement) {
+fn send_keys_outside(frame: &HtmlIFrameElement) {
     let Some(page) = frame.content_document() else { return };
     let pressed = Closure::<dyn Fn(web_sys::KeyboardEvent)>::new(|event: web_sys::KeyboardEvent| {
         if !browser::repeat_key(&event) {

@@ -9,10 +9,17 @@ use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
 
 const NAME: &str = "previewplusplus_session";
-const MAX_AGE_SECONDS: u32 = 60 * 60 * 24 * 30;
+const DAY: u32 = 60 * 60 * 24;
 
-pub fn cookie(secret: &str) -> String {
-    format!("{NAME}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={MAX_AGE_SECONDS}", value(secret))
+pub fn cookie(access: &Access) -> String {
+    let secret = access.secret().unwrap_or_default();
+    let seconds = match access {
+        // The window of the desktop app has nobody to ask for a password, and may stay open for months. The token
+        // is another one the next time the app starts.
+        Access::Token(_) => 365 * DAY,
+        Access::Password(_) | Access::Localhost => 30 * DAY,
+    };
+    format!("{NAME}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={seconds}", value(secret))
 }
 
 pub fn expired_cookie() -> String {

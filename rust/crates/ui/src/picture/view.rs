@@ -1,11 +1,11 @@
 use super::{PictureDocument, info::InfoPill, text::PictureText};
 use crate::{
-    browser,
+    api, browser,
     find::FindBar,
     state::{Jump, OpenDocument, use_app},
     widgets::{Glyph, Icon, OnStage, StageFrame},
 };
-use leptos::{ev, html, prelude::*};
+use leptos::{ev, html, prelude::*, task::spawn_local};
 use model::file::file_name;
 use uuid::Uuid;
 
@@ -34,6 +34,15 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
             picture.go_to_match(query, hit.nth);
         }
     });
+    let failed = move |_| {
+        is_broken.set(true);
+        spawn_local(async move {
+            // There may be nothing wrong with the picture itself.
+            if api::had_to_sign_in().await && is_broken.try_set(false).is_none() {
+                version.update(|version| *version += 1);
+            }
+        });
+    };
     let source = move || path.with(|path| format!("{}&v={}", project.file_url(path), version.get()));
     let image = NodeRef::<html::Img>::new();
     let loaded = move |_| {
@@ -83,7 +92,7 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
                                         draggable="false"
                                         node_ref=image
                                         on:load=loaded
-                                        on:error=move |_| is_broken.set(true)
+                                        on:error=failed
                                     />
                                     <PictureText picture />
                                 </div>

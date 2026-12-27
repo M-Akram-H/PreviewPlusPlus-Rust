@@ -33,7 +33,7 @@ pub async fn login(State(app): State<Arc<App>>, Json(login): Json<Login>) -> Res
         tokio::time::sleep(PENALTY).await;
         return Err(AppError::new(ErrorCode::NotSignedIn, "That is not the password."));
     }
-    Ok([(header::SET_COOKIE, session::cookie(password))])
+    Ok([(header::SET_COOKIE, session::cookie(&app.config.access))])
 }
 
 pub async fn logout() -> SetCookie {

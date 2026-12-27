@@ -23,6 +23,7 @@ pub use tag_menu::TagMenu;
 pub use view::{CommandButton, CommandItem, FloatItem};
 
 use crate::{
+    api,
     browser::{is_editable, on_window_key},
     pdf::Tool,
     state::{App, Overlay, Screen},
@@ -188,7 +189,8 @@ fn floating_key(app: App, event: &web_sys::KeyboardEvent) {
 
 pub fn listen(app: App) {
     on_window_key(move |event| {
-        if app.screen.get_untracked() != Screen::Ready || event.default_prevented() {
+        let is_ready = app.screen.get_untracked() == Screen::Ready && !untrack(api::needs_password);
+        if !is_ready || event.default_prevented() {
             return;
         }
         if app.is_floating() {

@@ -54,7 +54,9 @@ async fn the_desktop_window_trades_its_token_for_a_cookie() {
     assert_eq!(app.get("/?token=wrong").await.status, StatusCode::UNAUTHORIZED);
     let answer = app.get("/?token=secret").await;
     assert_eq!((answer.status, answer.header(header::LOCATION)), (StatusCode::SEE_OTHER, "/"));
-    assert!(!answer.header(header::SET_COOKIE).contains("secret"));
+    let cookie = answer.header(header::SET_COOKIE);
+    assert!(!cookie.contains("secret"));
+    assert!(cookie.contains("Max-Age=31536000"), "the app may stay open for months, and has no password to ask for");
     assert_eq!(app.get("/api/workspaces").await.status, StatusCode::UNAUTHORIZED);
 }
 

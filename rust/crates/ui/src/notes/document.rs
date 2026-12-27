@@ -205,7 +205,6 @@ impl NoteDocument {
                     self.status.set(Status::Saved);
                     kept.into_iter().for_each(|words| self.bring_back(words, true));
                 }
-                Err(error) if error.code == ErrorCode::NotSignedIn => self.app.report(error),
                 Err(error) if error.code == ErrorCode::NotFound && kept.is_some() => {
                     kept.into_iter().for_each(|words| self.bring_back(words, false));
                 }

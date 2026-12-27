@@ -299,6 +299,10 @@ app only starts again when the user says so. New features that work in the backg
 **Nobody else gets in.**
 - Without a password, the server only answers to local names and refuses to start on a public address.
 - Requests that change something must come from the app's own page.
+- A sign-in can run out while somebody works. A request that is refused for that reason waits in `ui/src/api/door.rs`
+  until somebody has signed in, and is then sent again. The sign-in page lies in front of the window, which stays as it
+  is behind it, so nobody who asks for something has to know about it. Only what the browser fetches by its address,
+  such as pictures, has to be fetched again by hand (`api::had_to_sign_in`).
 - The interface may load nothing from the internet. Its content security policy enforces that.
 
 **Updates are only installed when they are certain to be ours.**

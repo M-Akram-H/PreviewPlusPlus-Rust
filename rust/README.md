@@ -37,7 +37,7 @@ Copy `.env.example` to `.env`, change it, and run `docker compose up --detach` a
 | `PREVIEWPLUSPLUS_UID`, `PREVIEWPLUSPLUS_GID` | `1000` | The owner of new files, see `id` |
 | `PREVIEWPLUSPLUS_PORT` | `8080` | The port in the address bar |
 | `PREVIEWPLUSPLUS_PUBLISHED_ON` | `127.0.0.1` | `0.0.0.0` lets other devices in, and needs a password |
-| `PREVIEWPLUSPLUS_PASSWORD` | none | Asked for when opening the app |
+| `PREVIEWPLUSPLUS_PASSWORD` | none | Asked for when opening the app, and again after 30 days |
 
 The app refuses to start when other computers could reach it without a password. The connection
 itself is not encrypted, so put a web server with HTTPS in front before opening it to the internet.

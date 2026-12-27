@@ -2,7 +2,7 @@
    Swift: WorkspaceWindowView+Startup.swift. */
 
 .welcome,
-.sign-in {
+.sign-in form {
   display: grid;
   flex: 1;
   align-content: safe center;
@@ -208,9 +208,21 @@
   height: 9px;
 }
 
+/* In front of the window, which is still there behind it. */
 .sign-in {
+  width: 100%;
+  max-width: none;
   height: 100%;
-  gap: 18px;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.sign-in form {
+  height: 100%;
 }
 
 .sign-in img {
@@ -218,7 +230,7 @@
   height: 76px;
 }
 
-.sign-in > :is(label, button) {
+.sign-in :is(label, button) {
   width: min(280px, 100%);
 }
 

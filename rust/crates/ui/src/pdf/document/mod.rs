@@ -13,7 +13,6 @@ use crate::{
 use changes::Change;
 use leptos::{prelude::*, task::spawn_local};
 use model::{
-    app::ErrorCode,
     document::FileVersion,
     pdf::{Annotation, PageLink, PdfInfo},
 };
@@ -128,7 +127,6 @@ impl PdfDocument {
                         self.read_links(&path).await;
                     }
                 }
-                Err(error) if error.code == ErrorCode::NotSignedIn => self.app.report(error),
                 Err(error) => drop(self.problem.try_set(Some(error.message))),
             }
         });

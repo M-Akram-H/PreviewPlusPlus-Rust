@@ -1,11 +1,8 @@
 //! Commands that have nothing to do with the kind of the open document.
 
 use super::super::Command;
-use crate::{
-    api,
-    state::{App, Overlay, Screen},
-};
-use leptos::{prelude::*, task::spawn_local};
+use crate::state::{App, Overlay};
+use leptos::prelude::*;
 use model::{
     document::DocumentKind,
     session::{Session, Tab},
@@ -34,10 +31,7 @@ impl Command {
             Self::Shortcuts => app.show_overlay(Overlay::Shortcuts),
             Self::Tour => app.offer_tour(),
             Self::CheckForUpdates => app.check_for_updates(),
-            Self::SignOut => spawn_local(async move {
-                let _ = api::logout().await;
-                app.screen.set(Screen::SignIn);
-            }),
+            Self::SignOut => app.sign_out(),
             Self::ReopenClosed => app.reopen_closed(),
             // Files come back only when the document has nothing left to undo.
             Self::Undo if !untrack(|| app.can_undo_in_document()) => app.restore_trashed(),
