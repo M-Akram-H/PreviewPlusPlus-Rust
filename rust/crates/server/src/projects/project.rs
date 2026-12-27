@@ -163,7 +163,8 @@ impl Project {
         }
         let known = index.find(target, wiki, &self.to_library(from)).map(|path| self.local_name(path));
         // The workspace's own file comes first, so that a new Pod never changes where a link leads.
-        if target.starts_with('/') {
+        // A drive of Windows is not a way to other files either.
+        if is_absolute(&target.replace('\\', "/")) {
             return known.or_else(|| self.pods.linked(target).filter(|_| !wiki));
         }
         known.or_else(|| {

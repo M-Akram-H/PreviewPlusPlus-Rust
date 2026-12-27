@@ -119,6 +119,7 @@ async fn links_reach_a_pod_only_by_its_name() {
         "/Books%202/Other.pdf",
         "../Books/Fiction/Dune%20%231%20%C3%A9.pdf",
         absolute.as_str(),
+        "C:/Books/Fiction/Dune.pdf",
     ] {
         assert_eq!(leads_to(&app, blocked, false, "Note.md").await, None, "{blocked}");
     }
