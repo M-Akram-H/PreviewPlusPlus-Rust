@@ -35,6 +35,8 @@ pub struct Session {
     pub closed_tabs: Vec<Tab>,
     /// How notes were printed last.
     pub print: PrintOptions,
+    /// Focus Mode: the window shows nothing but its document.
+    pub focus_mode: bool,
 }
 
 impl Session {
@@ -324,6 +326,17 @@ mod tests {
         assert_eq!(panel("annotations"), SidebarPanel::Notes);
         let session: Session = serde_json::from_str(&saved("files")).unwrap();
         assert_eq!((session.sidebar.left_open, session.sidebar.left_width), (false, 244.0));
+        assert!(!session.focus_mode, "there was none before 0.6");
+    }
+
+    /// Swift: testFocusModeIsSavedForWorkspacesAndGroups
+    #[test]
+    fn focus_mode_is_saved_and_leaves_the_islands_alone() {
+        let mut session = Session { focus_mode: true, ..Session::default() };
+        let saved = serde_json::to_string(&session).unwrap();
+        assert_eq!(serde_json::from_str::<Session>(&saved).unwrap(), session);
+        session.apply_defaults(&ViewSettings::default(), WorkspaceKind::Folder);
+        assert!(session.focus_mode, "the settings are about the islands only");
     }
 
     #[test]

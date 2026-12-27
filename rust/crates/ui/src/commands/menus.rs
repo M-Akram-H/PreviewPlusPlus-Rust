@@ -127,6 +127,7 @@ pub static MENUS: &[MenuGroup] = &[
     MenuGroup {
         title: "Panes",
         entries: &[
+            Do(ToggleFocusMode),
             Do(ToggleLeftIsland),
             Do(ToggleRightIsland),
             Do(ToggleTerminal(TerminalPlacement::Bottom)),

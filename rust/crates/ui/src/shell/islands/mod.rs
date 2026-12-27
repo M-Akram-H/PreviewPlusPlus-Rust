@@ -44,7 +44,10 @@ pub fn RightIsland() -> impl IntoView {
             <header class="island-header">
                 <h2 class="island-title">{title}</h2>
                 <CommandButton command=Command::ToggleRightIsland glyph=Glyph::SidebarRight title=button />
-                <WindowButtons />
+                // In Focus Mode, they come with the strip.
+                <Show when=move || !app.hides_chrome()>
+                    <WindowButtons />
+                </Show>
             </header>
             <Show when=move || has_terminal.get() fallback=|| view! { <Tools /> }>
                 <TerminalPanel />

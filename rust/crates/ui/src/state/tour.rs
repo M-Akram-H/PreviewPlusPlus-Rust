@@ -22,6 +22,8 @@ impl App {
 
     /// Moves to the practice workspace and to the first step.
     pub fn start_tour(self) {
+        // The first step is about the left island.
+        self.set_focus_mode(false);
         spawn_local(async move {
             let practice = match api::practice().await {
                 Ok(practice) => practice,

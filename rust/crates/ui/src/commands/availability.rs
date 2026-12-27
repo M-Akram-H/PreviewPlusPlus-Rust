@@ -47,6 +47,7 @@ impl Command {
             Self::Space(_) | Self::ToggleTerminal(_) | Self::DockTerminal(_) | Self::NewTerminalTab => {
                 self.is_offered(app)
             }
+            Self::ToggleFocusMode => app.may_change_focus_mode(),
             Self::SignOut => app.capabilities.with(|capabilities| capabilities.password),
             Self::QuickOpen => true,
             Self::ImportFiles | Self::ImportFolder => app.can_import(),
@@ -173,6 +174,7 @@ impl Command {
         let pane = |test: &dyn Fn(&Pane) -> bool| app.session.with(|session| session.focused().is_some_and(test));
         match self {
             Self::ToggleFullScreen => app.is_full_screen(),
+            Self::ToggleFocusMode => app.is_focus_mode(),
             Self::ToggleLeftIsland => app.is_island_open(Side::Left),
             Self::ToggleRightIsland => app.is_island_open(Side::Right),
             Self::ToggleTools => app.are_tools_visible(),

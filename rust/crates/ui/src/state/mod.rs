@@ -11,6 +11,7 @@ mod drafts;
 mod dropped;
 mod files;
 mod floating;
+mod focus_mode;
 mod fonts;
 mod frame;
 mod groups;
@@ -124,6 +125,8 @@ pub struct App {
     tab_closed: RwSignal<i64>,
     /// Its tabs.
     pub session: RwSignal<Session>,
+    /// Whether the session says so. The whole window hangs on it, and must not hear of everything else in there.
+    focus_mode: Memo<bool>,
     /// Its files.
     pub tree: RwSignal<Vec<FileNode>>,
     /// The most recent batch of files that changed on disk, by whatever program.

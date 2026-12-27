@@ -62,7 +62,7 @@ the package and opens the app from `target`.
 | `state` | what is open, and everything that changes it |
 | `api` | one function per request to the server |
 | `commands` | what menus and shortcuts do, their names and keys |
-| `shell` | the frame around the documents: window buttons, islands, tabs, panes, pills, full screen |
+| `shell` | the frame around the documents: window buttons, islands, tabs, panes, pills, full screen, Focus Mode |
 | `sidebar`, `tools` | the left and the right island |
 | `pdf`, `notes`, `book`, `picture`, `graph` | one viewer each |
 | `terminal`, `tour`, `print` | the terminal, the tour for new users, notes on paper |
@@ -105,6 +105,9 @@ Solo window with files from anywhere. Each has a session of its own, which says 
 
 - **A window** has an id in its address, and tells the server which place it shows (`server/src/windows.rs`).
   So `ppp`, links and “Reopen Closed Window” can find it, and two windows do not fight over a session.
+- **In full screen and in Focus Mode** nothing but the document has a place in the window: `App::hides_chrome` is what
+  the layout, the islands and the documents ask. Focus Mode is saved in the session, but only the first place that a
+  window shows decides. Its tabs and pills (`ui/src/shell/frame/focus.rs`) lie above the document and never resize it.
 - **After a crash or a power cut** the first window asks whether to go on. The database has a list of the windows that
   are open, and closing one takes it off. What is still there at the next start was left behind
   (`server/src/left_open.rs`, `ui/src/state/left_open.rs`). Whatever is being changed is saved after a short pause, and

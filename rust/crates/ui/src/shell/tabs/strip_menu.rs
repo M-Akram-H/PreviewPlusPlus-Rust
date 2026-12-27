@@ -31,6 +31,8 @@ pub fn StripMenu(at: PopupAt) -> impl IntoView {
                 disabled=Signal::derive(move || app.session.with(|session| session.tabs.is_empty()))
                 press=move |()| app.close(Session::close_all)
             />
+            <MenuLine />
+            <CommandItem command=Command::ToggleFocusMode />
         </Menu>
     }
 }

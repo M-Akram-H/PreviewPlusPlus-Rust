@@ -43,6 +43,7 @@ impl Command {
             Self::FindInWorkspace => Keys::ctrl_shift("f"),
             Self::FindNext => Keys::ctrl("g"),
             Self::FindPrevious => Keys::ctrl_shift("g"),
+            Self::ToggleFocusMode => Keys::alt_shift("b"),
             Self::ToggleLeftIsland => Keys::ctrl("b"),
             Self::ToggleRightIsland => Keys::ctrl_alt("b"),
             Self::ToggleTerminal(TerminalPlacement::Bottom) => Keys::ctrl("j"),

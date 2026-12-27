@@ -39,6 +39,7 @@ impl App {
         if self.workspace.get_untracked() == Some(id) || !self.may_move_on() {
             return;
         }
+        let is_unused = self.is_unused();
         self.leave_place();
         self.workspace.set(Some(id));
 
@@ -51,7 +52,7 @@ impl App {
         match session {
             Ok(session) => {
                 self.saved_session.set_value(Some(session.clone()));
-                self.session.set(session);
+                self.session.set(if is_unused { session } else { self.keeping_focus_mode(session) });
             }
             Err(error) => self.report(error),
         }
@@ -65,7 +66,7 @@ impl App {
     pub(super) fn leave_place(self) {
         self.save_session_now();
         self.saved_session.set_value(None);
-        self.session.set(Session::default());
+        self.session.set(self.keeping_focus_mode(Session::default()));
         self.tree.set(Vec::new());
         self.draft.set(None);
         self.chosen.set(Chosen::default());

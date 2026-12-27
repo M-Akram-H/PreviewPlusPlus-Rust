@@ -1,5 +1,7 @@
 //! The frame around the page: full screen, and in the desktop app the buttons that the system
 //! would otherwise draw (Swift: WindowChromeConfigurator.swift).
+//!
+//! In full screen and in Focus Mode, there is nothing around the document. `focus_mode.rs` is about the latter.
 
 use super::App;
 use crate::browser;
@@ -46,14 +48,19 @@ impl App {
         }
     }
 
-    /// Entering or leaving full screen begins without islands above the document.
+    /// Whether nothing but the document has a place in the window.
+    pub fn hides_chrome(self) -> bool {
+        self.is_full_screen() || self.is_focus_mode()
+    }
+
+    /// Entering or leaving full screen or Focus Mode begins without islands above the document.
     pub(super) fn keep_islands_down(self) {
-        Effect::new(move |known: Option<bool>| {
-            let is_full = self.is_full_screen();
-            if known.is_some_and(|known| known != is_full) {
+        Effect::new(move |known: Option<(bool, bool)>| {
+            let now = (self.is_full_screen(), self.is_focus_mode());
+            if known.is_some_and(|known| known != now) {
                 self.islands.hide();
             }
-            is_full
+            now
         });
     }
 }

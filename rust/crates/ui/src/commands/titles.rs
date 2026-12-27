@@ -40,6 +40,7 @@ impl Command {
             Self::FindInWorkspace => "Find in Workspace…",
             Self::FindNext => "Find Next",
             Self::FindPrevious => "Find Previous",
+            Self::ToggleFocusMode => "Focus Mode",
             Self::ToggleLeftIsland => "Toggle Folder Pane",
             Self::ToggleRightIsland => "Toggle Right Island",
             Self::ToggleTools => "Annotation Tools",

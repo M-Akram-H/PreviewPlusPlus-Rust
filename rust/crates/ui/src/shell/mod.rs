@@ -5,7 +5,7 @@
 //! * `islands` are the panels at both sides, `tabs` the strip on top, `pills` float over the document.
 //! * `workspaces` is the pill with the workspace's name and the switcher below it.
 //! * `floating` is the other kind of window, with one document and nothing else.
-//! * `frame` stands in for the frame of the window, and for all of this in full screen.
+//! * `frame` stands in for the frame of the window, and for all of this in full screen and in Focus Mode.
 //! * `main_menu` holds what a Mac shows in its menu bar.
 
 mod floating;
@@ -33,7 +33,7 @@ use crate::{
     widgets::HoverLabels,
 };
 use floating::FloatingWindow;
-use frame::{FullScreenBar, UpperEdge, use_handle};
+use frame::{FocusBar, FullScreenBar, UpperEdge, use_handle};
 use islands::{LeftIsland, RightIsland};
 use leptos::{html, prelude::*};
 use model::{app::APP_NAME, terminal::TerminalPlacement, workspace::WorkspaceColor};
@@ -91,10 +91,14 @@ fn Window() -> impl IntoView {
     provide_tab_drag();
     use_handle();
     let is_full = Memo::new(move |_| app.is_full_screen());
+    let is_focused = Memo::new(move |_| app.is_focus_mode() && !is_full.get());
+    let is_bare = Memo::new(move |_| app.hides_chrome());
     view! {
         <div
             class="window"
+            class:bare=is_bare
             class:full=is_full
+            class:focused=is_focused
             class:phone=move || app.is_phone()
             on:dragover=move |event| app.accept_files(&event)
             on:drop=move |event| app.open_dropped(&event)
@@ -102,14 +106,14 @@ fn Window() -> impl IntoView {
             <LeftIsland />
             <div class="center">
                 <main class="middle">
-                    <Show when=move || !is_full.get()>
+                    <Show when=move || !is_bare.get()>
                         <TabBar />
                     </Show>
                     <div class="content" node_ref=content>
                         <Show when=move || is_empty.get()>
                             <Welcome />
                         </Show>
-                        <Show when=move || !is_empty.get() && !is_full.get()>
+                        <Show when=move || !is_empty.get() && !is_bare.get()>
                             <Pills />
                         </Show>
                         <Tabs />
@@ -122,6 +126,9 @@ fn Window() -> impl IntoView {
             <DropHint placement=TerminalPlacement::Right />
             <Show when=move || is_full.get()>
                 <FullScreenBar />
+            </Show>
+            <Show when=move || is_focused.get()>
+                <FocusBar />
             </Show>
         </div>
         <DragChip />

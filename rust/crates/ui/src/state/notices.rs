@@ -22,6 +22,11 @@ impl App {
         self.show(text.into(), false);
     }
 
+    /// For what takes longer to read.
+    pub(super) fn tell_for(self, text: String, duration: Duration) {
+        self.show_for(text, false, duration);
+    }
+
     pub fn fail(self, text: impl Into<String>) {
         self.show(text.into(), true);
     }
@@ -41,9 +46,13 @@ impl App {
 
     /// Returns what it takes to dismiss it early.
     pub(super) fn show(self, text: String, is_error: bool) -> Uuid {
+        self.show_for(text, is_error, if is_error { PROBLEM_SHOWN_FOR } else { SHOWN_FOR })
+    }
+
+    fn show_for(self, text: String, is_error: bool, duration: Duration) -> Uuid {
         let id = Uuid::new_v4();
         self.notice.set(Some(Notice { id, text, is_error }));
-        set_timeout(move || self.dismiss(id), if is_error { PROBLEM_SHOWN_FOR } else { SHOWN_FOR });
+        set_timeout(move || self.dismiss(id), duration);
         id
     }
 }

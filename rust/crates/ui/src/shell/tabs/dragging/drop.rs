@@ -41,7 +41,9 @@ impl TabDrag {
         let is_member = self.is_in_split(pane);
         let was_held = self.held.with_untracked(Option::is_some);
         let is_over = canvas().is_some_and(|area| {
-            (area.left()..=area.right()).contains(&x) && (area.top() + MARGIN..=area.bottom()).contains(&y)
+            // In Focus Mode, the documents reach up under the strip.
+            let top = area.top().max(self.strip_bottom()) + MARGIN;
+            (area.left()..=area.right()).contains(&x) && (top..=area.bottom()).contains(&y)
         });
         if !is_over {
             self.leave_documents(pane);
@@ -75,6 +77,10 @@ impl TabDrag {
                 self.app.session.update(|session| session.show(pane));
             }
         }
+    }
+
+    fn strip_bottom(self) -> f64 {
+        self.strip.get_untracked().map_or(0.0, |strip| strip.get_bounding_client_rect().bottom())
     }
 
     fn is_in_split(self, pane: Uuid) -> bool {

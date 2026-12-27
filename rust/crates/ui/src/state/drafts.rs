@@ -1,6 +1,6 @@
 //! Names that are typed right in the file tree: of new files and folders, and of renamed ones.
 
-use super::{App, Side};
+use super::App;
 use leptos::prelude::*;
 use model::{
     file::{FileOperation, below, file_name, parent_of},
@@ -55,7 +55,7 @@ impl App {
 
     /// Opens a folder in the file tree, and all folders around it.
     pub(super) fn show_folder(self, folder: &str) {
-        self.open_island(Side::Left, true);
+        self.show_left_island();
         let pod = untrack(|| self.current_workspace())
             .and_then(|place| place.pods.into_iter().find(|pod| below(folder, &pod.folder).is_some()));
         self.session.update(|session| {

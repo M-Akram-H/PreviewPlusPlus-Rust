@@ -97,10 +97,10 @@ pub struct Viewer {
     pub(super) goal: StoredValue<Option<(usize, usize)>>,
 }
 
-/// A page that floats or is in full screen uses the whole window. Its controls only show while
+/// A page that floats, or has nothing around it, uses the whole window. Its controls only show while
 /// the pointer is there.
 fn start_of_pages(app: App) -> f64 {
-    if app.is_floating() || app.is_full_screen() { 0.0 } else { BELOW_PILLS }
+    if app.is_floating() || app.hides_chrome() { 0.0 } else { BELOW_PILLS }
 }
 
 impl Viewer {

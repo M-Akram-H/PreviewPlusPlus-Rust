@@ -71,6 +71,8 @@ pub enum Command {
     FindNext,
     FindPrevious,
     // Panes
+    /// Hides everything but the document.
+    ToggleFocusMode,
     ToggleLeftIsland,
     ToggleRightIsland,
     /// Shows the tools in the right island, or closes it when they are there.

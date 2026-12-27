@@ -11,7 +11,7 @@ to look before calling something finished, and to tick off what gets done.
 - **Missing**: there is nothing yet.
 
 The Swift files named here are in the repository of the macOS app. The last look at it was on 27 December
-2026, at commit [`da7afe3`](https://github.com/CptChangotra/PreviewPlusPlus/commit/da7afe3).
+2026, at commit [`488a01d`](https://github.com/CptChangotra/PreviewPlusPlus/commit/488a01d).
 
 ## The window
 
@@ -32,6 +32,7 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Ask | `AskButton`, `+Ask` | `ask` | Works |
 | Welcome screen | `WorkspaceWindowView+Startup` | `shell/welcome` | Works, with recent files, books and the countdown |
 | Bar and islands in full screen | `WorkspaceWindowView+FullScreen` | `shell/frame/full_screen` | Works |
+| Focus Mode | `FocusBarView`, `setFocusMode` | `shell/frame/focus`, `state/focus_mode` | Works |
 | Several windows, windows without a workspace | `AppCoordinator+Windows` | `state/window`, `desktop/window` | Works |
 | Tab groups | `NewGroupSheet`, `WorkspaceStore+Groups` | `state/groups`, `shell/workspaces` | Works |
 | Terminal | `PreviewTerminal`, `TerminalPanelView` | `terminal` | Works, in the desktop app only |
@@ -135,6 +136,9 @@ Everywhere:
   line that shows where it will arrive is left out, and on Wayland the system chooses the place of a new window.
 - A file from elsewhere whose tab moves into the window of a workspace is put on the workspace's list.
 - In full screen the bar opens at the very top, because there is no menu bar above it.
+- Focus Mode is Alt+Shift+B. Everything around the document goes and comes at once, as islands do here, because a
+  document that follows a gliding edge would be laid out anew for every picture of it. A tap on the upper edge opens the
+  strip on a touch screen. A workspace that the countdown opens begins in the mode it was left in.
 - The window has the buttons of other windows on GNOME, on the right: minimize, maximize and close. Full
   screen is F11 and in the View menu.
 - The window can be moved by every empty spot at its upper edge, and some of it stays empty however many

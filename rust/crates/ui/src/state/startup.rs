@@ -29,6 +29,7 @@ impl App {
         let settings = RwSignal::new(Default::default());
         let system_is_dark = browser::prefers_dark();
         let (window, start) = window::from_address();
+        let session = RwSignal::new(Session::default());
         let app = Self {
             window,
             start,
@@ -45,7 +46,8 @@ impl App {
             recents: RwSignal::new(Vec::new()),
             closed_window: RwSignal::new(None),
             tab_closed: RwSignal::new(0),
-            session: RwSignal::new(Default::default()),
+            session,
+            focus_mode: Memo::new(move |_| session.with(|session| session.focus_mode)),
             tree: RwSignal::new(Vec::new()),
             changed: RwSignal::new(Vec::new()),
             draft: RwSignal::new(None),

@@ -67,6 +67,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 
 %changelog
 * Sun Dec 27 2026 Preview++ contributors - 0.6.0-1
+- Adds Focus Mode, which hides everything but the document
 - Adds Pods: folders outside a workspace that it can search and link into
 - Lists the highlights and notes of a whole workspace, with a search
 - Moves tabs between windows, with unsaved words and everything that can be undone

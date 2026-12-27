@@ -7,7 +7,7 @@ mod strip_menu;
 mod tab;
 
 pub use adders::TabAdders;
-pub use dragging::{DropPreview, provide_tab_drag};
+pub use dragging::{DropPreview, provide_tab_drag, use_tab_drag};
 pub use menu::TabMenu;
 
 use super::{frame::WindowButtons, main_menu::MainMenu, workspaces::WorkspacePill};
@@ -17,7 +17,6 @@ use crate::{
     state::{Side, use_app},
     widgets::{Glyph, PopupAt},
 };
-use dragging::use_tab_drag;
 use leptos::{ev, html, prelude::*};
 use model::session::SidebarPanel;
 use strip_menu::StripMenu;
@@ -30,8 +29,9 @@ pub fn TabBar() -> impl IntoView {
     let drag = use_tab_drag();
     let tabs = Memo::new(move |_| drag.tabs());
     let arrival = Memo::new(move |_| drag.arrival_line());
-    let is_left_open = Memo::new(move |_| app.is_island_open(Side::Left));
-    let is_right_open = Memo::new(move |_| app.is_island_open(Side::Right));
+    // In Focus Mode, islands lie below the strip and have no room in the window, so everything stays in here.
+    let is_left_open = Memo::new(move |_| app.is_island_in_layout(Side::Left));
+    let is_right_open = Memo::new(move |_| app.is_island_in_layout(Side::Right));
     let overflows = use_overflow(drag.strip, tabs);
     let has_list = move || app.settings.with(|settings| settings.views.is_visible(SidebarPanel::Tabs));
     let wheel = move |event: ev::WheelEvent| {

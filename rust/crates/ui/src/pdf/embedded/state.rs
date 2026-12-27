@@ -70,7 +70,7 @@ pub struct Remembered {
 
 impl Embedded {
     pub fn new(app: App, project: Project, path: String, first: usize, before: Option<Remembered>) -> Self {
-        let start = Anchor { page: first, fraction: 0.0 };
+        let start = Anchor::start_of(first);
         let before = before.unwrap_or(Remembered {
             anchor: start,
             zoom: None,
@@ -247,7 +247,7 @@ impl Embedded {
     }
 
     fn go_to(self, page: usize) {
-        self.anchor.set_value(Anchor { page, fraction: 0.0 });
+        self.anchor.set_value(Anchor::start_of(page));
         let top = self.layout.with_untracked(|layout| layout.top_of(page));
         self.stage.go_to((self.stage.place().0, top));
         self.moved();

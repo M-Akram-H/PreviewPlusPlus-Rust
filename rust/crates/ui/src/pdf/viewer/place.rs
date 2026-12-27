@@ -124,7 +124,7 @@ impl Viewer {
 
     pub fn show_page(self, page: usize) {
         let page = page.min(self.last_page());
-        self.anchor.set_value(Anchor { page, fraction: 0.0 });
+        self.anchor.set_value(Anchor::start_of(page));
         self.app.update_view(self.pane, |view| view.page = page);
         request_animation_frame(move || {
             if let Some(top) = self.layout.try_with_untracked(|layout| layout.top_of(page)) {

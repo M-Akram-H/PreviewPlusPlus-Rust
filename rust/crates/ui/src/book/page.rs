@@ -142,7 +142,7 @@ impl BookDocument {
     /// What the page is to look like now.
     fn setup(self, target: Option<Target>) -> Setup {
         let (look, zoom) = (self.shown_look(), self.factor());
-        let inset = match (self.app.is_floating(), self.app.is_full_screen()) {
+        let inset = match (self.app.is_floating(), self.app.hides_chrome()) {
             (true, _) => FLOATING_BAR,
             (_, true) => 0.0,
             _ => PILLS,

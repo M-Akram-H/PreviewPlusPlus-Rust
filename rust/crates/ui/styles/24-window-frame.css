@@ -87,28 +87,90 @@
   display: grid;
 }
 
-/* Nothing but the document. */
-.window.full {
+/* Nothing but the document, in full screen and in Focus Mode. `--bar` is how far the bar reaches down that comes from
+   the top. */
+.window.bare {
   --pills-height: 0px;
 
   padding: 0;
 }
 
-.window.full .middle {
+.window.full {
+  --bar: var(--header);
+}
+
+.window.focused {
+  --bar: calc(var(--gap) + var(--header) + var(--focus-pills));
+  --focus-pills: 40px;
+}
+
+.window.bare .middle {
   border: 0;
   border-radius: 0;
 }
 
-.window.full .bottom-terminal {
+.window.bare .bottom-terminal {
   margin: 0 var(--gap) var(--gap);
 }
 
-.window.full .edge {
-  top: var(--header);
+.window.bare .edge {
+  top: var(--bar);
 }
 
-.window.full .box-panel {
-  top: calc(var(--header) + 12px);
+.window.bare .box-panel {
+  top: calc(var(--bar) + 12px);
+  max-height: calc(100% - var(--bar) - 60px);
+}
+
+/* What floats at the top of a document stays clear of where the pointer calls the strip, or going there would cover it.
+   `focus.rs` knows the same number. */
+.window.focused {
+  --clear: 27px;
+}
+
+.window.focused .floating-bar {
+  top: var(--clear);
+}
+
+.window.focused .parked-panes {
+  top: calc(var(--clear) + 10px);
+}
+
+.window.focused .graph-controls {
+  top: calc(var(--clear) + 8px);
+}
+
+.window.focused .library {
+  --pills-height: var(--clear);
+}
+
+/* The strip and the pills in Focus Mode, where they are in any other window. */
+.focus-bar {
+  --pills-height: var(--focus-pills);
+
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.focus-strip {
+  padding: var(--gap) var(--gap) 0;
+  pointer-events: auto;
+}
+
+.focus-strip .tab-bar {
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-bottom: 0;
+  border-radius: var(--island-radius) var(--island-radius) 0 0;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 22%);
+}
+
+.focus-pills {
+  position: relative;
+  height: var(--focus-pills);
+  margin-inline: var(--gap);
 }
 
 .full-screen-navigation {
@@ -152,7 +214,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .full-screen-navigation {
+  :is(.full-screen-navigation, .focus-bar) {
     animation: bar-arrives 0.22s ease-in-out;
   }
 

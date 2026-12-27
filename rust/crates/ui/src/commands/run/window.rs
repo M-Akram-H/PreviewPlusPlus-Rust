@@ -3,7 +3,7 @@
 use super::super::Command;
 use crate::{
     api,
-    state::{App, Overlay, Screen, Side},
+    state::{App, Overlay, Screen},
 };
 use leptos::{prelude::*, task::spawn_local};
 use model::{
@@ -46,6 +46,7 @@ impl Command {
                 None => app.close_window(),
             },
             Self::ToggleFullScreen => app.toggle_full_screen(),
+            Self::ToggleFocusMode => app.set_focus_mode(!untrack(|| app.is_focus_mode())),
             Self::ToggleLeftIsland => app.toggle_left_island(),
             Self::ToggleRightIsland => app.toggle_right_island(),
             Self::ToggleTools => app.toggle_tools(),
@@ -55,7 +56,7 @@ impl Command {
             Self::PictureInPicture => app.toggle_floating_focused(),
             Self::Thumbnails => app.toggle_thumbnails(),
             Self::Space(space) => {
-                app.open_island(Side::Left, true);
+                app.show_left_island();
                 session(&|session| session.sidebar.panel = space);
             }
             Self::Ask(site) => {

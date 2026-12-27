@@ -1,8 +1,8 @@
 //! The panels at both sides (Swift: WorkspaceSessionController+Sidebar.swift, SideIslandOverlay).
 //!
 //! Switched on, an island is part of the window's layout. Otherwise it lies above the document
-//! while the pointer is at its edge. In full screen nothing but the document has a place in the
-//! layout, so an island that is switched on there stays above it as well.
+//! while the pointer is at its edge. In full screen and in Focus Mode nothing but the document has a
+//! place in the layout, so an island that is switched on there stays above it as well.
 
 use super::App;
 use leptos::prelude::*;
@@ -64,7 +64,7 @@ impl Islands {
 impl App {
     /// Whether the island takes room beside the documents.
     pub fn is_island_in_layout(self, side: Side) -> bool {
-        !self.is_full_screen() && self.is_switched_on(side)
+        !self.hides_chrome() && self.is_switched_on(side)
     }
 
     /// Whether the island lies above the document right now.
@@ -87,9 +87,9 @@ impl App {
         SidebarState::fitting(chosen, self.window_size.get().0)
     }
 
-    /// Whether the user has opened the island. Hovering at its edge counts only in full screen.
+    /// Whether the user has opened the island. Hovering at its edge counts only where no island has a place.
     pub fn is_island_open(self, side: Side) -> bool {
-        if self.is_full_screen() { self.is_island_above(side) } else { self.is_switched_on(side) }
+        if self.hides_chrome() { self.is_island_above(side) } else { self.is_switched_on(side) }
     }
 
     fn is_switched_on(self, side: Side) -> bool {
@@ -100,9 +100,9 @@ impl App {
     }
 
     pub fn open_island(self, side: Side, is_open: bool) {
-        let is_full = untrack(|| self.is_full_screen());
-        self.islands.above(side).set(if is_full && is_open { Above::Pinned } else { Above::Hidden });
-        if is_full || untrack(|| self.is_switched_on(side)) == is_open {
+        let hides_chrome = untrack(|| self.hides_chrome());
+        self.islands.above(side).set(if hides_chrome && is_open { Above::Pinned } else { Above::Hidden });
+        if hides_chrome || untrack(|| self.is_switched_on(side)) == is_open {
             return;
         }
         self.session.update(|session| match side {
@@ -113,6 +113,14 @@ impl App {
 
     pub fn toggle_left_island(self) {
         self.open_island(Side::Left, !untrack(|| self.is_island_open(Side::Left)));
+    }
+
+    /// Something in the left island is to be seen. Pinning it where the pointer has called it already would leave it
+    /// stuck there.
+    pub fn show_left_island(self) {
+        if !untrack(|| self.hides_chrome() && self.is_island_above(Side::Left)) {
+            self.open_island(Side::Left, true);
+        }
     }
 
     /// The pointer comes to the edge of an island, or leaves the island.

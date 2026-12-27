@@ -1,4 +1,4 @@
-Pods, all your highlights in one list, tabs that move between windows, and links that follow your files.
+Focus Mode, Pods, all your highlights in one list, tabs that move between windows, and links that follow your files.
 
 ## Install or update
 
@@ -29,6 +29,7 @@ All of them are for Intel and AMD computers (x86-64). `SHA256SUMS` contains thei
 
 All of this comes from the [macOS app](https://github.com/CptChangotra/PreviewPlusPlus), which this version has caught up with.
 
+- **Focus Mode.** Press `Alt+Shift+B` to hide everything but the document. Point at the top edge for your tabs and controls, and at the sides for the file list and the tools. The same keys bring everything back.
 - **Pods.** Add a folder from outside a workspace, such as your book library. You can then search it, open its files and link to them. The app never renames, moves or deletes anything in there. The button is at the top of the file list.
 - **All your highlights in one list.** Press `Alt+3` and choose **Workspace**: the highlights and notes from every PDF and EPUB, with a search. Copy them with links back to the source.
 - **Move tabs between windows.** Drag a tab onto another window, or pull it out into its own. Unsaved words and everything you can undo go with it. It is also in the tab's right-click menu under **Move to Window**.

@@ -86,6 +86,7 @@ and about building from source, is in [rust/README.md](rust/README.md).
 ### Workspace
 - **Solo windows or workspaces**: Open one file on its own, or keep each course in a numbered workspace with groups.
 - **Split panes**: Drag a tab to the side of a document, or press `Ctrl+\`.
+- **Focus Mode (`Alt+Shift+B`)**: Hides everything but the document. Point at the top edge for your tabs and controls.
 - **Move tabs between windows**: Drag a tab onto another window, or pull it out into its own. Unsaved edits and undo history go with it. Also in the tab's right-click menu under **Move to Window**.
 - **Find anything**: Quick Open (`Ctrl+T`), search inside every file (`Ctrl+Shift+F`), hold `Ctrl` over a file to preview it.
 - **Pods**: Add a folder from outside a workspace, such as your book library, to search it and link to its files.
