@@ -154,9 +154,8 @@ impl TabDrag {
     }
 
     fn scroll_at_ends(self) {
-        let Some(strip) = self.strip.get_untracked().filter(|_| self.held.with_untracked(Option::is_none)) else {
-            return;
-        };
+        let is_away = self.held.with_untracked(Option::is_some) || untrack(|| self.is_outside());
+        let Some(strip) = self.strip.get_untracked().filter(|_| !is_away) else { return };
         let Some(x) = self.grip.with_value(|grip| grip.as_ref().map(|grip| grip.x)) else { return };
         let bounds = strip.get_bounding_client_rect();
         let (left, right) = (bounds.left() + SCROLL_EDGE - x, x - bounds.right() + SCROLL_EDGE);

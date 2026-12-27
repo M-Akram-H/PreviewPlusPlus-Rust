@@ -83,7 +83,7 @@ impl App {
     }
 
     /// Gives a note the time to be saved, and says how it is then.
-    async fn saved(self, pane: Uuid) -> Option<Status> {
+    pub(super) async fn saved(self, pane: Uuid) -> Option<Status> {
         if let Some(OpenDocument::Note(note)) = untrack(|| self.document(pane))
             && note.document.status.get_untracked() == Status::Unsaved
         {
@@ -103,7 +103,7 @@ impl App {
     }
 
     /// `None` for everything but notes.
-    fn status_of(self, pane: Uuid) -> Option<Status> {
+    pub(super) fn status_of(self, pane: Uuid) -> Option<Status> {
         match untrack(|| self.document(pane))? {
             OpenDocument::Note(note) => Some(note.document.status.get_untracked()),
             _ => None,

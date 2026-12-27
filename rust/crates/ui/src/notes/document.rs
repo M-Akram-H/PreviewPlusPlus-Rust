@@ -12,6 +12,7 @@ use model::{
     document::{DocumentKind, FileVersion},
     file::{SaveText, file_name},
     markdown::{RenderRequest, RenderedNote},
+    moving::Luggage,
     session::MarkdownMode,
 };
 use rtf::Runs;
@@ -47,6 +48,8 @@ pub struct NoteDocument {
     /// What was there before that, if it can be undone.
     before: StoredValue<Option<(String, Runs)>>,
     pub status: RwSignal<Status>,
+    /// What it takes along from another window.
+    pub(super) luggage: StoredValue<Option<Luggage>>,
     /// The path that the app keeps a stuck text for, if it does.
     pub(super) kept_for: StoredValue<Option<String>>,
     pub(super) keep_pause: Debounce,
@@ -109,6 +112,7 @@ impl NoteDocument {
             replaced: RwSignal::new(0),
             before: StoredValue::new(None),
             status: RwSignal::new(Status::Loading),
+            luggage: StoredValue::new(app.take_luggage(pane)),
             kept_for: StoredValue::new(None),
             keep_pause: Debounce::saving(500),
             rendered: RwSignal::new(RenderedNote::default()),

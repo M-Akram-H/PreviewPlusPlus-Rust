@@ -7,7 +7,7 @@ use crate::{App, error::Result};
 use model::{
     event::ServerEvent,
     window::ClosedWindow,
-    workspace::{Workspace, WorkspaceKind},
+    workspace::{SOLO, Workspace, WorkspaceKind},
 };
 use std::{
     collections::HashMap,
@@ -32,6 +32,8 @@ struct Window {
     connections: usize,
     /// Higher than that of all windows that were in front earlier.
     used: u64,
+    /// Higher than that of all windows that were opened earlier.
+    opened: u64,
 }
 
 impl Windows {
@@ -63,14 +65,27 @@ impl Windows {
         self.open().get(&window).is_some_and(|window| window.connections > 0)
     }
 
+    /// The windows that are there and what they show, the oldest first.
+    pub fn by_age(&self) -> Vec<(Uuid, Option<Uuid>)> {
+        let open = self.open();
+        let mut all: Vec<_> = open.iter().filter(|(_, window)| window.connections > 0).collect();
+        all.sort_by_key(|(_, window)| window.opened);
+        all.into_iter().map(|(id, window)| (*id, window.place)).collect()
+    }
+
     /// Writes down what a window shows, and returns what it was before.
     fn show(&self, id: Uuid, place: Option<Uuid>, is_free: bool) -> Option<Uuid> {
         let mut open = self.open();
         let used = open.values().map(|window| window.used).max().unwrap_or_default() + 1;
-        let window = open.entry(id).or_default();
+        let window = known(&mut open, id);
         (window.used, window.is_free) = (used, is_free);
         std::mem::replace(&mut window.place, place)
     }
+}
+
+fn known(open: &mut HashMap<Uuid, Window>, id: Uuid) -> &mut Window {
+    let opened = open.values().map(|window| window.opened).max().unwrap_or_default() + 1;
+    open.entry(id).or_insert_with(|| Window { opened, ..Default::default() })
 }
 
 /// Seconds since 1970.
@@ -86,7 +101,7 @@ pub struct Connection {
 
 impl Connection {
     pub fn new(app: Arc<App>, window: Uuid) -> Self {
-        app.windows.open().entry(window).or_default().connections += 1;
+        known(&mut app.windows.open(), window).connections += 1;
         Self { app, window }
     }
 }
@@ -199,6 +214,16 @@ impl App {
     pub(crate) fn title(&self, workspace: &Workspace) -> Result<String> {
         let parent = workspace.parent.map(|parent| self.store.workspace(parent)).transpose()?.flatten();
         Ok(workspace.header_title(parent.as_ref().map(|parent| parent.name.as_str())))
+    }
+
+    /// What tells a window from the others.
+    pub(crate) fn window_title(&self, place: Option<Uuid>) -> Result<String> {
+        let Some(workspace) = place.map(|place| self.store.workspace(place)).transpose()?.flatten() else {
+            return Ok(SOLO.to_owned());
+        };
+        let parent = workspace.parent.map(|parent| self.store.workspace(parent)).transpose()?.flatten();
+        let session = self.store.session(workspace.id)?.unwrap_or_default();
+        Ok(workspace.window_title(parent.as_ref().map(|parent| parent.name.as_str()), session.active()))
     }
 
     /// Takes a workspace, group or Solo window off every list.

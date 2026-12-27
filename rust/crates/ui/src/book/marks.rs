@@ -2,15 +2,16 @@
 
 use super::{BookDocument, document::Goal, script::Passage};
 use crate::{pdf::Tool, widgets::Glyph};
-use leptos::{prelude::*, task::spawn_local};
+use leptos::prelude::*;
 use model::{
     book::{BookMark, MarkKind},
     pdf::{InkColor, MarkupStyle},
 };
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// What happened to one mark: how it was before, and how it is now.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Step {
     before: Option<BookMark>,
     after: Option<BookMark>,
@@ -31,7 +32,7 @@ impl Step {
 }
 
 /// The steps that can be taken back, and those that were.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -112,7 +113,7 @@ impl BookDocument {
     pub(super) fn save_note(self, id: Uuid, note: Option<String>) {
         let Some(mark) = self.find_mark(id) else { return };
         let path = self.path.get_untracked();
-        spawn_local(async move {
+        self.send(async move {
             // Closing the card saves it again, and says so if that does not work.
             let _ = self.project.save_book_mark(&path, &BookMark { note, ..mark }).await;
         });
@@ -170,7 +171,7 @@ impl BookDocument {
     fn show_step(self, step: &Step) {
         self.marks.update(|marks| step.apply(marks));
         let (path, step) = (self.path.get_untracked(), step.clone());
-        spawn_local(async move {
+        self.send(async move {
             let (saved, warning) = match (&step.after, &step.before) {
                 (Some(mark), _) => (
                     self.project.save_book_mark(&path, mark).await,

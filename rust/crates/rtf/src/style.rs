@@ -1,10 +1,11 @@
 //! What letters and paragraphs can look like.
 
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// Of letters. Every letter also knows its paragraph, so that taking letters away or putting them
 /// somewhere else does the right thing with both.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Style {
     /// The name of a family, without "Bold" or "Italic".
     pub font: Arc<str>,
@@ -50,10 +51,10 @@ impl Default for Style {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Color(pub u8, pub u8, pub u8);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Shift {
     #[default]
     None,
@@ -62,7 +63,7 @@ pub enum Shift {
 }
 
 /// Lengths are in twentieths of a point.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Paragraph {
     pub align: Align,
     /// The space beside all lines, and what the first one has on top of that.
@@ -76,7 +77,7 @@ pub struct Paragraph {
     pub tabs: Vec<i32>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Align {
     #[default]
     Left,
@@ -85,7 +86,7 @@ pub enum Align {
     Justified,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineHeight {
     #[default]
     Normal,

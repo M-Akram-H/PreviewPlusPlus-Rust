@@ -4,7 +4,7 @@ use super::{
     document::{BookDocument, Goal},
     script::Target,
 };
-use leptos::{prelude::*, task::spawn_local};
+use leptos::prelude::*;
 use model::{
     book::{BookMemory, BookSpot, BookState},
     recent::BookPlace,
@@ -61,12 +61,13 @@ impl BookDocument {
     }
 
     pub(super) fn save(self) {
+        self.save_pause.cancel();
         let state = BookState { look: self.own_look.get_untracked(), ..self.state.get_value() };
         if self.place.get_untracked() != state.place {
             self.place.set(state.place);
         }
         let path = self.path.get_untracked();
-        spawn_local(async move {
+        self.send(async move {
             // The place in a book is not worth a message.
             let _ = self.project.save_book_state(&path, &state).await;
         });

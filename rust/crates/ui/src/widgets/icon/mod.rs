@@ -133,6 +133,7 @@ pub enum Glyph {
     Wand,
     Warning,
     WidthArrows,
+    WindowMove,
     WindowPlus,
     ZoomIn,
     ZoomOut,

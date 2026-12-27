@@ -23,7 +23,7 @@ impl Location {
 }
 
 /// Bounded, and never leaves its pane.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {
     current: Option<Location>,
     back: Vec<Location>,
@@ -87,11 +87,22 @@ impl History {
 
     /// Follows a file or folder that has got another name.
     pub fn renamed(&mut self, from: &str, to: &str) {
-        for location in self.back.iter_mut().chain(&mut self.forward).chain(&mut self.current) {
+        for location in self.locations() {
             if let Some(rest) = below(&location.path, from) {
                 location.path = format!("{to}{rest}");
             }
         }
+    }
+
+    /// Follows its pane to a place that has other names for the files.
+    #[must_use]
+    pub fn with_names(mut self, name: impl Fn(&str) -> String) -> Self {
+        self.locations().for_each(|location| location.path = name(&location.path));
+        self
+    }
+
+    fn locations(&mut self) -> impl Iterator<Item = &mut Location> {
+        self.back.iter_mut().chain(&mut self.forward).chain(&mut self.current)
     }
 }
 
@@ -140,5 +151,14 @@ mod tests {
         history.visit(Location::new("b.md", 0));
         history.renamed("a.pdf", "c.pdf");
         assert_eq!(history.go_back(), Some(Location::new("c.pdf", 4)));
+    }
+
+    #[test]
+    fn goes_along_to_another_place() {
+        let mut history = History::starting_at(at(4));
+        history.visit(Location::new("b.md", 0));
+        let mut history = history.with_names(|path| format!("/study/{path}"));
+        assert_eq!(history.current(), Some(&Location::new("/study/b.md", 0)));
+        assert_eq!(history.go_back(), Some(Location::new("/study/a.pdf", 4)));
     }
 }

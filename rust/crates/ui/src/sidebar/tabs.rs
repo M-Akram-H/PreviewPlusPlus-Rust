@@ -11,6 +11,7 @@ use crate::{
 use leptos::{ev, html, prelude::*};
 use model::{
     file::{file_name, file_stem, parent_of},
+    moving::TabWish,
     session::{Pane, Tab},
 };
 use uuid::Uuid;
@@ -99,13 +100,27 @@ fn TabRow(index: usize, tab: Tab, dragged: RwSignal<Option<Uuid>>) -> impl IntoV
     let menu = PopupAt::new(None);
     let target = RwSignal::new(Some(pane.id));
     let title = StoredValue::new(pane.title().to_owned());
+    let (moving, is_file) = (pane.id, pane.is_file());
     let drag_over = move |event: ev::DragEvent| {
         if let Some(moving) = dragged.get_untracked() {
             event.prevent_default();
             if moving != id {
                 app.session.update(|session| session.move_tab(moving, id));
             }
+        } else if browser::carries_tab(&event) {
+            // It comes from the list of another window.
+            event.prevent_default();
+            event.stop_propagation();
         }
+    };
+    let drop = move |event: ev::DragEvent| {
+        let Some((from, pane)) = browser::carried_tab(&event).filter(|_| dragged.get_untracked().is_none()) else {
+            return;
+        };
+        event.prevent_default();
+        event.stop_propagation();
+        let index = index + usize::from(browser::is_in_lower_half(&event));
+        app.wish_for_tab(TabWish { from, pane, by: app.window, index });
     };
     view! {
         <div
@@ -115,10 +130,14 @@ fn TabRow(index: usize, tab: Tab, dragged: RwSignal<Option<Uuid>>) -> impl IntoV
             draggable="true"
             on:dragstart=move |event| {
                 browser::carry(&event, &title.get_value());
+                if is_file {
+                    browser::carry_tab(&event, app.window, moving);
+                }
                 dragged.set(Some(id));
             }
             on:dragend=move |_| dragged.set(None)
             on:dragover=drag_over
+            on:drop=drop
             on:auxclick=move |event| if event.button() == 1 { close() }
             on:contextmenu=move |event| {
                 event.prevent_default();

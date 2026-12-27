@@ -1,5 +1,6 @@
 //! What the browser offers, in a form that is pleasant to use from Rust.
 
+mod carrying;
 mod clipboard;
 mod crash;
 mod dom;
@@ -15,6 +16,7 @@ mod sound;
 mod timing;
 mod window;
 
+pub use carrying::*;
 pub use clipboard::*;
 pub use crash::report_crashes;
 pub use dom::*;

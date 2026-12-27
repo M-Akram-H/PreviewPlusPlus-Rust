@@ -3,6 +3,7 @@
 mod fit;
 mod history;
 mod lost;
+mod moving;
 mod splits;
 mod strip;
 mod tabs;
@@ -11,6 +12,7 @@ mod zoom;
 pub use fit::{MIN_PANE_WIDTH, fitting_panes, room_for_panes};
 pub use history::{History, Location};
 pub use lost::LostTab;
+pub use moving::{arrival_index, is_pulled_out};
 pub use strip::{Slot, drop_side, next_place, slots};
 pub use zoom::Zoom;
 

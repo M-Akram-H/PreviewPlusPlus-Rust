@@ -10,8 +10,8 @@ to look before calling something finished, and to tick off what gets done.
 - **Partly**: works, but something named here is missing.
 - **Missing**: there is nothing yet.
 
-The Swift files named here are in the repository of the macOS app. The last look at it was on 26 December
-2026, at commit [`19e42c6`](https://github.com/CptChangotra/PreviewPlusPlus/commit/19e42c6).
+The Swift files named here are in the repository of the macOS app. The last look at it was on 27 December
+2026, at commit [`da7afe3`](https://github.com/CptChangotra/PreviewPlusPlus/commit/da7afe3).
 
 ## The window
 
@@ -19,6 +19,7 @@ The Swift files named here are in the repository of the macOS app. The last look
 | :--- | :--- | :--- | :--- |
 | Islands, colours, light and dark | `ThemeHelpers`, `WorkspaceWindowView` | `shell`, `styles` | Same, see “Stand-ins” |
 | Tab strip and tab menu | `TopTabBarView`, `TabStripDragController`, `ContextMenuBuilders` | `shell/tabs` | Works, with dragging, dropping into a split view, overflow and groups |
+| Tabs that change windows | `AppCoordinator+TabTransfer`, `WorkspaceSessionController+TabTransfer`, `TabStripDragController+Windows` | `state/moving`, `shell/tabs/dragging/outside`, `desktop/window/pointer` | Works, see “Decided differently” |
 | Split panes, panes without room | `WorkspaceWindowView+Layout`, `SplitPaneLayoutCalculator` | `shell/panes`, `state/splits`, `model/session` | Same |
 | Tab switcher | `TabSwitcherOverlayView` | `overlays/switcher`, `state/switcher` | Same. Browsers keep Ctrl+Tab for themselves |
 | Pills above a document | `NavigationPillView`, `WorkspaceDocumentControls` | `shell/pills` | Same |
@@ -129,6 +130,10 @@ Everywhere:
 - Hidden islands wait in the outermost 6 pixels, not 14, because scroll bars are always visible here.
 - On a phone, in the browser version, the islands lie on top of the document for want of room.
 - Split views stop where a pane would get too narrow, and say so.
+- A tab that is pulled out of its window leaves its name at the window's edge, because a page cannot draw anything
+  outside of its window. On Wayland and in browsers no window knows where the pointer is before the tab is let go: the
+  line that shows where it will arrive is left out, and on Wayland the system chooses the place of a new window.
+- A file from elsewhere whose tab moves into the window of a workspace is put on the workspace's list.
 - In full screen the bar opens at the very top, because there is no menu bar above it.
 - The window has the buttons of other windows on GNOME, on the right: minimize, maximize and close. Full
   screen is F11 and in the View menu.

@@ -16,6 +16,7 @@ pub mod font;
 pub mod highlights;
 pub mod link;
 pub mod markdown;
+pub mod moving;
 pub mod name;
 pub mod pdf;
 pub mod pod;

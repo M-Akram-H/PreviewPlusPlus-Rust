@@ -1,11 +1,13 @@
-//! Dragging a tab along the strip, or down into a split view (Swift: TabStripDragController.swift).
+//! Dragging a tab along the strip, down into a split view, or out of the window (Swift: TabStripDragController.swift).
 //!
 //! * `row` is the strip as it was when the drag began. The tabs keep these places, and only seem to move.
 //! * `follow` moves the tab with the pointer and lets its neighbours give way.
 //! * `drop` is about a tab that is held over the documents, and `preview` shows where it would open.
+//! * `outside` is about a tab that is pulled out of its window, and about those from other windows.
 
 mod drop;
 mod follow;
+mod outside;
 mod preview;
 mod row;
 
@@ -18,6 +20,7 @@ use crate::{
 use drop::Held;
 use leptos::{ev, html, prelude::*};
 use model::session::Tab;
+use outside::{Outside, Told};
 use row::Row;
 use std::time::Duration;
 use uuid::Uuid;
@@ -72,6 +75,8 @@ pub struct TabDrag {
     row: RwSignal<Option<Row>>,
     lifted: RwSignal<Option<Lifted>>,
     held: RwSignal<Option<Held>>,
+    outside: RwSignal<Option<Outside>>,
+    told: StoredValue<Told>,
     /// Counts the drags, so that the end of one does not end the next.
     turn: StoredValue<u32>,
 }
@@ -85,6 +90,8 @@ pub fn provide_tab_drag() {
         row: RwSignal::new(None),
         lifted: RwSignal::new(None),
         held: RwSignal::new(None),
+        outside: RwSignal::new(None),
+        told: StoredValue::default(),
         turn: StoredValue::new(0),
     };
     // Nothing else may hear of the Escape that ends a drag.
@@ -94,6 +101,7 @@ pub fn provide_tab_drag() {
             event.stop_immediate_propagation();
         }
     });
+    drag.keep_receiving();
     provide_context(drag);
 }
 
@@ -186,7 +194,7 @@ impl TabDrag {
             }
         }
         self.grip.update_value(|grip| grip.iter_mut().for_each(|grip| grip.x = x));
-        if !self.hold_over_documents(x, y) {
+        if !self.hold_outside(x, y) && !self.hold_over_documents(x, y) {
             self.follow(x);
         }
     }
@@ -195,6 +203,10 @@ impl TabDrag {
         let Some(grip) = self.grip.try_update_value(Option::take).flatten() else { return };
         if self.lifted.with_untracked(Option::is_none) {
             return;
+        }
+        if self.drop_outside() {
+            self.finish();
+            return self.bring_elsewhere(grip.pane);
         }
         if let Some(held) = self.held.try_update(Option::take).flatten() {
             if held.zone.is_some_and(|zone| self.app.split_beside(grip.pane, zone.pane, zone.is_after)) {
@@ -205,6 +217,13 @@ impl TabDrag {
         self.settle();
     }
 
+    /// The pointer is gone without having let go. That is no reason to send a tab away.
+    pub fn interrupted(self) {
+        if !untrack(|| self.is_outside()) || !self.cancel() {
+            self.released();
+        }
+    }
+
     /// Puts everything back as it was. Returns whether there was a drag.
     fn cancel(self) -> bool {
         if self.lifted.with_untracked(|lifted| lifted.is_none_or(|lifted| lifted.is_settling)) {
@@ -212,6 +231,7 @@ impl TabDrag {
         }
         let Some(grip) = self.grip.try_update_value(Option::take).flatten() else { return false };
         self.held.set(None);
+        self.drop_outside();
         self.app.session.update(|session| {
             session.arrange_as(&grip.before);
             session.active_tab = grip.active;

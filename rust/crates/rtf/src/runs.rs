@@ -1,9 +1,10 @@
 //! How the letters of a text look, kept together while the text changes.
 
 use crate::style::Style;
+use serde::{Deserialize, Serialize};
 use std::{ops::Range, sync::Arc};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Run {
     /// In bytes.
     length: usize,
@@ -11,7 +12,7 @@ struct Run {
 }
 
 /// Neighbours always look different, and none is empty.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Runs(Vec<Run>);
 
 impl Runs {

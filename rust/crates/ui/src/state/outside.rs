@@ -137,7 +137,7 @@ impl App {
     }
 
     /// Turns this empty window into a Solo window with these documents.
-    async fn open_solo(self, new: NewSolo) {
+    pub(super) async fn open_solo(self, new: NewSolo) {
         let sidebar = self.session.with_untracked(|session| session.sidebar.clone());
         match api::create_solo(&new).await {
             Ok(solo) => {

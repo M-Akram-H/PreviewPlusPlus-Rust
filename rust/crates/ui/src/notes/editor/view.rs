@@ -130,7 +130,10 @@ impl Editor {
 
     /// The text comes from the disk. What was written before can still be undone.
     fn replaced(self, times_loaded: u32) {
-        if let Some((text, runs)) = self.document.take_before() {
+        if times_loaded > 0 && self.unpack() {
+            // It goes on as it was in another window.
+            self.document.take_before();
+        } else if let Some((text, runs)) = self.document.take_before() {
             let new = self.document.written();
             let selection = self.selected.get_value();
             let follow = |place: usize| same_place(place, &text, &new);

@@ -8,6 +8,7 @@ mod floating;
 mod formats;
 mod groups;
 mod highlighted;
+mod moving;
 mod notes;
 mod pdfs;
 mod pods;

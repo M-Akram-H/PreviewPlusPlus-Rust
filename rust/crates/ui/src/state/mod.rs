@@ -21,6 +21,7 @@ mod islands;
 mod leaving;
 mod left_open;
 mod menu;
+mod moving;
 mod notices;
 mod open_documents;
 mod outside;
@@ -51,6 +52,7 @@ pub use fonts::Fonts;
 pub use highlights::{ListedFile, Shown, matching};
 pub use holds::Stake;
 pub use islands::Side;
+pub use moving::Arriving;
 pub use notices::Notice;
 pub use open_documents::OpenDocument;
 pub use overlay::{Answer, Overlay, Question, SettingsTab};
@@ -82,6 +84,7 @@ use model::{
     window::{ClosedWindow, Start},
     workspace::Workspace,
 };
+use moving::MovingTabs;
 use open_documents::OpenDocuments;
 use relinking::Relinked;
 use signatures::Signatures;
@@ -177,6 +180,8 @@ pub struct App {
     /// What went to the trash and can come back.
     trashings: RwSignal<Vec<Trashing>>,
     floating: FloatingDocuments,
+    /// Those from other windows.
+    pub moving: MovingTabs,
     relinked: StoredValue<Relinked>,
     /// The question that is being prepared.
     pub asking: RwSignal<Asking>,

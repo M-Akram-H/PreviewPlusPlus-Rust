@@ -1,6 +1,6 @@
 //! One view of a book.
 
-use super::{marks::History, script::OpenPage};
+use super::{luggage, marks::History, script::OpenPage};
 use crate::{api::Project, browser::Debounce, find::Find, pdf::Tool, state::App, widgets::PopupAt};
 use leptos::{html, prelude::*, task::spawn_local};
 use model::{
@@ -55,6 +55,8 @@ pub struct BookDocument {
 
     pub marks: RwSignal<Vec<BookMark>>,
     pub(super) history: RwSignal<History>,
+    /// How much is on its way to the server.
+    pub(super) sending: StoredValue<usize>,
     /// Highlighting, underlining, striking through or writing a note.
     pub tool: RwSignal<Option<Tool>>,
     /// The mark that is open in the card.
@@ -85,7 +87,8 @@ impl BookDocument {
             own_look: RwSignal::new(None),
             tried_theme: RwSignal::new(None),
             marks: RwSignal::new(Vec::new()),
-            history: RwSignal::new(History::default()),
+            history: RwSignal::new(luggage::unpack(app.take_luggage(pane))),
+            sending: StoredValue::new(0),
             tool: RwSignal::new(None),
             editing: RwSignal::new(None),
             menu: PopupAt::new(None),

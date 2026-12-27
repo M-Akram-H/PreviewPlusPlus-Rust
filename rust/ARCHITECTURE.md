@@ -123,6 +123,10 @@ Solo window with files from anywhere. Each has a session of its own, which says 
   are known by absolute paths, like all files from elsewhere.
 - **Tabs, panes and split groups** are plain data with rules, in `model/src/session`. The interface
   shows them and says what was dragged where.
+- **A tab that moves to another window** goes through the server, because every window is a page of its own
+  (`server/src/moving.rs`, `ui/src/state/moving.rs`). The file is saved first. What is in no file goes along as
+  `Luggage` (`model/src/moving.rs`): unsaved words, what can be undone, the way back, the place on the page. The tab
+  closes when the other window says that it has it, and not before.
 - **Picture in Picture** is a small window with a page of its own. On Linux it is an X11 window, because
   Wayland has no way of staying above the others.
 

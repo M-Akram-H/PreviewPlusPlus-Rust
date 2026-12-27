@@ -3,7 +3,9 @@
 //! * `place` is the part of the document that shows, `zoom` how large it is.
 //! * `selected` is what was picked: words, annotations.
 //! * `unsaved` is what is in motion or being written and not in the document yet.
+//! * `luggage` is what it takes along to another window.
 
+mod luggage;
 mod place;
 mod selected;
 mod unsaved;
@@ -119,7 +121,8 @@ impl Viewer {
         });
         let pages = Memo::new(move |_| layout.with(|layout| (layout.width, layout.height)));
         let scale = Memo::new(move |_| layout.with(|layout| layout.scale));
-        let start = Anchor { page: view.with_untracked(|view| view.page), fraction: 0.0 };
+        let page = view.with_untracked(|view| view.page);
+        let (start, marks) = luggage::unpack(app.take_luggage(pane), page);
         let viewer = Self {
             app,
             pane,
@@ -149,14 +152,14 @@ impl Viewer {
             ink: RwSignal::new(None),
             editing: RwSignal::new(None),
             color_notice: RwSignal::new(None),
-            marks: RwSignal::new(Vec::new()),
+            marks: RwSignal::new(marks),
             mark_draft: RwSignal::new(None),
             is_redacting: RwSignal::new(false),
             find: Find::new(app),
             matches: RwSignal::new(Vec::new()),
             goal: StoredValue::new(None),
         };
-        app.moved_to(pane, start.page, false);
+        app.moved_to(pane, page, false);
         viewer.choose_zoom();
         viewer.keep_place();
         viewer.follow_jumps();

@@ -5,6 +5,7 @@
 use crate::{
     file::{below, is_absolute, join},
     pod::Pod,
+    session::{Pane, Tab},
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -121,6 +122,20 @@ impl Workspace {
             Some(parent) => format!("{parent} >> {}", self.name),
             None => self.name.clone(),
         }
+    }
+
+    /// What tells its window from the others: the place and the document in front.
+    ///
+    /// Swift: dockWindowTitle in WorkspaceSessionController.swift
+    pub fn window_title(&self, parent: Option<&str>, tab: Option<&Tab>) -> String {
+        let inside = parent.filter(|parent| !parent.is_empty() && self.parent.is_some());
+        let Some(document) = tab.and_then(Tab::focused).map(Pane::title) else {
+            return inside.map_or_else(|| self.name.clone(), |parent| format!("{parent} - {}", self.name));
+        };
+        if self.kind == WorkspaceKind::Solo || tab.is_some_and(Tab::is_split) {
+            return document.to_owned();
+        }
+        format!("{} - {document}", inside.unwrap_or(&self.name))
     }
 }
 
@@ -259,6 +274,7 @@ pub struct FolderListing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::DocumentKind;
 
     #[test]
     fn a_group_is_named_after_its_workspace() {
@@ -268,6 +284,23 @@ mod tests {
         assert_eq!(inside.header_title(None), "Midterm");
         let alone = Workspace::group("Reading", None, color, Vec::new());
         assert_eq!(alone.header_title(Some("Algebra")), "Reading", "a Solo group belongs to nobody");
+    }
+
+    #[test]
+    fn a_window_is_named_after_its_place_and_document() {
+        let color = WorkspaceColor::Ocean;
+        let tab = Tab::new(Pane::new("week 1/a.pdf", DocumentKind::Pdf));
+        let split = Tab { panes: vec![tab.panes[0].clone(), Pane::new("b.md", DocumentKind::Markdown)], ..tab.clone() };
+        let course = Workspace::folder("Algebra", "/algebra", color);
+        assert_eq!(course.window_title(None, None), "Algebra");
+        assert_eq!(course.window_title(None, Some(&tab)), "Algebra - a.pdf");
+        assert_eq!(course.window_title(None, Some(&split)), "a.pdf");
+        let group = Workspace::group("Midterm", Some(course.id), color, Vec::new());
+        assert_eq!(group.window_title(Some("Algebra"), None), "Algebra - Midterm");
+        assert_eq!(group.window_title(Some("Algebra"), Some(&tab)), "Algebra - a.pdf");
+        let alone = Workspace::group("Reading", None, color, Vec::new());
+        assert_eq!(alone.window_title(None, Some(&tab)), "Reading - a.pdf");
+        assert_eq!(Workspace::solo("", Vec::new()).window_title(None, Some(&tab)), "a.pdf");
     }
 
     #[test]

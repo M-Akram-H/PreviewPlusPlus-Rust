@@ -6,6 +6,7 @@
 
 use crate::notes::editing::Change;
 use rtf::Runs;
+use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
 /// Nobody goes back further than this.
@@ -14,7 +15,7 @@ const MAX_STEPS: usize = 2000;
 /// What to do to the text, and in rich text how the new words look.
 pub type Rewrite = (Change, Option<Runs>);
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Step {
     at: usize,
     removed: String,
@@ -25,7 +26,7 @@ struct Step {
     after: Range<usize>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {
     done: Vec<Step>,
     undone: Vec<Step>,

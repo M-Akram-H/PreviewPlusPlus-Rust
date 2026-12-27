@@ -1,7 +1,7 @@
 use super::window;
 use super::{
     App, FloatingDocuments, Overlay, Terminals, countdown, fonts::Fonts, highlights::Highlights, islands::Islands,
-    signatures::Signatures,
+    moving::MovingTabs, signatures::Signatures,
 };
 use crate::{
     api,
@@ -12,7 +12,9 @@ use crate::{
 use futures_util::StreamExt;
 use gloo_net::eventsource::futures::EventSource;
 use leptos::{prelude::*, task::spawn_local};
-use model::{event::ServerEvent, session::Session, settings::Theme, window::Start, workspace::WorkspaceKind};
+use model::{
+    event::ServerEvent, moving::Destination, session::Session, settings::Theme, window::Start, workspace::WorkspaceKind,
+};
 use uuid::Uuid;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +86,7 @@ impl App {
             trashings: RwSignal::new(Vec::new()),
             chosen: RwSignal::default(),
             floating: FloatingDocuments::new(),
+            moving: MovingTabs::new(),
             relinked: StoredValue::default(),
             asking: RwSignal::new(Default::default()),
             saved_session: StoredValue::new(None),
@@ -98,6 +101,7 @@ impl App {
             app.keep_tab_closings();
             app.keep_window_known();
             app.keep_islands_down();
+            app.moving.follow_pointer();
         }
         app.listen_for_goodbye();
         commands::listen(app);
@@ -135,6 +139,11 @@ impl App {
                     return;
                 }
             }
+            if let Start::Moved(ticket) = self.start
+                && self.workspace.get_untracked().is_none()
+            {
+                self.begin_with_tab(ticket).await;
+            }
             self.screen.set(Screen::Ready);
             futures_util::join!(self.refresh_recents(), self.refresh_closed_window());
             // After signing in again, the window goes on where it was.
@@ -152,7 +161,8 @@ impl App {
     fn begin_window(self) {
         match self.start {
             Start::Choose(id) if self.is_known(id) => self.offer_workspaces(id),
-            Start::Solo => self.become_solo(),
+            // Its tab is here already, or was there only once.
+            Start::Solo | Start::Moved(_) => self.become_solo(),
             // New users are shown around instead of an empty workspace.
             Start::Tour => self.offer_tour(),
             _ if self.settings.with_untracked(|settings| settings.tour_pending) => self.offer_tour(),
@@ -232,6 +242,16 @@ impl App {
                 Ok(ServerEvent::FloatingChanged { all }) => self.floating_changed(all),
                 Ok(ServerEvent::Follow { window, place, followed }) if window == self.window => {
                     self.follow_floating(place, followed).await;
+                }
+                Ok(ServerEvent::TabArrives { window, ticket, at, index }) if window == self.window => {
+                    self.moving.arrives(ticket, at, index);
+                }
+                Ok(ServerEvent::TabWanted(wish)) if wish.from == self.window => {
+                    self.move_tab(wish.pane, Destination::Window { id: wish.by, index: Some(wish.index) });
+                }
+                Ok(ServerEvent::TabOver { at }) => self.moving.is_over(at.filter(|at| at.window == self.window)),
+                Ok(ServerEvent::TabInTheAir { from, ticket }) if from != self.window => {
+                    spawn_local(self.claim_tab(ticket));
                 }
                 Ok(ServerEvent::BookMarksChanged) => self.highlights.changed(),
                 Ok(ServerEvent::WorkspacesChanged) => self.workspaces_changed().await,

@@ -13,7 +13,7 @@ impl Slot {
         self.left + self.width
     }
 
-    fn center(self) -> f64 {
+    pub(super) fn center(self) -> f64 {
         self.left + self.width / 2.0
     }
 }

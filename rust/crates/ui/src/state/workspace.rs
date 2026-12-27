@@ -196,16 +196,23 @@ impl App {
     }
 
     pub(super) fn save_session_now(self) {
-        let Some(project) = self.project() else { return };
+        spawn_local(self.session_saved());
+    }
+
+    /// Saves the tabs as they are at the moment of the call.
+    pub(super) fn session_saved(self) -> impl Future<Output = ()> {
         let session = self.session.get_untracked();
-        if self.saved_session.with_value(|saved| saved.as_ref().is_none_or(|saved| *saved == session)) {
-            return;
+        let is_known = self.saved_session.with_value(|saved| saved.as_ref().is_none_or(|saved| *saved == session));
+        let project = self.project().filter(|_| !is_known);
+        if project.is_some() {
+            self.saved_session.set_value(Some(session.clone()));
         }
-        self.saved_session.set_value(Some(session.clone()));
-        spawn_local(async move {
-            if let Err(error) = project.save_session(&session).await {
+        async move {
+            if let Some(project) = project
+                && let Err(error) = project.save_session(&session).await
+            {
                 self.report(error);
             }
-        });
+        }
     }
 }

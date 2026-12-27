@@ -15,7 +15,7 @@ use model::{
     workspace::Workspace,
 };
 use serde::{Serialize, de::DeserializeOwned};
-use server::{Access, App, Config, Host};
+use server::{Access, App, Config, Host, Under};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -178,6 +178,9 @@ pub struct Desktop {
     pub is_there: AtomicBool,
     pub is_in_menu: AtomicBool,
     pub opened: Mutex<Vec<Start>>,
+    /// Windows for tabs that were let go, and the windows these come from.
+    pub dropped: Mutex<Vec<(Start, Uuid)>>,
+    pub under_pointer: Mutex<Option<Under>>,
     /// The ids of the floating windows, and how many there were before.
     pub floating: Mutex<Vec<(Uuid, usize)>>,
     pub focused: Mutex<Vec<Uuid>>,
@@ -221,6 +224,12 @@ impl Host for Desktop {
     }
     fn open_window(&self, start: Start) {
         self.opened.lock().unwrap().push(start);
+    }
+    fn open_window_here(&self, start: Start, like: Uuid) {
+        self.dropped.lock().unwrap().push((start, like));
+    }
+    fn under_pointer(&self) -> Under {
+        self.under_pointer.lock().unwrap().unwrap_or(Under::Unknown)
     }
     fn open_floating(&self, id: Uuid, _: &str, _: FloatingSize, others: usize) {
         self.floating.lock().unwrap().push((id, others));

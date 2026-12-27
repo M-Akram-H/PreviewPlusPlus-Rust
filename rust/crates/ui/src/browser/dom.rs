@@ -152,6 +152,21 @@ pub fn pointer(event: &web_sys::MouseEvent) -> (f64, f64) {
     (f64::from(event.client_x()), f64::from(event.client_y()))
 }
 
+/// Measures something that may be hidden as if it showed. Nobody sees that, because it is over before the next picture.
+pub fn as_if_shown<T>(element: &web_sys::Element, measure: impl FnOnce() -> T) -> T {
+    let mut hidden = Vec::new();
+    let mut next = Some(element.clone());
+    while let Some(element) = next {
+        next = element.parent_element();
+        if element.class_list().contains("hidden") && element.class_list().remove_1("hidden").is_ok() {
+            hidden.push(element);
+        }
+    }
+    let measured = measure();
+    hidden.iter().for_each(|element| drop(element.class_list().add_1("hidden")));
+    measured
+}
+
 /// Where the pointer is in an element, counted from its upper left corner.
 pub fn pointer_in(element: &web_sys::Element, event: &web_sys::MouseEvent) -> (f64, f64) {
     let (bounds, (x, y)) = (element.get_bounding_client_rect(), pointer(event));

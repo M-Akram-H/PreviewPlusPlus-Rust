@@ -40,14 +40,9 @@ pub fn PdfView(pane: Uuid) -> impl IntoView {
     viewer.keep_finding();
     app.register(pane, OpenDocument::Pdf(viewer));
     viewer.keep_writing_safe();
-    let finish = move || {
-        viewer.finish_ink();
-        viewer.finish_editing(false);
-        viewer.finish_crop();
-    };
-    on_cleanup(finish);
+    on_cleanup(move || viewer.finish());
     browser::on_leave(move || {
-        finish();
+        viewer.finish();
         document.is_saving()
     });
     let elsewhere = window_event_listener(ev::pointerdown, move |event| {

@@ -8,7 +8,7 @@ use super::{
     position::{scroll_to, scroller_of, top},
 };
 use crate::{
-    browser::on_resize,
+    browser::{before_it_shows, on_resize},
     state::{App, OpenDocument},
 };
 use leptos::prelude::*;
@@ -58,19 +58,28 @@ impl Editor {
 
     /// Goes back to the place when the note has got another height.
     pub(super) fn keep_place(self) {
-        let resized = move || {
-            let Some(held) = self.held.try_get_value().flatten() else { return };
-            let Some(scroller) = scroller_of(self).filter(|scroller| scroller.client_height() > 0) else { return };
-            let place = if held.is_left(scroller.scroll_top()) { top(self) } else { Some(held.place) };
-            let Some(place) = place else { return };
-            scroll_to(self, place);
-            self.held.set_value(Some(Held { place, at: Some(scroller.scroll_top()) }));
-        };
-        on_resize(self.page, resized);
-        on_resize(self.host, resized);
+        on_resize(self.page, move || self.stay());
+        on_resize(self.host, move || self.stay());
         Effect::new(move || {
             self.document.text.track();
             self.let_go();
+        });
+    }
+
+    fn stay(self) {
+        let Some(held) = self.held.try_get_value().flatten() else { return };
+        let Some(scroller) = scroller_of(self).filter(|scroller| scroller.client_height() > 0) else { return };
+        let place = if held.is_left(scroller.scroll_top()) { top(self) } else { Some(held.place) };
+        let Some(place) = place else { return };
+        scroll_to(self, place);
+        self.held.set_value(Some(Held { place, at: Some(scroller.scroll_top()) }));
+    }
+
+    /// Goes to the place where the note was in another window. The text has just been loaded.
+    pub(super) fn arrive_at(self, place: f64) {
+        before_it_shows(move || {
+            self.held.try_set_value(Some(Held { place, at: None }));
+            self.stay();
         });
     }
 }

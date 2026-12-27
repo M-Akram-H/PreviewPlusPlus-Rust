@@ -66,7 +66,8 @@ impl App {
 
     pub fn open_window(self, start: Start) {
         if !self.is_desktop_now() {
-            return browser::open_tab(&format!("/?{}", start.query()));
+            browser::open_tab(&format!("/?{}", start.query()));
+            return;
         }
         spawn_local(async move {
             if let Err(error) = api::open_window(start).await {

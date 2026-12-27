@@ -20,6 +20,8 @@ pub enum Start {
     Choose(Uuid),
     /// A document in a small window of its own (Picture in Picture).
     Floating(Uuid),
+    /// A tab that was pulled out of another window, by its ticket.
+    Moved(Uuid),
 }
 
 impl Start {
@@ -32,6 +34,7 @@ impl Start {
             Self::Place(id) => format!("place={id}"),
             Self::Choose(id) => format!("choose={id}"),
             Self::Floating(id) => format!("floating={id}"),
+            Self::Moved(id) => format!("moved={id}"),
         }
     }
 
@@ -43,6 +46,7 @@ impl Start {
             Some(("place", value)) => id(value).map(Self::Place),
             Some(("choose", value)) => id(value).map(Self::Choose),
             Some(("floating", value)) => id(value).map(Self::Floating),
+            Some(("moved", value)) => id(value).map(Self::Moved),
             _ => None,
         });
         starts.next_back().unwrap_or_default()
@@ -51,7 +55,7 @@ impl Start {
     pub const fn place(self) -> Option<Uuid> {
         match self {
             Self::Place(id) | Self::Choose(id) => Some(id),
-            Self::Welcome | Self::Solo | Self::Tour | Self::Floating(_) => None,
+            Self::Welcome | Self::Solo | Self::Tour | Self::Floating(_) | Self::Moved(_) => None,
         }
     }
 }
@@ -137,9 +141,8 @@ mod tests {
     #[test]
     fn addresses_can_be_read_back() {
         let id = Uuid::new_v4();
-        for start in
-            [Start::Welcome, Start::Solo, Start::Tour, Start::Place(id), Start::Choose(id), Start::Floating(id)]
-        {
+        let starts = [Start::Welcome, Start::Solo, Start::Tour, Start::Place(id), Start::Choose(id)];
+        for start in starts.into_iter().chain([Start::Floating(id), Start::Moved(id)]) {
             assert_eq!(Start::parse(&format!("?window=x&{}", start.query())), start);
         }
         assert_eq!(Start::parse("?place=nonsense"), Start::Welcome);

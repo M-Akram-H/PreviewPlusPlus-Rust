@@ -100,6 +100,24 @@
   scale: 1.02;
 }
 
+/* It is held outside of the window, and waits here. */
+.tabs.outside .lifted-tab {
+  opacity: 0.45;
+  transition: translate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* Where a tab from another window would arrive. */
+.tab-arrival {
+  position: absolute;
+  bottom: 5px;
+  z-index: 110;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--tint);
+  pointer-events: none;
+}
+
 .tab-part.lifted-tab {
   z-index: 50;
   filter: drop-shadow(0 2px 5px rgb(0 0 0 / 24%));

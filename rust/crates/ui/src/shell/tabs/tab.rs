@@ -43,7 +43,7 @@ pub fn TabView(id: Uuid) -> impl IntoView {
             on:pointerdown=move |event| drag.press(&event, id)
             on:pointermove=move |event| drag.moved(&event)
             on:pointerup=move |_| drag.released()
-            on:pointercancel=move |_| drag.released()
+            on:pointercancel=move |_| drag.interrupted()
             on:auxclick=move |event| if event.button() == 1 { close() }
             on:contextmenu=move |event| {
                 event.prevent_default();

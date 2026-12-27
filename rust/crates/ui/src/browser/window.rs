@@ -29,8 +29,9 @@ pub fn set_address(address: &str) {
     }
 }
 
-pub fn open_tab(address: &str) {
-    let _ = window().open_with_url_and_target(address, "_blank");
+/// Returns whether the browser allows that.
+pub fn open_tab(address: &str) -> bool {
+    window().open_with_url_and_target(address, "_blank").is_ok_and(|tab| tab.is_some())
 }
 
 /// Works only for tabs that a page has opened.

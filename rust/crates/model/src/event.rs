@@ -2,6 +2,7 @@
 
 use crate::{
     floating::{Floating, Followed},
+    moving::{TabWish, WindowPoint},
     update::AppUpdate,
     window::LeftWindow,
 };
@@ -29,6 +30,15 @@ pub enum ServerEvent {
     FloatingChanged { all: Vec<Floating> },
     /// Asks the window to open something from a floating one that belongs to it.
     Follow { window: Uuid, place: Uuid, followed: Followed },
+    /// Asks the window to take in a tab from another one. It was dropped `at` a point, or goes to a certain place among
+    /// the tabs.
+    TabArrives { window: Uuid, ticket: Uuid, at: Option<WindowPoint>, index: Option<usize> },
+    /// Asks the window `from` to send a tab to another one.
+    TabWanted(TabWish),
+    /// A tab was let go outside of its window. Where that is, only the window under the pointer knows.
+    TabInTheAir { from: Uuid, ticket: Uuid },
+    /// A tab from another window is held over this one, or no longer over any.
+    TabOver { at: Option<WindowPoint> },
     /// Workspaces or groups were added, changed or removed.
     WorkspacesChanged,
     /// Another window changed the settings.

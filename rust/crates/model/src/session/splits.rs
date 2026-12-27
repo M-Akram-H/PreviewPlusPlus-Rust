@@ -31,7 +31,7 @@ impl Tab {
         self.panes.push(Pane { weight, ..pane });
     }
 
-    fn take(&mut self, id: Uuid) -> Option<Pane> {
+    pub(super) fn take(&mut self, id: Uuid) -> Option<Pane> {
         let index = self.panes.iter().position(|pane| pane.id == id)?;
         let pane = self.panes.remove(index);
         if let Some(next) = self.panes.get(index.min(self.panes.len().saturating_sub(1))) {
@@ -56,7 +56,7 @@ impl Tab {
 }
 
 impl Session {
-    fn place_of(&self, pane: Uuid) -> Option<usize> {
+    pub(super) fn place_of(&self, pane: Uuid) -> Option<usize> {
         self.tabs.iter().position(|tab| tab.holds(pane))
     }
 

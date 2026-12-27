@@ -38,19 +38,13 @@ impl TabDrag {
             return false;
         };
         let session = self.app.session;
-        let is_member =
-            session.with_untracked(|session| session.tabs.iter().any(|tab| tab.is_split() && tab.holds(pane)));
+        let is_member = self.is_in_split(pane);
         let was_held = self.held.with_untracked(Option::is_some);
         let is_over = canvas().is_some_and(|area| {
             (area.left()..=area.right()).contains(&x) && (area.top() + MARGIN..=area.bottom()).contains(&y)
         });
         if !is_over {
-            if was_held {
-                self.held.set(None);
-                if !is_member {
-                    session.update(|session| session.show(pane));
-                }
-            }
+            self.leave_documents(pane);
             return false;
         }
         if let Some(partner) = partner.filter(|_| !was_held && !is_member) {
@@ -71,6 +65,20 @@ impl TabDrag {
             self.held.set(Some(held));
         }
         true
+    }
+
+    /// The tab goes on elsewhere, so its document shows again instead of the one it could have opened beside.
+    pub(super) fn leave_documents(self, pane: Uuid) {
+        if self.held.with_untracked(Option::is_some) {
+            self.held.set(None);
+            if !self.is_in_split(pane) {
+                self.app.session.update(|session| session.show(pane));
+            }
+        }
+    }
+
+    fn is_in_split(self, pane: Uuid) -> bool {
+        self.app.session.with_untracked(|session| session.tabs.iter().any(|tab| tab.is_split() && tab.holds(pane)))
     }
 
     pub(super) fn held(self) -> Option<Held> {

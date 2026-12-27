@@ -1,13 +1,15 @@
 //! The menu of a tab (Swift: TabContextMenu in ContextMenuBuilders.swift).
 
 use crate::{
+    api,
     commands::{Command, FloatItem, TagMenu},
     state::{Draft, use_app},
-    widgets::{Glyph, Menu, MenuItem, MenuLine, PopupAt},
+    widgets::{Glyph, Menu, MenuItem, MenuLine, PopupAt, SubMenu},
 };
-use leptos::prelude::*;
+use leptos::{prelude::*, task::spawn_local};
 use model::{
     document::DocumentKind,
+    moving::{Destination, OtherWindow},
     session::{Pane, Session, SidebarPanel, Tab},
 };
 use uuid::Uuid;
@@ -74,6 +76,7 @@ fn SplitItems(tab: Tab, pane: Uuid) -> impl IntoView {
         view! {
             <FloatItem path=file.path />
             <MenuItem label="Open in New Window (Solo)" glyph=Glyph::WindowPlus press=window />
+            <WindowItems pane />
         }
     });
     if tab.is_split() {
@@ -118,6 +121,29 @@ fn SplitItems(tab: Tab, pane: Uuid) -> impl IntoView {
         {window}
     }
     .into_any()
+}
+
+/// Where the tab can go on.
+#[component]
+fn WindowItems(pane: Uuid) -> impl IntoView {
+    let app = use_app();
+    let others = RwSignal::new(Vec::<OtherWindow>::new());
+    spawn_local(async move {
+        // Without an answer, a new window is still a choice.
+        others.try_set(api::other_windows(app.window).await.unwrap_or_default());
+    });
+    let is_alone = !untrack(|| app.may_leave_for_new_window());
+    let new = move |()| app.move_tab(pane, Destination::NewWindow);
+    let other = move |OtherWindow { id, title }| {
+        view! { <MenuItem label=title press=move |()| app.move_tab(pane, Destination::Window { id, index: None }) /> }
+    };
+    view! {
+        <SubMenu label="Move to Window" glyph=Glyph::WindowMove>
+            <MenuItem label="New Window" disabled=is_alone press=new />
+            {move || (!others.with(Vec::is_empty)).then(|| view! { <MenuLine /> })}
+            {move || others.get().into_iter().map(other).collect_view()}
+        </SubMenu>
+    }
 }
 
 #[component]

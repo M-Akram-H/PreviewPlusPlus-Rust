@@ -4424,6 +4424,7 @@ version = "0.5.2"
 dependencies = [
  "encoding_rs",
  "js-sys",
+ "serde",
  "web-sys",
 ]
 

@@ -15,6 +15,7 @@ mod practice;
 mod raw;
 mod recognition;
 mod signatures;
+mod tabs;
 mod terminal;
 mod updates;
 mod windows;
@@ -66,6 +67,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/windows/left", delete(windows::put_away_left))
         .route("/windows/{window}", put(windows::shows))
         .route("/windows/{window}/closing", put(windows::closing))
+        .route("/windows/{window}/others", get(tabs::other_windows))
+        .route("/tabs/move", post(tabs::bring))
+        .route("/tabs/wanted", post(tabs::wanted))
+        .route("/tabs/held", put(tabs::held).delete(tabs::let_go))
+        .route("/tabs/{ticket}", get(tabs::arriving))
+        .route("/tabs/{ticket}/claim", put(tabs::claim))
+        .route("/tabs/{ticket}/answer/{window}", put(tabs::answer))
         .route("/floating", post(floating::open))
         .route("/floating/{id}", get(floating::find).delete(floating::close))
         .route("/floating/{id}/follow", post(floating::follow))
@@ -165,7 +173,7 @@ fn workspace_routes() -> Router<Arc<App>> {
 }
 
 /// Runs `work` where it may take its time without holding up other requests.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(work).await.map_err(AppError::from)?
 }
 

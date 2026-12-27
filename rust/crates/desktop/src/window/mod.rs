@@ -5,6 +5,7 @@ mod frame;
 mod graphics;
 mod memory;
 pub mod page;
+mod pointer;
 mod printer;
 mod view;
 
@@ -12,18 +13,20 @@ use crate::{backend::Backend, files, floating::Floating, host::Desktop, restart}
 use floating::FloatingWindows;
 use frame::{Shown, Wish as FrameWish};
 pub use graphics::Graphics;
-use memory::Memory;
+use memory::{Memory, Size};
 use model::{
     app::APP_ID,
     floating::FloatingSize,
     window::{Start, Wish},
 };
+use server::Under;
 use std::{
     path::PathBuf,
     sync::{Arc, mpsc::Sender},
     time::{Duration, Instant},
 };
 use tao::{
+    dpi::PhysicalPosition,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget},
 };
@@ -36,6 +39,9 @@ use wry::WebContext;
 #[derive(Debug)]
 pub enum Request {
     Open(Start),
+    /// Opens a window as large as another one, with its first tab under the pointer.
+    OpenHere(Start, Uuid),
+    UnderPointer(Sender<Under>),
     /// Shows a document in a small window above all others.
     Float {
         id: Uuid,
@@ -187,7 +193,18 @@ struct Shell {
 impl Shell {
     fn answer(&mut self, request: Request, target: &EventLoopWindowTarget<Request>) {
         match request {
-            Request::Open(start) => self.open(start, target),
+            Request::Open(start) => self.open(start, self.memory.size_for(start.place()), None, target),
+            Request::OpenHere(start, like) => {
+                // One that fills the screen is no example.
+                let like = self.view(like).and_then(|view| Size::of(&view.window, view.shown.is_full));
+                let size = like.unwrap_or_default();
+                let has_island = self.backend.as_ref().is_none_or(|backend| backend.app.opens_left_island());
+                self.open(start, size, pointer::place_for(size, has_island, target), target);
+            }
+            Request::UnderPointer(answer) => {
+                // The asker may have given up.
+                let _ = answer.send(pointer::window_at_pointer(self.views.iter().map(|view| (view.id, &view.window))));
+            }
             Request::Float { id, title, size, others } => self.float(id, title, size, others),
             Request::FloatingGone(id) => {
                 self.floating.close(id);
@@ -251,11 +268,16 @@ impl Shell {
         self.views.iter_mut().find(|view| view.id == id)
     }
 
-    fn open(&mut self, start: Start, target: &EventLoopWindowTarget<Request>) {
+    fn open(
+        &mut self,
+        start: Start,
+        size: Size,
+        place: Option<PhysicalPosition<f64>>,
+        target: &EventLoopWindowTarget<Request>,
+    ) {
         let Some(backend) = &self.backend else { return };
         self.has_begun = true;
-        let size = self.memory.size_for(start.place());
-        match View::open(start, size, target, backend, &mut self.context, &self.graphics, &self.proxy) {
+        match View::open(start, size, place, target, backend, &mut self.context, &self.graphics, &self.proxy) {
             Ok(view) => {
                 view.focus();
                 self.views.push(view);

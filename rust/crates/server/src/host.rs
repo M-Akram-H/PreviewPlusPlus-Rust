@@ -1,3 +1,4 @@
+use crate::moving::Under;
 use model::{file::OtherApp, floating::FloatingSize, window::Start};
 use std::{
     io,
@@ -27,6 +28,10 @@ pub trait Host: Send + Sync {
     /// The files on the clipboard, wherever they were copied.
     fn copied_files(&self) -> Vec<PathBuf>;
     fn open_window(&self, start: Start);
+    /// Opens a window as large as `like`, with its first tab under the pointer if the system allows that.
+    fn open_window_here(&self, start: Start, like: Uuid);
+    /// Which window the pointer is over, whatever has caught it.
+    fn under_pointer(&self) -> Under;
     /// Opens a small window that stays above all others. `others` is how many there are already.
     fn open_floating(&self, id: Uuid, title: &str, size: FloatingSize, others: usize);
     /// Puts the window above all others.
@@ -75,6 +80,10 @@ impl Host for NoHost {
         self.copied.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
     fn open_window(&self, _: Start) {}
+    fn open_window_here(&self, _: Start, _: Uuid) {}
+    fn under_pointer(&self) -> Under {
+        Under::Unknown
+    }
     fn open_floating(&self, _: Uuid, _: &str, _: FloatingSize, _: usize) {}
     fn focus_window(&self, _: Uuid) {}
     fn close_window(&self, _: Uuid) {}

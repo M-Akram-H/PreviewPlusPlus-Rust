@@ -7,6 +7,7 @@ mod floating;
 mod pdfs;
 mod request;
 mod signatures;
+mod tabs;
 mod updates;
 mod windows;
 
@@ -14,6 +15,7 @@ pub use app::*;
 pub use floating::*;
 pub use request::{Result, encode};
 pub use signatures::*;
+pub use tabs::*;
 pub use updates::*;
 pub use windows::*;
 

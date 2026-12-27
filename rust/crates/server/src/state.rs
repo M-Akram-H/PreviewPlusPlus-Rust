@@ -1,6 +1,6 @@
 use crate::{
-    Config, documents::Documents, floating::FloatingWindows, projects::Projects, relinking::Relinking,
-    trashed::Trashed, windows::Windows,
+    Config, documents::Documents, floating::FloatingWindows, moving::MovingTabs, projects::Projects,
+    relinking::Relinking, trashed::Trashed, windows::Windows,
 };
 use library::{Folder, LibraryError};
 use model::{
@@ -19,6 +19,7 @@ pub struct App {
     pub(crate) documents: Documents,
     pub(crate) windows: Windows,
     pub(crate) floating: FloatingWindows,
+    pub(crate) moving: MovingTabs,
     pub(crate) trashed: Trashed,
     pub(crate) relinking: Relinking,
     pub(crate) events: broadcast::Sender<ServerEvent>,
@@ -38,6 +39,11 @@ impl App {
     /// Whether the graphics card may draw the windows, as the settings say.
     pub fn wants_graphics_card(&self) -> bool {
         self.store.settings().map_or(true, |settings| settings.graphics_card)
+    }
+
+    /// Whether a new window has its left island open, as the settings say.
+    pub fn opens_left_island(&self) -> bool {
+        self.store.settings().map_or(true, |settings| settings.views.show_left)
     }
 
     pub fn new(config: Config) -> Result<Self, StartError> {
@@ -60,6 +66,7 @@ impl App {
             documents,
             windows: Windows::default(),
             floating: FloatingWindows::default(),
+            moving: MovingTabs::default(),
             trashed: Trashed::default(),
             relinking: Relinking::default(),
             events,

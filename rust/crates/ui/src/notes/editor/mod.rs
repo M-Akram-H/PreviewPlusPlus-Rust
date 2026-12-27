@@ -6,7 +6,7 @@
 //! * `page` knows what is on the page and turns places there into positions in the text.
 //! * `keyboard` and `pointer` take what the user does, `clipboard` what comes from elsewhere.
 //! * `code` is what keys do in programs.
-//! * `history` is behind undo and redo.
+//! * `history` is behind undo and redo, and `luggage` takes it along to another window.
 //! * `gutter` counts the lines.
 //! * `blocks` fetches boxes and pictures, which only the server can draw.
 //!
@@ -18,6 +18,7 @@ mod code;
 mod gutter;
 mod history;
 mod keyboard;
+mod luggage;
 mod page;
 mod pointer;
 mod view;
@@ -49,6 +50,7 @@ use model::settings::NoteSettings;
 use page::Shown;
 use pointer::Press;
 use rtf::Runs;
+use serde::{Deserialize, Serialize};
 use std::{ops::Range, sync::Arc};
 
 /// Handles to one editor on the page.
@@ -91,7 +93,7 @@ pub struct Editor {
 }
 
 /// A selection knows which of its ends moves.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Selected {
     anchor: usize,
     focus: usize,

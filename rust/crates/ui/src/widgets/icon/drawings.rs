@@ -240,6 +240,7 @@ impl Glyph {
             }
             Self::Warning => "M12 4l9 16H3zM12 10v5M12 17.500h.01",
             Self::WidthArrows => "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4",
+            Self::WindowMove => window!("M3 8.500h18M8 14h8M13 11l3 3-3 3"),
             Self::WindowPlus => window!("M3 8.500h18M12 11v6M9 14h6"),
             Self::ZoomIn => glass!("M10.500 7.500v6M7.500 10.500h6"),
             Self::ZoomOut => glass!("M7.500 10.500h6"),

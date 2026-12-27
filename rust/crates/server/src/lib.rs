@@ -23,6 +23,7 @@ mod floating;
 mod host;
 pub mod instance;
 mod left_open;
+mod moving;
 mod opening;
 mod projects;
 mod relinking;
@@ -37,6 +38,7 @@ pub use access::Access;
 pub use assets::text_of;
 pub use config::Config;
 pub use host::{Host, NoHost};
+pub use moving::Under;
 pub use state::{App, StartError};
 
 use std::{future::Future, io, sync::Arc, time::Duration};

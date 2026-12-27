@@ -20,6 +20,13 @@ pub struct Size {
 const BARS: f64 = 90.0;
 
 impl Size {
+    /// That of a window which neither fills the screen nor is maximised.
+    pub fn of(window: &Window, is_full_screen: bool) -> Option<Self> {
+        let inner = window.inner_size().to_logical::<f64>(window.scale_factor());
+        let size = Self { width: inner.width, height: inner.height, ..Self::default() };
+        (!window.is_maximized() && !is_full_screen).then_some(size)
+    }
+
     /// Not larger than the screen. Windows would leave the lower edge below its task bar.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub fn within(self, screen: (f64, f64)) -> Self {
@@ -58,9 +65,8 @@ impl Memory {
         let mut size = self.size_for(place);
         (size.is_maximized, size.is_full_screen) = (window.is_maximized(), is_full_screen);
         // The size of such a window is not the one to go back to.
-        if !size.is_maximized && !size.is_full_screen {
-            let inner = window.inner_size().to_logical::<f64>(window.scale_factor());
-            (size.width, size.height) = (inner.width, inner.height);
+        if let Some(now) = Size::of(window, is_full_screen) {
+            (size.width, size.height) = (now.width, now.height);
         }
         self.keep(place, size);
     }

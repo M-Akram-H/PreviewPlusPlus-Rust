@@ -9,6 +9,7 @@ use crate::{
     picture::PictureDocument,
 };
 use leptos::prelude::*;
+use model::moving::Luggage;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -39,6 +40,16 @@ impl OpenDocument {
             Self::Note(editor) => editor.step_match(by),
             Self::Picture(picture) => picture.step_match(by),
             Self::Book(book) => book.step_match(by),
+        }
+    }
+
+    /// What it takes along to another window. Everything that belongs into the file is there afterwards.
+    pub async fn pack(self) -> Luggage {
+        match self {
+            Self::Pdf(viewer) => viewer.pack().await,
+            Self::Note(editor) => editor.pack(),
+            Self::Book(book) => book.pack().await,
+            Self::Picture(_) => Luggage::default(),
         }
     }
 

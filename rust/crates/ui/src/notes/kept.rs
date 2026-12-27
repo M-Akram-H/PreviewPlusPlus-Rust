@@ -55,6 +55,11 @@ impl NoteDocument {
         if self.app.is_floating() {
             return None;
         }
+        // From another window they come with the tab.
+        let brought = self.luggage.try_update_value(|luggage| luggage.as_mut()?.words.take()).flatten();
+        if brought.is_some() {
+            return brought;
+        }
         self.project.kept_words(path, self.app.window).await.ok().flatten()
     }
 

@@ -12,7 +12,7 @@ use crate::backend::Backend;
 use model::{app::APP_NAME, window::Start};
 use std::{path::PathBuf, time::Instant};
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalSize, PhysicalPosition},
     event_loop::{EventLoopProxy, EventLoopWindowTarget},
     window::{Fullscreen, Window, WindowBuilder},
 };
@@ -34,9 +34,12 @@ pub struct View {
 }
 
 impl View {
+    /// The system chooses the place if there is none.
+    #[allow(clippy::too_many_arguments)]
     pub fn open(
         start: Start,
         size: Size,
+        place: Option<PhysicalPosition<f64>>,
         target: &EventLoopWindowTarget<Request>,
         backend: &Backend,
         context: &mut WebContext,
@@ -54,6 +57,10 @@ impl View {
             .with_inner_size(LogicalSize::new(size.width, size.height))
             .with_min_inner_size(MIN_SIZE)
             .with_maximized(size.is_maximized);
+        let window = match place {
+            Some(place) => window.with_position(place),
+            None => window,
+        };
         let window = frame::prepare(window, size).build(target)?;
         let titles = proxy.clone();
         let on_title = move |title| drop(titles.send_event(Request::ShowTitle(id, title)));

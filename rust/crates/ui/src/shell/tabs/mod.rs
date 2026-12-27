@@ -29,6 +29,7 @@ pub fn TabBar() -> impl IntoView {
     let app = use_app();
     let drag = use_tab_drag();
     let tabs = Memo::new(move |_| drag.tabs());
+    let arrival = Memo::new(move |_| drag.arrival_line());
     let is_left_open = Memo::new(move |_| app.is_island_open(Side::Left));
     let is_right_open = Memo::new(move |_| app.is_island_open(Side::Right));
     let overflows = use_overflow(drag.strip, tabs);
@@ -58,6 +59,7 @@ pub fn TabBar() -> impl IntoView {
                 class="tabs"
                 class:lifting=move || drag.is_active()
                 class:settling=move || drag.is_settling()
+                class:outside=move || drag.is_outside()
                 node_ref=drag.strip
                 on:wheel=wheel
             >
@@ -67,6 +69,9 @@ pub fn TabBar() -> impl IntoView {
                     </For>
                 </div>
                 <TabAdders />
+                {move || arrival.get().map(|left| view! {
+                    <span class="tab-arrival" style:left=format!("{left}px") aria-hidden="true"></span>
+                })}
             </div>
             <div class="tab-bar-end" on:contextmenu=context_menu>
                 <span class="space"></span>

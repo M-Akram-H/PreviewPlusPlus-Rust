@@ -8,7 +8,7 @@ use crate::{
 };
 use model::{document::DocumentKind, file::OtherApp, floating::FloatingSize, window::Start};
 use rfd::FileDialog;
-use server::Host;
+use server::{Host, Under};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -20,6 +20,9 @@ use uuid::Uuid;
 
 /// How long another program may take to say what it put on the clipboard.
 const PATIENCE: Duration = Duration::from_secs(5);
+
+/// The windows answer this at once, unless one of them is being moved by the system.
+const GLANCE: Duration = Duration::from_secs(1);
 
 pub struct Desktop {
     pub windows: EventLoopProxy<Request>,
@@ -87,6 +90,16 @@ impl Host for Desktop {
 
     fn open_window(&self, start: Start) {
         self.ask(Request::Open(start));
+    }
+
+    fn open_window_here(&self, start: Start, like: Uuid) {
+        self.ask(Request::OpenHere(start, like));
+    }
+
+    fn under_pointer(&self) -> Under {
+        let (answer, under) = mpsc::channel();
+        self.ask(Request::UnderPointer(answer));
+        under.recv_timeout(GLANCE).unwrap_or(Under::Unknown)
     }
 
     fn open_floating(&self, id: Uuid, title: &str, size: FloatingSize, others: usize) {
