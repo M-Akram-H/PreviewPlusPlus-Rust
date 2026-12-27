@@ -1,5 +1,5 @@
 Name:           previewplusplus
-Version:        0.6.0
+Version:        0.6.1
 Release:        1%{?dist}
 Summary:        Read and annotate PDFs, and write linked notes next to them
 # Ours first, then those of the libraries. Their texts are in THIRD-PARTY-LICENSES.txt.
@@ -66,6 +66,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 %{_prefix}/lib/sushi/plugins-1/previewplusplus.js
 
 %changelog
+* Sun Dec 27 2026 Preview++ contributors - 0.6.1-1
+- Keeps tabs and unsaved words when somebody has to sign in again
+- Saves everything before signing out
+
 * Sun Dec 27 2026 Preview++ contributors - 0.6.0-1
 - Adds Focus Mode, which hides everything but the document
 - Adds Pods: folders outside a workspace that it can search and link into
@@ -74,7 +78,6 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 - Keeps links working when a file is renamed, moved or tagged
 - Shows what a search finds sooner, and also searches rich text and code
 - Shows the name and shortcut of a button when the pointer rests on it
-- Keeps tabs and unsaved words when somebody has to sign in again
 
 * Sat Dec 26 2026 Preview++ contributors - 0.5.2-1
 - Asks whether to go on after a crash, and brings back the windows
