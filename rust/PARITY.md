@@ -190,4 +190,4 @@ Files from elsewhere:
 
 The code editor for any language, the libraries of formulas and diagrams with their checkers, text recognition from the menu, updates from inside the app, “Import Files…” and
 “Import Folder…”, the question whether to go on after a crash, a switch in the settings that opens new windows in Solo without the countdown, one for the graphics card, rectangles, ellipses, lines
-and arrows as tools of their own, light or dark for the whole app, and the version for the browser.
+and arrows as tools of their own, light or dark for the whole app, shortcuts that put `$`, quotes and brackets around selected words in a note, and the version for the browser.

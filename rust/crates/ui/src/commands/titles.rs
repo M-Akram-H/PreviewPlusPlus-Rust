@@ -123,6 +123,7 @@ impl Command {
             Self::Bold => "Bold (Apply / Arm Selection)",
             Self::Italic => "Italic (Apply / Arm Selection)",
             Self::InlineCode => "Inline Code (Apply / Arm Selection)",
+            Self::PutAround(signs) => signs.title(),
             Self::CodeBlock => "Code Block",
             Self::Checklist => "Checklist (- [ ] )",
             Self::InsertTable => "Insert Table",

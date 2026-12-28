@@ -107,6 +107,7 @@ and about building from source, is in [rust/README.md](rust/README.md).
 
 ### Notes
 - **Markdown and LaTeX**: Live editor with slash commands. Math, tables and images show up right where you write them.
+- **Signs around words**: Select some words and press `Ctrl+Shift+4` for `$…$`, or `5` to `9` for quotes and brackets.
 - **Formulas without knowing LaTeX**: Pick from about 850 symbols, or type a word such as `/fraction`. Mistakes are explained, mostly with a button that corrects them.
 - **Diagrams without knowing Mermaid**: Pick a flowchart, sequence, mind map, plan, chart or one of many building blocks, and it fits itself into your diagram. `Tab` goes from word to word, the picture grows along below, and mistakes are explained with a button that corrects them.
 - **Vim motions**: Modes, counts, text objects and `.`. Off by default: **Settings → Markdown**.

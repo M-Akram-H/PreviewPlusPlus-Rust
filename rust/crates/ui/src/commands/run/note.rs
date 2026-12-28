@@ -56,6 +56,7 @@ impl Command {
             Self::Bold => editor.format(Format::Bold),
             Self::Italic => editor.format(Format::Italic),
             Self::InlineCode => editor.format(Format::InlineCode),
+            Self::PutAround(signs) => editor.format(Format::Around(signs)),
             Self::CodeBlock => editor.code_block(),
             Self::Checklist => editor.checklist(),
             Self::InsertTable => editor.table(),

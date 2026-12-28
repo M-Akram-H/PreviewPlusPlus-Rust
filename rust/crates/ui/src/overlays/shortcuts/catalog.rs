@@ -107,8 +107,8 @@ pub fn entries(app: App) -> Vec<Entry> {
         section != "Rich Text" || !matches!(command, Command::Bold | Command::Italic)
     };
     let in_menus = MENUS.iter().flat_map(|menu| {
-        let commands = menu.entries.iter().filter_map(MenuEntry::command);
-        commands.filter(|command| is_new(menu.title, command)).filter_map(|command| known(command, menu.title))
+        let commands = menu.entries.iter().flat_map(MenuEntry::commands);
+        commands.filter(|command| is_new(menu.title, command)).filter_map(|command| known(*command, menu.title))
     });
     let switcher = [Command::SwitchTab, Command::SwitchTabBack];
     let switcher = switcher.into_iter().filter_map(|command| known(command, "Tabs and Navigation"));

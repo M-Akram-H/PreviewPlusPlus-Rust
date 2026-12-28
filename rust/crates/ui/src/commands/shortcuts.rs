@@ -10,7 +10,7 @@
 //! that is shown there.
 
 use super::{Command, Keys};
-use crate::{pdf::Tool, state::App};
+use crate::{notes::Signs, pdf::Tool, state::App};
 use leptos::prelude::*;
 use model::{
     document::StatusTag,
@@ -115,6 +115,15 @@ impl Command {
             Self::Bold => Keys::ctrl_shift("b"),
             Self::Italic => Keys::ctrl("i"),
             Self::InlineCode => Keys::ctrl_shift("c"),
+            // 4 writes the dollar sign. 7 and 8 have these brackets on a German keyboard, 9 has the one on an American.
+            Self::PutAround(signs) => Keys::ctrl_shift(match signs {
+                Signs::Dollars => "4",
+                Signs::Quotes => "5",
+                Signs::SingleQuotes => "6",
+                Signs::CurlyBrackets => "7",
+                Signs::SquareBrackets => "8",
+                Signs::Parentheses => "9",
+            }),
             Self::Checklist => Keys::ctrl_shift("l"),
             Self::InsertTable => Keys::ctrl_shift("k"),
             Self::Underline => Keys::ctrl("u"),

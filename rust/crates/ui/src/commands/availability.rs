@@ -143,6 +143,7 @@ impl Command {
             Self::Bold
             | Self::Italic
             | Self::InlineCode
+            | Self::PutAround(_)
             | Self::CodeBlock
             | Self::Checklist
             | Self::InsertTable
@@ -199,6 +200,7 @@ impl Command {
             Self::Bold => is_armed(app, Format::Bold),
             Self::Italic => is_armed(app, Format::Italic),
             Self::InlineCode => is_armed(app, Format::InlineCode),
+            Self::PutAround(signs) => is_armed(app, Format::Around(signs)),
             Self::FormulaLibrary => app.settings.with(|settings| settings.notes.formula_library),
             Self::DiagramLibrary => app.settings.with(|settings| settings.notes.diagram_library),
             _ => false,

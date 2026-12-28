@@ -107,16 +107,15 @@ pub fn indent(text: &str, selection: Range<usize>, is_back: bool) -> Change {
     Change { range, text: shifted, selection }
 }
 
-/// Surrounds the selection with `marker`, or takes the marker away again.
-pub fn toggle_around(text: &str, selection: Range<usize>, marker: &str) -> Change {
-    let length = marker.len();
+/// Puts the selection in between `open` and `close`, or takes both away again.
+pub fn toggle_around(text: &str, selection: Range<usize>, (open, close): (&str, &str)) -> Change {
     let inner = &text[selection.clone()];
-    if text[..selection.start].ends_with(marker) && text[selection.end..].starts_with(marker) {
-        let range = selection.start - length..selection.end + length;
+    if text[..selection.start].ends_with(open) && text[selection.end..].starts_with(close) {
+        let range = selection.start - open.len()..selection.end + close.len();
         return Change { text: inner.to_owned(), selection: range.start..range.start + inner.len(), range };
     }
-    let start = selection.start + length;
-    Change { text: format!("{marker}{inner}{marker}"), selection: start..start + inner.len(), range: selection }
+    let start = selection.start + open.len();
+    Change { text: format!("{open}{inner}{close}"), selection: start..start + inner.len(), range: selection }
 }
 
 /// Makes a link of the selection, ready for the address to be typed.
@@ -208,9 +207,16 @@ mod tests {
 
     #[test]
     fn markers_can_be_added_and_removed() {
-        let bold = toggle_around("a word", 2..6, "**");
+        let bold = toggle_around("a word", 2..6, ("**", "**"));
         assert_eq!((bold.apply("a word").as_str(), bold.selection.clone()), ("a **word**", 4..8));
-        assert_eq!(toggle_around("a **word**", 4..8, "**").apply("a **word**"), "a word");
+        assert_eq!(toggle_around("a **word**", 4..8, ("**", "**")).apply("a **word**"), "a word");
+        // The two signs can differ, and the words can go over several lines.
+        let brackets = toggle_around("ä\nb", 0..4, ("(", ")"));
+        assert_eq!((brackets.apply("ä\nb").as_str(), brackets.selection.clone()), ("(ä\nb)", 1..5));
+        assert_eq!(toggle_around("(ä\nb)", 1..5, ("(", ")")).apply("(ä\nb)"), "ä\nb");
+        assert_eq!(toggle_around(")a(", 1..2, ("(", ")")).apply(")a("), ")(a)(", "these belong to other words");
+        // All of a formula, with its signs, moves to a line of its own.
+        assert_eq!(toggle_around("$x$", 0..3, ("$", "$")).apply("$x$"), "$$x$$");
         assert_eq!(toggle_prefix("## x", 4, "# ").apply("## x"), "# x");
         assert_eq!(toggle_prefix("# x", 3, "# ").apply("# x"), "x");
     }

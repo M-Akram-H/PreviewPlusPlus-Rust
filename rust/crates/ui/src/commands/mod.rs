@@ -25,6 +25,7 @@ pub use view::{CommandButton, CommandItem, FloatItem};
 use crate::{
     api,
     browser::{is_editable, on_window_key},
+    notes::Signs,
     pdf::Tool,
     state::{App, Overlay, Screen},
 };
@@ -139,6 +140,8 @@ pub enum Command {
     Bold,
     Italic,
     InlineCode,
+    /// Puts signs around the selected words.
+    PutAround(Signs),
     CodeBlock,
     Checklist,
     InsertTable,
@@ -157,7 +160,7 @@ pub enum Command {
 impl Command {
     /// Every command that is in a menu, then those that only have keys.
     pub fn all() -> impl Iterator<Item = Self> {
-        let entries = MENUS.iter().flat_map(|menu| menu.entries).filter_map(MenuEntry::command);
+        let entries = MENUS.iter().flat_map(|menu| menu.entries).flat_map(MenuEntry::commands).copied();
         entries.chain([Self::SwitchTab, Self::SwitchTabBack]).chain((1..=9).map(Self::Tab))
     }
 

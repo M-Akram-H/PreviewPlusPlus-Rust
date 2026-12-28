@@ -4,7 +4,7 @@ use super::{
     Command::{self, *},
     availability::is_rich,
 };
-use crate::{pdf::Tool, state::App};
+use crate::{notes::Signs, pdf::Tool, state::App};
 use model::{
     ask::AskSite,
     document::StatusTag,
@@ -38,10 +38,12 @@ impl MenuGroup {
 }
 
 impl MenuEntry {
-    pub const fn command(&self) -> Option<Command> {
+    /// The one command that it runs, or all that can be chosen.
+    pub const fn commands(&self) -> &[Command] {
         match self {
-            Self::Do(command) => Some(*command),
-            Self::Choose(..) | Self::Line => None,
+            Self::Do(command) => std::slice::from_ref(command),
+            Self::Choose(_, commands) => commands,
+            Self::Line => &[],
         }
     }
 }
@@ -202,6 +204,17 @@ pub static MENUS: &[MenuGroup] = &[
             Do(Bold),
             Do(Italic),
             Do(InlineCode),
+            Choose(
+                "Put Around Selection",
+                &[
+                    PutAround(Signs::Dollars),
+                    PutAround(Signs::Quotes),
+                    PutAround(Signs::SingleQuotes),
+                    PutAround(Signs::CurlyBrackets),
+                    PutAround(Signs::SquareBrackets),
+                    PutAround(Signs::Parentheses),
+                ],
+            ),
             Do(CodeBlock),
             Do(InsertLink),
             Line,

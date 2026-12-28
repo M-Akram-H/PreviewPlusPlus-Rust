@@ -1,5 +1,5 @@
 Name:           previewplusplus
-Version:        0.7.0
+Version:        0.7.1
 Release:        1%{?dist}
 Summary:        Read and annotate PDFs, and write linked notes next to them
 # Ours first, then those of the libraries. Their texts are in THIRD-PARTY-LICENSES.txt.
@@ -66,6 +66,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 %{_prefix}/lib/sushi/plugins-1/previewplusplus.js
 
 %changelog
+* Mon Dec 28 2026 Preview++ contributors - 0.7.1-1
+- Puts $, quotes and brackets around selected words in a note with Ctrl+Shift+4 to 9
+
 * Mon Dec 28 2026 Preview++ contributors - 0.7.0-1
 - Chooses between light and dark for each kind of document
 - Turns light or dark in a wave that goes over the page

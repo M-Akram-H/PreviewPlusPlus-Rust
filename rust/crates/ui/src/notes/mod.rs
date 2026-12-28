@@ -2,7 +2,7 @@
 //!
 //! * `document` is the text and its way to the disk and back.
 //! * `editor` is where it is written, `preview` what it looks like.
-//! * `armed` are formats that wait for words to be selected.
+//! * `armed` are formats that wait for words to be selected, `around` the signs among them.
 //! * `embeds` shows PDFs within a note.
 //! * `recovery` is what can be done when a note cannot be saved, and `kept` looks after its words until then.
 //! * `links` says where its links lead, `position` which line is at the top, and `hold` keeps it there.
@@ -15,6 +15,7 @@
 //! * `editing`, `format`, `typing`, `pairs`, `offsets` and `words` are plain text logic, with tests.
 
 mod armed;
+mod around;
 mod code;
 mod completion;
 mod diagrams;
@@ -47,6 +48,7 @@ mod word_pill;
 mod words;
 
 pub use armed::Format;
+pub use around::Signs;
 pub use document::Status;
 pub use editor::Editor;
 pub use links::create_note;

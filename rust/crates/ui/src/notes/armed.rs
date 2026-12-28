@@ -5,6 +5,7 @@
 //! Swift: MarkdownArmedFormat, triggerMarkdownFormat in WorkspaceSessionController+Markdown.swift
 
 use super::{
+    around::Signs,
     editing::{self, Change},
     editor::Editor,
 };
@@ -16,14 +17,17 @@ pub enum Format {
     Bold,
     Italic,
     InlineCode,
+    Around(Signs),
 }
 
 impl Format {
-    const fn marker(self) -> &'static str {
+    /// What goes in front of the words, and what behind them.
+    const fn markers(self) -> (&'static str, &'static str) {
         match self {
-            Self::Bold => "**",
-            Self::Italic => "*",
-            Self::InlineCode => "`",
+            Self::Bold => ("**", "**"),
+            Self::Italic => ("*", "*"),
+            Self::InlineCode => ("`", "`"),
+            Self::Around(signs) => signs.pair(),
         }
     }
 
@@ -32,6 +36,7 @@ impl Format {
             Self::Bold => "Bold",
             Self::Italic => "Italic",
             Self::InlineCode => "Inline Code",
+            Self::Around(signs) => signs.label(),
         }
     }
 }
@@ -56,10 +61,12 @@ impl Editor {
 
     fn apply_format(self, format: Format) {
         self.edit(|text, selection| {
-            let change = editing::toggle_around(text, selection, format.marker());
+            let change = editing::toggle_around(text, selection, format.markers());
             // Behind the words, ready to go on.
             Change { selection: change.selection.end..change.selection.end, ..change }
         });
+        // The words are written already, so nothing is offered to finish them, as it is in a new formula.
+        self.completion.close();
     }
 
     /// Words were selected with the mouse.
