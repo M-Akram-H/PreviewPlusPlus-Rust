@@ -105,8 +105,11 @@ pub enum Command {
     Back,
     Forward,
     Tab(u8),
-    NextTab,
     PreviousTab,
+    NextTab,
+    /// The tab switcher, and the way back in it. Not in a menu, because it stays while the keys are held.
+    SwitchTab,
+    SwitchTabBack,
     MoveTabLeft,
     MoveTabRight,
     PreviousPage,
@@ -152,10 +155,10 @@ pub enum Command {
 }
 
 impl Command {
-    /// Every command with keys of its own, the ones without come after them.
+    /// Every command that is in a menu, then those that only have keys.
     pub fn all() -> impl Iterator<Item = Self> {
         let entries = MENUS.iter().flat_map(|menu| menu.entries).filter_map(MenuEntry::command);
-        entries.chain((1..=9).map(Self::Tab))
+        entries.chain([Self::SwitchTab, Self::SwitchTabBack]).chain((1..=9).map(Self::Tab))
     }
 
     /// Whether a text field with the cursor in it knows better what to do with the keys.
@@ -211,9 +214,8 @@ pub fn listen(app: App) {
             return;
         }
         event.prevent_default();
-        // From the menu, these go to the tab at once.
-        if matches!(command, Command::NextTab | Command::PreviousTab) {
-            return app.step_switcher(command == Command::PreviousTab, &event);
+        if matches!(command, Command::SwitchTab | Command::SwitchTabBack) {
+            return app.step_switcher(command == Command::SwitchTabBack, &event);
         }
         // Pressing the shortcut of an open palette closes it again.
         match (command, overlay) {

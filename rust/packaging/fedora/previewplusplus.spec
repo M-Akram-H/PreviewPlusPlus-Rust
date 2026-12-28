@@ -1,5 +1,5 @@
 Name:           previewplusplus
-Version:        0.6.1
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        Read and annotate PDFs, and write linked notes next to them
 # Ours first, then those of the libraries. Their texts are in THIRD-PARTY-LICENSES.txt.
@@ -66,6 +66,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 %{_prefix}/lib/sushi/plugins-1/previewplusplus.js
 
 %changelog
+* Mon Dec 28 2026 Preview++ contributors - 0.7.0-1
+- Chooses between light and dark for each kind of document
+- Turns light or dark in a wave that goes over the page
+- Switches tabs with Alt+Shift+Left/Right, and views with Alt+Shift+Up/Down
+- Has simpler settings, and names everyone who works on the app
+- Shows diagrams in a note in the right colours after a change between light and dark
+
 * Sun Dec 27 2026 Preview++ contributors - 0.6.1-1
 - Keeps tabs and unsaved words when somebody has to sign in again
 - Saves everything before signing out

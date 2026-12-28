@@ -156,8 +156,9 @@ impl Viewer {
 
     pub fn pointer_move(self, event: ev::PointerEvent) {
         let position = self.position(&event);
+        self.resting.set_value(Some((event.client_x().into(), event.client_y().into())));
         let Some(mut gesture) = self.gesture.try_update_value(Option::take).flatten() else {
-            return self.hover(&event, position);
+            return self.hover(position, event.alt_key());
         };
         self.follow_pointer(&event, position, &gesture);
         let on = |page: usize| self.layout.with_untracked(|layout| layout.point_on(page, position.0, position.1));
@@ -244,10 +245,15 @@ impl Viewer {
 
     /// The pointer in the coordinates of the scrolling area.
     pub fn position(self, event: &web_sys::MouseEvent) -> (f64, f64) {
+        self.place_in_pages((event.client_x().into(), event.client_y().into()))
+    }
+
+    /// The same for a place in the window.
+    fn place_in_pages(self, (x, y): (f64, f64)) -> (f64, f64) {
         let Some(container) = self.container.get_untracked() else { return (0.0, 0.0) };
         let bounds = container.get_bounding_client_rect();
         let (left, top) = self.stage.place();
-        (f64::from(event.client_x()) - bounds.left() + left, f64::from(event.client_y()) - bounds.top() + top)
+        (x - bounds.left() + left, y - bounds.top() + top)
     }
 
     /// Points for a number of pixels on the screen.

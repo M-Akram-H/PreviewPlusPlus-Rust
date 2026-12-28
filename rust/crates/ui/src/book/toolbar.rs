@@ -15,7 +15,7 @@ pub fn Toolbar(document: BookDocument) -> impl IntoView {
     let looks = PopupAt::new(None);
     let has_chapters = move || document.chapter_count() > 0;
     view! {
-        <div class="book-bar" data-theme=move || theme_name(&document.palette())>
+        <div class="book-bar" data-theme=move || theme_name(document.palette().is_dark)>
             <Show when=has_chapters><Chapters document /></Show>
             <div class="pill">
                 <Show when=move || !document.app.is_floating()>

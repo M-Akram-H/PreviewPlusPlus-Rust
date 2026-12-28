@@ -338,8 +338,8 @@
   min-width: 0;
 }
 
-/* The colours of a book, whose page can be dark in a light window. */
-.tab :is(.tab-whole, .tab-part)[data-theme] {
+/* The colours of its document, which can be dark in a light window. */
+.tab[data-theme] {
   color: var(--ink);
 }
 

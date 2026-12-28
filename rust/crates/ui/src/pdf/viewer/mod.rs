@@ -61,6 +61,8 @@ pub struct Viewer {
     pub stage: Stage,
     /// What the pictures of the pages are made for, in CSS pixels per point.
     pub sharpness: Signal<f64>,
+    /// Dark pages were switched on or off, and their pictures are on the way.
+    pub(super) is_darkening: StoredValue<bool>,
 
     pub tool: RwSignal<Option<Tool>>,
     pub color: RwSignal<InkColor>,
@@ -73,6 +75,8 @@ pub struct Viewer {
 
     pub gesture: StoredValue<Option<Gesture>>,
     pub hover: RwSignal<Hover>,
+    /// Where the pointer rests in the window while it is above the pages.
+    pub resting: StoredValue<Option<(f64, f64)>>,
     /// Annotations that are being moved, reshaped or restyled, and the one being drawn.
     pub drafts: RwSignal<Vec<Draft>>,
     pub guides: RwSignal<Option<Guides>>,
@@ -138,6 +142,7 @@ impl Viewer {
             held: StoredValue::new(None),
             stage: Stage::new(container, size, pages.into()),
             sharpness: sharpness(scale),
+            is_darkening: StoredValue::new(false),
             tool: RwSignal::new(None),
             color: app.ink_color,
             picture: RwSignal::new(None),
@@ -145,6 +150,7 @@ impl Viewer {
             selected: RwSignal::new(Vec::new()),
             gesture: StoredValue::new(None),
             hover: RwSignal::new(Hover::default()),
+            resting: StoredValue::new(None),
             drafts: RwSignal::new(Vec::new()),
             guides: RwSignal::new(None),
             motion: RwSignal::new(None),
@@ -163,6 +169,7 @@ impl Viewer {
         viewer.choose_zoom();
         viewer.keep_place();
         viewer.follow_jumps();
+        viewer.follow_tool();
         viewer.hold_unsaved();
         viewer
     }

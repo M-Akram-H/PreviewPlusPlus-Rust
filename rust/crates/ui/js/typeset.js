@@ -294,6 +294,10 @@ let isDark = false;
 async function loadMermaid(dark) {
   isDark = dark;
   await load("/vendor/mermaid.min.js");
+  useTheme(dark);
+}
+
+function useTheme(dark) {
   const theme = dark ? "dark" : "neutral";
   window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme });
 }
@@ -315,11 +319,24 @@ function placeToDraw() {
   return workshop;
 }
 
-/** The picture of a diagram. Throws if Mermaid does not understand it. */
+let drawing = Promise.resolve();
+
+/**
+ * The picture of a diagram. Throws if Mermaid does not understand it.
+ *
+ * Mermaid has one theme for everything it draws, but a light and a dark page can be there at the same
+ * time. So each diagram waits for the one before it.
+ */
 async function diagramOf(source, dark) {
   const key = `${dark}${source}`;
-  const draw = async () => (await window.mermaid.render(`diagram-${++drawn}`, source, placeToDraw())).svg;
-  return pictures.get(key) ?? keep(pictures, key, await draw());
+  if (pictures.has(key)) return pictures.get(key);
+  const picture = drawing.then(async () => {
+    if (pictures.has(key)) return pictures.get(key);
+    useTheme(dark);
+    return keep(pictures, key, (await window.mermaid.render(`diagram-${++drawn}`, source, placeToDraw())).svg);
+  });
+  drawing = picture.catch(() => {});
+  return picture;
 }
 
 /** Where Mermaid gave up: a line, counted from 1, or 0 if it does not say. */
@@ -347,10 +364,14 @@ const writing = new WeakMap();
 const WRITING_PAUSE = 250;
 const SEARCH_PAUSE = 120;
 
+// What the pictures in the note editor show, to draw them again when the page turns light or dark.
+const drawings = new WeakMap();
+
 async function drawBelow(root, place, dark) {
   const source = place.textContent;
   const figure = document.createElement("figure");
   figure.className = "diagram old";
+  drawings.set(figure, { source, dark });
   figure.innerHTML = lastPictures.get(root) ?? "";
   place.replaceWith(figure);
   const turn = (writing.get(root) ?? 0) + 1;
@@ -368,21 +389,34 @@ async function drawBelow(root, place, dark) {
   }
 }
 
+/** The pictures that are there already change in place, so nothing moves. */
+async function recolour(root, dark) {
+  for (const figure of root.querySelectorAll("figure.diagram")) {
+    const drawing = drawings.get(figure);
+    if (!drawing || drawing.dark === dark) continue;
+    drawing.dark = dark;
+    const svg = await diagramOf(drawing.source, dark).catch(() => null);
+    if (svg && drawing.dark === dark) figure.innerHTML = svg;
+  }
+}
+
 async function drawDiagrams(root, dark) {
+  recolour(root, dark).catch(console.error);
   const places = [...root.querySelectorAll("pre.diagram")];
   if (places.length === 0) return;
   // So that it is there at once, and nothing jumps.
   const below = places.filter((place) => place.parentElement?.className === "diagram-below");
-  const drawings = below.map((place) => {
+  const later = below.map((place) => {
     const known = pictures.get(`${dark}${place.textContent}`);
     if (known) lastPictures.set(root, known);
     return async () => drawBelow(root, place, dark);
   });
   await loadMermaid(dark);
-  for (const draw of drawings) draw().catch(console.error);
+  for (const draw of later) draw().catch(console.error);
   for (const place of places.filter((place) => !below.includes(place))) {
     const figure = document.createElement("figure");
     figure.className = "diagram";
+    drawings.set(figure, { source: place.textContent, dark });
     try {
       figure.innerHTML = await diagramOf(place.textContent, dark);
     } catch (error) {
@@ -494,7 +528,10 @@ export async function show(container, html, dark) {
   const draft = document.createElement("template");
   draft.innerHTML = html;
   // Drawing puts one block in place of another, so they keep their order. Diagrams look different in the dark.
-  const written = [...draft.content.childNodes].map((block) => `${dark}${block.outerHTML ?? block.data}`);
+  const hasDiagram = (block) => block.matches?.("pre.diagram") || block.querySelector?.("pre.diagram");
+  const written = [...draft.content.childNodes].map((block) => {
+    return `${hasDiagram(block) ? dark : ""}${block.outerHTML ?? block.data}`;
+  });
   const scroller = scrollerOf(container);
   const results = await Promise.allSettled([drawFormulas(draft.content, scroller), drawDiagrams(draft.content, dark)]);
   for (const result of results) if (result.status === "rejected") console.error(result.reason);

@@ -57,9 +57,11 @@ pub enum Overlay {
 pub enum SettingsTab {
     #[default]
     Workspaces,
+    Panels,
     Views,
     Markdown,
     Search,
+    Ai,
     Updates,
     About,
 }

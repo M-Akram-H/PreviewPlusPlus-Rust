@@ -3,7 +3,6 @@
 
 use super::panes::Document;
 use crate::{
-    book::theme_name,
     browser::{self, Debounce},
     commands::Command,
     state::use_app,
@@ -43,7 +42,7 @@ pub fn FloatingWindow() -> impl IntoView {
             aria-label=move || format!("Picture in Picture, {}", title().unwrap_or_default())
         >
             {move || shown.get().map(|(pane, _): (Uuid, _)| view! {
-                <section class="pane"><Document pane /></section>
+                <section class="pane" data-theme=move || app.page_theme()><Document pane /></section>
             })}
             <Controls title=Signal::derive(move || title().unwrap_or_default()) />
             {move || app.is_desktop().then(|| EDGES.map(|edge| view! {
@@ -58,7 +57,7 @@ fn Controls(#[prop(into)] title: Signal<String>) -> impl IntoView {
     let app = use_app();
     view! {
         // The whole strip moves the window, also while the controls are hidden.
-        <header class="lifted-bar" data-theme=move || app.page_colors().as_ref().map(theme_name) on:pointerdown=move |event| ask_window(&event, "drag")>
+        <header class="lifted-bar" data-theme=move || app.page_theme() on:pointerdown=move |event| ask_window(&event, "drag")>
             <div class="pill">
                 <button type="button" class="icon-only" aria-label="Close Picture in Picture" title="Close (Esc)" on:click=move |_| app.close_floating()>
                     <Icon glyph=Glyph::Close />

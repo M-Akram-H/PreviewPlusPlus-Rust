@@ -4,6 +4,7 @@ use super::App;
 use crate::api;
 use leptos::{prelude::*, task::spawn_local};
 use model::{
+    document::DocumentKind,
     session::{SidebarPanel, ViewState},
     settings::Settings,
     workspace::WorkspaceKind,
@@ -43,17 +44,27 @@ impl App {
         self.thumbnails.set(Some(!untrack(|| self.shows_thumbnails())));
     }
 
-    /// Makes everything that is open look as if it had just been opened.
-    pub fn apply_defaults(self) {
-        self.thumbnails.set(None);
-        let settings = self.settings.get_untracked();
+    /// Puts the islands where the settings want them.
+    pub fn apply_panel_defaults(self) {
+        let views = self.settings.with_untracked(|settings| settings.views.clone());
         let kind = if untrack(|| self.is_solo()) { WorkspaceKind::Solo } else { WorkspaceKind::Folder };
-        self.session.update(|session| {
-            session.apply_defaults(&settings.views, kind);
-            for pane in session.tabs.iter_mut().flat_map(|tab| &mut tab.panes) {
-                let ViewState { page, turns, .. } = pane.view;
-                pane.view = ViewState { page, turns, ..ViewState::starting(&settings) };
-            }
-        });
+        self.session.update(|session| session.apply_panel_defaults(&views, kind));
+    }
+
+    /// Shows everything that is open the way the settings want documents.
+    pub fn apply_view_defaults(self) {
+        self.thumbnails.set(None);
+        let views = self.settings.with_untracked(|settings| settings.views.clone());
+        self.session.update(|session| session.apply_view_defaults(&views));
+    }
+
+    /// The light or dark that a kind of document is fixed to by the settings, see [`model::settings::ViewSettings::fixed_appearance`].
+    pub fn fixed_appearance(self, kind: DocumentKind) -> Option<bool> {
+        self.settings.with(|settings| settings.views.fixed_appearance(kind))
+    }
+
+    /// Whether a document of this kind is dark.
+    pub fn is_document_dark(self, kind: DocumentKind) -> bool {
+        self.fixed_appearance(kind).unwrap_or_else(|| self.is_dark.get())
     }
 }

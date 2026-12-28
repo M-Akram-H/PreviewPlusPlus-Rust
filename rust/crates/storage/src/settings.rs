@@ -54,7 +54,7 @@ fn modernize(mut state: Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use model::settings::{LineNumbers, PageAppearance, Theme};
+    use model::settings::{DocumentAppearance, LineNumbers, Theme};
 
     #[test]
     fn settings_start_with_defaults_and_stick() {
@@ -75,7 +75,7 @@ mod tests {
         assert_eq!((settings.theme, settings.brush_size), (Theme::Dark, 4.0));
         assert_eq!((settings.notes.size, settings.notes.line_numbers), (19, LineNumbers::Absolute));
         assert!(settings.notes.formula_library && settings.notes.remote_images && !settings.notes.check_formulas);
-        assert_eq!(settings.views.pdf_pages, PageAppearance::AlwaysDark);
+        assert_eq!(settings.views.pdf_pages, DocumentAppearance::AlwaysDark);
         assert!(settings.shows_ask());
     }
 }

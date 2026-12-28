@@ -36,7 +36,7 @@ pub fn DiagramLibrary(editor: Editor) -> impl IntoView {
     Effect::new(move || {
         chosen.track();
         query.track();
-        let is_dark = app.is_dark.get();
+        let is_dark = editor.document.is_dark.get();
         // The buttons are on the page by then, but were not seen yet.
         request_animation_frame(move || {
             if let Some(panel) = panel.try_get_untracked().flatten() {

@@ -84,6 +84,35 @@ pub fn Pick<T: Copy + PartialEq + Send + Sync + 'static>(
     }
 }
 
+/// One of a few options, all of them in sight.
+#[component]
+pub fn Switch<T: Copy + PartialEq + Send + Sync + 'static>(
+    label: &'static str,
+    #[prop(into)] options: Vec<(T, &'static str)>,
+    get: impl Fn(&Settings) -> T + Send + Sync + 'static,
+    set: impl Fn(&mut Settings, T) + Copy + 'static,
+) -> impl IntoView {
+    let app = use_app();
+    let current = Memo::new(move |_| app.settings.with(&get));
+    view! {
+        <div class="form-row">
+            <span>{label}</span>
+            <div class="segmented" role="group" aria-label=label>
+                {options.into_iter().map(|(value, name)| view! {
+                    <button
+                        type="button"
+                        class:active=move || current.get() == value
+                        aria-pressed=move || (current.get() == value).to_string()
+                        on:click=move |_| app.change_settings(|settings| set(settings, value))
+                    >
+                        {name}
+                    </button>
+                }).collect_view()}
+            </div>
+        </div>
+    }
+}
+
 /// A number between two others. The label says which one it is.
 #[component]
 pub fn Slide(

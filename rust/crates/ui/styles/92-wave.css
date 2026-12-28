@@ -1,0 +1,28 @@
+/* A document turns light or dark, see wave.js: a picture of the old look lies on top and is wiped away there. */
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root) {
+  animation: none;
+  clip-path: var(--wave-area);
+}
+
+/* The mask moves down, and the picture in it moves up as much. So it seems to stand still. It begins above its place by
+   the height of its soft edge, and has to reach the bottom from there. The empty line at the top is for WebKitGTK, which
+   leaves out the first line of the mask when it is between two pixels. */
+::view-transition-image-pair(root) {
+  top: -2px;
+  bottom: calc(-1 * var(--wave-edge));
+  border-top: 2px solid transparent;
+  overflow: clip;
+  mask-image: linear-gradient(transparent 2px, #000 var(--wave-edge));
+  will-change: transform;
+}
+
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  will-change: transform;
+}

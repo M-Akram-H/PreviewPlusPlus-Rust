@@ -114,7 +114,7 @@ impl Editor {
             self.matches.track();
             self.find.current.track();
             self.blocks.known.track();
-            document.app.is_dark.track();
+            document.is_dark.track();
             document.rich.runs.track();
             if self.is_rich() {
                 document.app.fonts.track_all();

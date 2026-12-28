@@ -25,7 +25,7 @@ pub fn Sidebar() -> impl IntoView {
         <div class="space-panel" class:steered=app.steering.is_in_list>
             {move || match space.get() {
                 None => view! {
-                    <SpaceEmpty glyph=Glyph::Gear title="No Spaces" text="All spaces of this island are turned off in Settings." />
+                    <SpaceEmpty glyph=Glyph::Gear title="No Spaces" text="Enable a space in Settings → Panels." />
                 }
                 .into_any(),
                 Some(SidebarPanel::Files) => view! { <files::Files /> }.into_any(),

@@ -46,9 +46,22 @@ impl App {
             _ => None,
         }
     }
+
+    /// The `data-theme` of the document in front, which its tab and the pills above it share.
+    /// `None` if it looks like the window.
+    pub fn page_theme(self) -> Option<&'static str> {
+        let is_dark = match self.page_colors() {
+            Some(colors) => Some(colors.is_dark),
+            None => {
+                let kind = self.session.with(|session| session.focused().map(|pane| pane.kind))?;
+                self.fixed_appearance(kind)
+            }
+        };
+        is_dark.map(theme_name)
+    }
 }
 
-/// The value of `data-theme` for something that lies on a page with these colours.
-pub fn theme_name(palette: &Palette) -> &'static str {
-    if palette.is_dark { "dark" } else { "light" }
+/// The value of `data-theme` for something that lies on a light or a dark page.
+pub const fn theme_name(is_dark: bool) -> &'static str {
+    if is_dark { "dark" } else { "light" }
 }

@@ -1,6 +1,8 @@
 //! What a workspace and a document look like when they are opened (Swift: AppSettings.swift).
 
+use super::DocumentAppearance;
 use crate::{
+    document::DocumentKind,
     pdf::AnnotationShape,
     session::{MarkdownMode, PdfLayout, SidebarPanel, Zoom},
 };
@@ -21,7 +23,13 @@ pub struct ViewSettings {
     pub solo_space: SidebarPanel,
     pub markdown_mode: MarkdownMode,
     pub pdf_layout: PdfLayout,
-    pub pdf_pages: PageAppearance,
+    /// The colour of PDF pages that nobody has chosen a colour for.
+    pub pdf_pages: DocumentAppearance,
+    pub markdown_appearance: DocumentAppearance,
+    /// For every other text: plain, rich, JSON and code.
+    pub text_appearance: DocumentAppearance,
+    /// What is around a picture.
+    pub image_appearance: DocumentAppearance,
     pub portrait_zoom: OpenZoom,
     pub landscape_zoom: OpenZoom,
     pub listed: Listed,
@@ -40,7 +48,10 @@ impl Default for ViewSettings {
             solo_space: SidebarPanel::Sections,
             markdown_mode: MarkdownMode::Edit,
             pdf_layout: PdfLayout::Continuous,
-            pdf_pages: PageAppearance::AlwaysLight,
+            pdf_pages: DocumentAppearance::AlwaysLight,
+            markdown_appearance: DocumentAppearance::FollowSystem,
+            text_appearance: DocumentAppearance::FollowSystem,
+            image_appearance: DocumentAppearance::FollowSystem,
             portrait_zoom: OpenZoom::FitHeight,
             landscape_zoom: OpenZoom::FitHeight,
             listed: Listed::default(),
@@ -65,34 +76,15 @@ impl ViewSettings {
             self.hidden_spaces.push(space);
         }
     }
-}
 
-/// The colour of PDF pages that nobody has chosen a colour for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PageAppearance {
-    FollowSystem,
-    #[default]
-    AlwaysLight,
-    AlwaysDark,
-}
-
-impl PageAppearance {
-    pub const ALL: [Self; 3] = [Self::FollowSystem, Self::AlwaysLight, Self::AlwaysDark];
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::FollowSystem => "Follow system",
-            Self::AlwaysLight => "Always light",
-            Self::AlwaysDark => "Always dark",
-        }
-    }
-
-    pub const fn is_dark(self, app_is_dark: bool) -> bool {
-        match self {
-            Self::FollowSystem => app_is_dark,
-            Self::AlwaysLight => false,
-            Self::AlwaysDark => true,
+    /// The light or dark that documents of this kind are fixed to: `Some(true)` is dark, `None` follows the app.
+    /// The pages of PDFs and books have a choice of their own for each document.
+    pub fn fixed_appearance(&self, kind: DocumentKind) -> Option<bool> {
+        match kind {
+            DocumentKind::Markdown => self.markdown_appearance.fixed(),
+            DocumentKind::Image => self.image_appearance.fixed(),
+            kind if kind.is_editable_text() => self.text_appearance.fixed(),
+            _ => None,
         }
     }
 }
@@ -166,6 +158,26 @@ impl Listed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Swift: testEachSettingChangesItsOwnKindOfDocumentAndNoOther
+    #[test]
+    fn each_appearance_is_for_its_own_kind_of_document() {
+        use DocumentAppearance::{AlwaysDark, AlwaysLight};
+        use DocumentKind::{Code, Epub, Graph, Image, Json, Markdown, Pdf, Rtf, Text};
+        let all = [Markdown, Text, Rtf, Json, Code, Image, Pdf, Epub, Graph];
+        let dark = |views: &ViewSettings| -> Vec<_> {
+            all.into_iter().filter(|kind| views.fixed_appearance(*kind) == Some(true)).collect()
+        };
+        assert!(all.into_iter().all(|kind| ViewSettings::default().fixed_appearance(kind).is_none()));
+        let markdown = ViewSettings { markdown_appearance: AlwaysDark, ..Default::default() };
+        assert_eq!(dark(&markdown), [Markdown]);
+        let text = ViewSettings { text_appearance: AlwaysDark, ..Default::default() };
+        assert_eq!(dark(&text), [Text, Rtf, Json, Code]);
+        let image = ViewSettings { image_appearance: AlwaysDark, ..Default::default() };
+        assert_eq!(dark(&image), [Image]);
+        let light = ViewSettings { markdown_appearance: AlwaysLight, ..Default::default() };
+        assert_eq!(light.fixed_appearance(Markdown), Some(false));
+    }
 
     #[test]
     fn a_hidden_space_is_replaced_by_the_first_visible_one() {

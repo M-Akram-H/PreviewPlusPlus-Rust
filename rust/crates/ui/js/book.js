@@ -156,7 +156,7 @@ export class Reader {
     // Only colours, tools or marks are different: the page must not move at all.
     if (before && !isReflowed && !setup.target) {
       const { scrollX, scrollY } = this.window;
-      this.style(setup.style);
+      this.restyle(setup);
       this.showMarks();
       if (Math.abs(this.window.scrollY - scrollY) > 0.5) this.window.scrollTo(scrollX, scrollY);
       return;
@@ -164,7 +164,7 @@ export class Reader {
     const anchor = before && !setup.target && this.window.scrollY > 1 ? this.firstVisible() : null;
     const top = anchor?.getBoundingClientRect().top;
     const linked = before ? "" : this.takeFragment();
-    this.style(setup.style);
+    this.restyle(setup);
     for (const element of [this.page.documentElement, this.page.body]) {
       const isRoot = element !== this.page.body;
       element.style.setProperty("height", "auto", "important");
@@ -184,14 +184,27 @@ export class Reader {
     this.tellPlace();
   }
 
-  style(css) {
-    let style = this.page.getElementById("pp-style");
+  restyle(setup) {
+    this.style("pp-style", setup.style);
+    if (!this.style("pp-scroll-bar", setup.scroll_bar)) return;
+    // WebKit keeps the bar that the page started with until scrolling is switched off and on again.
+    const root = this.page.documentElement;
+    root.style.setProperty("overflow-y", "hidden", "important");
+    void root.offsetHeight;
+    root.style.setProperty("overflow-y", "auto", "important");
+  }
+
+  /** Returns whether anything is different now. */
+  style(id, css) {
+    let style = this.page.getElementById(id);
     if (!style) {
       style = this.page.createElementNS(XHTML, "style");
-      style.id = "pp-style";
+      style.id = id;
       (this.page.head ?? this.page.documentElement).append(style);
     }
-    if (style.textContent !== css) style.textContent = css;
+    if (style.textContent === css) return false;
+    style.textContent = css;
+    return true;
   }
 
   // Places

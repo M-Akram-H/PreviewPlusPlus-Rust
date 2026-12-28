@@ -179,6 +179,11 @@ way they are because of that:
   inside of a drawing may be filled. Whatever could move the text waits until scrolling rests.
 - **Every key** goes through the whole note. The crates that do so are compiled for speed, the rest of the interface
   for size (`Cargo.toml`). The page of a long note is made again in a pause, not with every key.
+- **Light and dark** change in a wave (`ui/js/wave.js`). The browser puts a picture of the window with the old look on
+  top, the window changes below it, and only then the picture is wiped away. The order matters: WebKitGTK shows the
+  picture a few frames late, and the new look would flash up before. The wave itself moves a mask and draws nothing
+  again. `state/look.rs` starts it for the window, `pdf/dark_pages.rs` for a PDF, whose new pictures are fetched
+  before, and `book/page.rs` for a book.
 - **Glass** is blurred again for every step of scrolling. If the processor has to draw the windows, the page has
   `data-solid`, and everything is solid (`desktop/src/window/graphics.rs`, `ui/styles/90-preferences.css`).
 

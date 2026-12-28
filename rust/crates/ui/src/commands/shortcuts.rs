@@ -3,8 +3,8 @@
 //! Command (⌘) becomes Ctrl, Option (⌥) becomes Alt. Two rules cover the rest:
 //!
 //! * Control and Command together (⌃⌘) become Alt and Shift, because one Ctrl key cannot be both.
-//! * GNOME takes Ctrl+Alt with the arrow keys for its own workspaces, so changing the view and
-//!   moving tabs have other keys.
+//! * GNOME takes Ctrl+Alt with the arrow keys for its own workspaces, so going to the next tab,
+//!   changing the view and moving tabs have other keys.
 //!
 //! A browser keeps some keys for itself. Those commands have a second set, which is also the one
 //! that is shown there.
@@ -71,13 +71,15 @@ impl Command {
             Self::FitHeight => Keys::ctrl_alt("0"),
             Self::FitHeightAlias => Keys::ctrl_alt("h"),
             Self::ContentWidth => Keys::alt_shift("w"),
-            Self::PreviousViewMode => Keys::alt_shift("ArrowLeft"),
-            Self::NextViewMode => Keys::alt_shift("ArrowRight"),
+            Self::PreviousViewMode => Keys::alt_shift("ArrowUp"),
+            Self::NextViewMode => Keys::alt_shift("ArrowDown"),
             Self::Back => Keys::ctrl("ArrowLeft"),
             Self::Forward => Keys::ctrl("ArrowRight"),
             Self::Tab(number) => Keys::ctrl(DIGITS[(number - 1) as usize]),
-            Self::NextTab => Keys::ctrl("Tab"),
-            Self::PreviousTab => Keys::ctrl_shift("Tab"),
+            Self::PreviousTab => Keys::alt_shift("ArrowLeft"),
+            Self::NextTab => Keys::alt_shift("ArrowRight"),
+            Self::SwitchTab => Keys::ctrl("Tab"),
+            Self::SwitchTabBack => Keys::ctrl_shift("Tab"),
             Self::MoveTabLeft => Keys::ctrl_shift("PageUp"),
             Self::MoveTabRight => Keys::ctrl_shift("PageDown"),
             Self::PreviousPage => Keys::ctrl("ArrowUp"),
@@ -154,8 +156,8 @@ impl Command {
             Self::QuickOpen => Some(Keys::alt("t")),
             Self::ReopenClosed => Some(Keys::alt("r")),
             Self::CloseTab => Some(Keys::alt("w")),
-            Self::NextTab => Some(Keys::alt(".")),
-            Self::PreviousTab => Some(Keys::alt(",")),
+            Self::SwitchTab => Some(Keys::alt(".")),
+            Self::SwitchTabBack => Some(Keys::alt(",")),
             Self::MoveTabLeft => Some(Keys::alt_shift("PageUp")),
             Self::MoveTabRight => Some(Keys::alt_shift("PageDown")),
             _ => None,

@@ -213,7 +213,7 @@ up for that, and nothing is missing without one: the processor draws the windows
 are solid then instead of glass, so that scrolling stays smooth.
 
 If its driver crashes, the window comes back without it, and the app does without until its next version. If
-the window flickers or stays empty, switch it off in Settings, Panels & Views, “Use the Graphics Card”, and
+the window flickers or stays empty, switch it off in Settings, Views, “Use the Graphics Card”, and
 start the app again.
 
 ## Working on the code

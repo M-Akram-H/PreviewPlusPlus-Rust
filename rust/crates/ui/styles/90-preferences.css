@@ -30,7 +30,8 @@
 }
 
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  :root [data-theme="light"] {
     --label: rgb(0 0 0 / 88%);
     --muted: rgb(0 0 0 / 72%);
     --hairline: rgb(0 0 0 / 30%);
@@ -38,7 +39,8 @@
     --tab-outline: rgb(128 128 128);
   }
 
-  :root[data-theme="dark"] {
+  :root[data-theme="dark"],
+  :root [data-theme="dark"] {
     --label: rgb(255 255 255 / 90%);
     --muted: rgb(255 255 255 / 76%);
     --hairline: rgb(255 255 255 / 30%);
@@ -56,12 +58,14 @@
 }
 
 /* Solid instead of glass: for who can read that better, and for computers without a graphics card. */
-:root[data-solid] {
+:root[data-solid],
+:root[data-solid] [data-theme="light"] {
   --pill: rgb(222 222 220);
   --fill: rgb(222 222 220);
 }
 
-:root[data-solid][data-theme="dark"] {
+:root[data-solid][data-theme="dark"],
+:root[data-solid] [data-theme="dark"] {
   --pill: rgb(41 41 43);
   --fill: rgb(41 41 43);
 }

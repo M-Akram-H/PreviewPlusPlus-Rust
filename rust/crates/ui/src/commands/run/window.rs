@@ -70,8 +70,8 @@ impl Command {
             Self::Back => app.go(false),
             Self::Forward => app.go(true),
             Self::Tab(number) => session(&|session| session.activate_position(usize::from(number) - 1)),
-            Self::NextTab => session(&|session| session.step(1)),
             Self::PreviousTab => session(&|session| session.step(-1)),
+            Self::NextTab => session(&|session| session.step(1)),
             Self::MoveTabLeft => session(&|session| shift(session, -1)),
             Self::MoveTabRight => session(&|session| shift(session, 1)),
             Self::Tag(tag) => {

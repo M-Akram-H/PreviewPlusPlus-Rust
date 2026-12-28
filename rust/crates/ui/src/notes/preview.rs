@@ -26,7 +26,7 @@ pub fn Preview(editor: Editor) -> impl IntoView {
         if document.mode() == MarkdownMode::Edit {
             return;
         }
-        let (html, dark) = (document.rendered.with(|note| note.html.clone()), document.app.is_dark.get());
+        let (html, dark) = (document.rendered.with(|note| note.html.clone()), document.is_dark.get());
         spawn_local(async move {
             typeset(&page, &html, dark).await;
             editor.embeds.settle(editor, &page);

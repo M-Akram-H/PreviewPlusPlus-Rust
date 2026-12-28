@@ -92,6 +92,7 @@ and about building from source, is in [rust/README.md](rust/README.md).
 - **Pods**: Add a folder from outside a workspace, such as your book library, to search it and link to its files.
 - **Import**: **File → Import Files…** and **Import Folder…** copy whatever you choose into your workspace.
 - **All your highlights in one list (`Alt+3`)**: Search the highlights and notes from every PDF and EPUB in a workspace, and copy them with links back to the source.
+- **Light or dark, your way**: Choose Light, System or Dark for the app, PDFs, Markdown, text files, images and EPUBs, in **Settings → Views**.
 - **Terminal (`Ctrl+J`)**: Your own shell below or beside the document, with `ppp` ready for coding agents.
 - **Picture in Picture (`Alt+Shift+P`)**: Float any document while you work elsewhere.
 - **Picks up where you left off**: `Ctrl+Shift+T` reopens closed tabs and windows, even after a restart.

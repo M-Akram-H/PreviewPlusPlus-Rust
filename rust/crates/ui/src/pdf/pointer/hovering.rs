@@ -20,10 +20,10 @@ pub struct Hover {
 }
 
 impl Viewer {
-    pub(super) fn hover(self, event: &web_sys::MouseEvent, position: (f64, f64)) {
+    pub(super) fn hover(self, position: (f64, f64), has_alt: bool) {
         let hit = self.layout.with_untracked(|layout| layout.hit(position.0, position.1));
         let is_eraser = self.tool.get_untracked() == Some(Tool::Eraser);
-        let mode = self.eraser_mode(event.alt_key());
+        let mode = self.eraser_mode(has_alt);
         let doomed = hit.filter(|_| is_eraser && mode == EraserMode::Stroke);
         self.show_hover(Hover {
             pointer: self.follower_at(position),
@@ -53,7 +53,23 @@ impl Viewer {
         }
     }
 
+    /// A tool can be picked up with the keyboard. What follows the pointer then shows at once, where the pointer
+    /// rests, and not only when it moves (Swift: showPreviewUnderRestingPointer).
+    pub(in crate::pdf) fn follow_tool(self) {
+        Effect::new(move |before: Option<Option<Tool>>| {
+            let tool = self.tool.get();
+            if before.is_some_and(|before| before != tool)
+                && self.gesture.with_value(Option::is_none)
+                && let Some(resting) = self.resting.get_value()
+            {
+                self.hover(self.place_in_pages(resting), false);
+            }
+            tool
+        });
+    }
+
     pub fn pointer_leave(self) {
+        self.resting.set_value(None);
         if self.gesture.with_value(Option::is_none) {
             self.show_hover(Hover::default());
         }

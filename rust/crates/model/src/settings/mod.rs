@@ -1,10 +1,12 @@
 //! Preferences that apply to every workspace (Swift: AppSettings.swift).
 
+mod appearance;
 mod notes;
 mod views;
 
+pub use appearance::DocumentAppearance;
 pub use notes::{AttachmentFolder, LineNumbers, LinkFormat, NoteFont, NoteSettings};
-pub use views::{Listed, OpenZoom, PageAppearance, ViewSettings};
+pub use views::{Listed, OpenZoom, ViewSettings};
 
 use crate::{
     ask::AskSite, book::BookLook, document::DocumentKind, floating::FloatingSize, pdf::TextBoxSettings,
@@ -67,6 +69,21 @@ impl Settings {
         self.ask_site.get_or_insert_default();
     }
 
+    /// The light or dark choice that the theme of new books amounts to.
+    pub fn book_appearance(&self) -> DocumentAppearance {
+        DocumentAppearance::of_book_theme(self.book_look.theme)
+    }
+
+    /// Books get the theme that stands for this. One that amounts to the same already stays.
+    ///
+    /// Swift: epubDefaultAppearance in AppCoordinator+Settings.swift
+    pub fn set_book_appearance(&mut self, appearance: DocumentAppearance) {
+        if appearance != self.book_appearance() {
+            self.book_look.theme = appearance.book_theme();
+            self.book_look.uses_own_styles = false;
+        }
+    }
+
     /// Whether the search looks for files of this kind.
     pub fn searches(&self, kind: DocumentKind) -> bool {
         self.search_kinds.contains(&kind)
@@ -107,13 +124,13 @@ pub enum Theme {
 }
 
 impl Theme {
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+    pub const ALL: [Self; 3] = [Self::Light, Self::System, Self::Dark];
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::System => "Follow system",
-            Self::Light => "Always light",
-            Self::Dark => "Always dark",
+            Self::System => "System",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
         }
     }
 }
@@ -135,5 +152,25 @@ impl EraserMode {
             Self::Stroke => Self::Partial,
             Self::Partial => Self::Stroke,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::book;
+
+    /// Swift: testDefaultBookThemeIsSavedAndReachesEveryWindow
+    #[test]
+    fn light_or_dark_for_books_picks_their_theme() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.book_appearance(), DocumentAppearance::FollowSystem);
+        settings.set_book_appearance(DocumentAppearance::AlwaysDark);
+        assert_eq!(settings.book_look.theme, book::Theme::Night);
+        settings.book_look.theme = book::Theme::Midnight;
+        settings.set_book_appearance(DocumentAppearance::AlwaysDark);
+        assert_eq!(settings.book_look.theme, book::Theme::Midnight, "it is dark already");
+        settings.set_book_appearance(DocumentAppearance::AlwaysLight);
+        assert_eq!((settings.book_look.theme, settings.book_look.uses_own_styles), (book::Theme::Original, false));
     }
 }

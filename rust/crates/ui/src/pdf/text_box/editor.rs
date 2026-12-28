@@ -72,7 +72,7 @@ pub fn BoxEditor(viewer: Viewer, scale: Memo<f64>) -> impl IntoView {
         });
     });
     let on_key = move |event: ev::KeyboardEvent| {
-        match (event.key().as_str(), event.alt_key()) {
+        match (event.key().as_str(), event.alt_key() && !event.shift_key()) {
             ("Escape", _) => viewer.step_back(),
             ("ArrowUp", true) => drop(viewer.step_color(-1)),
             ("ArrowDown", true) => drop(viewer.step_color(1)),

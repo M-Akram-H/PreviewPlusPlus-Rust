@@ -58,9 +58,11 @@ impl Command {
             Self::ReopenClosed => app.reopens_window() || session(|session| !session.closed_tabs.is_empty()),
             // A browser lets a page close only the windows that the page has opened.
             Self::CloseTab => app.is_desktop() || session(|session| session.focused().is_some()),
-            Self::NextTab | Self::PreviousTab | Self::MoveTabLeft | Self::MoveTabRight => {
-                session(|session| session.tabs.len() > 1)
+            // Both halves of a split view are stops of their own.
+            Self::PreviousTab | Self::NextTab | Self::SwitchTab | Self::SwitchTabBack => {
+                session(|session| session.panes().count() > 1)
             }
+            Self::MoveTabLeft | Self::MoveTabRight => session(|session| session.tabs.len() > 1),
             Self::Tab(number) => app.session.with(|session| session.tabs.len() >= usize::from(number)),
             Self::SplitPane => app.has_pane_room() && session(|session| session.split_partner().is_some()),
             Self::CloseSplitPane => session(|session| session.active().is_some_and(Tab::is_split)),

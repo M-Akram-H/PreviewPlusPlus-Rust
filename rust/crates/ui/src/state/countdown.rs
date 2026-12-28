@@ -97,7 +97,7 @@ impl App {
         self.leave_place();
         self.is_solo_start.set(true);
         let views = self.settings.with_untracked(|settings| settings.views.clone());
-        self.session.update(|session| session.apply_defaults(&views, WorkspaceKind::Solo));
+        self.session.update(|session| session.apply_panel_defaults(&views, WorkspaceKind::Solo));
     }
 
     /// Opens a workspace from the list, with the files that are waiting.

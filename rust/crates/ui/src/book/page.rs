@@ -4,11 +4,11 @@ use super::{
     BookDocument,
     document::Goal,
     script::{Message, OpenPage, Opening, PageMark, Setup, Target},
-    style::{layout, style},
+    style::{layout, scroll_bar, style},
 };
 use crate::{
     api,
-    browser::{self, open_externally},
+    browser::{self, open_externally, wave},
 };
 use leptos::{prelude::*, task::spawn_local};
 use model::{book::BookMatch, citation::Source, search::Place};
@@ -30,9 +30,19 @@ pub fn Page(document: BookDocument) -> impl IntoView {
         }
     });
     // The look, the marks and the tool can change while a chapter is open.
-    Effect::new(move || {
+    Effect::new(move |was_dark: Option<bool>| {
         let setup = document.setup(None);
-        document.page.with_value(|page| page.iter().for_each(|page| page.apply(&setup)));
+        let is_dark = document.palette().is_dark;
+        let frame = document.frame.get_untracked().filter(|_| document.is_shown.get_untracked());
+        match frame {
+            // Swift: EPUBPageWave.swift
+            Some(frame) if was_dark.is_some_and(|was_dark| was_dark != is_dark) => {
+                // By the time it starts, there may be something newer.
+                wave(vec![frame.into()], async move { document.dress(&untrack(|| document.setup(None))) });
+            }
+            _ => document.dress(&setup),
+        }
+        is_dark
     });
     view! {
         // Scripts are allowed for the listeners of the app only. The server forbids every one of the book.
@@ -48,6 +58,10 @@ pub fn Page(document: BookDocument) -> impl IntoView {
 }
 
 impl BookDocument {
+    fn dress(self, setup: &Setup) {
+        self.page.try_with_value(|page| page.iter().for_each(|page| page.apply(setup)));
+    }
+
     /// Where the server has the open chapter.
     fn address(self) -> Option<String> {
         let href = self.book.with(|book| Some(book.as_ref()?.chapters.get(self.chapter.get())?.href.clone()))?;
@@ -167,7 +181,7 @@ impl BookDocument {
             (_, true) => 0.0,
             _ => PILLS,
         };
-        let (chapter, is_outside) = (self.chapter.get(), self.is_outside.get());
+        let (chapter, is_outside, is_dark) = (self.chapter.get(), self.is_outside.get(), self.app.is_dark.get());
         let marks = self.marks.with(|marks| {
             let here = marks.iter().filter(|mark| mark.chapter == chapter && !is_outside);
             let on_page = here.map(|mark| PageMark {
@@ -182,7 +196,8 @@ impl BookDocument {
             on_page.collect()
         });
         Setup {
-            style: style(&look, zoom, inset, self.app.is_dark.get()),
+            style: style(&look, zoom, inset, is_dark),
+            scroll_bar: scroll_bar(&look, inset, is_dark, self.has_contrast.get()),
             layout: layout(&look, zoom, inset),
             inset,
             target,

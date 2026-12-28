@@ -121,6 +121,10 @@
   background: var(--field);
 }
 
+.form-row .segmented button {
+  min-width: 62px;
+}
+
 .form-row .form-path {
   overflow: hidden;
   font-size: 11.5px;
@@ -278,15 +282,46 @@ button.dangerous {
   font-weight: 700;
 }
 
-.about p {
+.about > p {
   margin-top: 8px;
   font-weight: 600;
 }
 
-.about .about-port {
-  margin-top: 0;
+.about a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.about a:hover {
+  text-decoration: underline;
+}
+
+.about-credits {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
   color: var(--label);
-  font-weight: 500;
+  font-size: 12px;
+}
+
+.about-credits ul {
+  display: contents;
+}
+
+.about-credits li {
+  list-style: none;
+}
+
+.about-credits li::before {
+  content: "•  ";
+}
+
+.about-links {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  margin-top: 8px;
+  font-size: 11px;
 }
 
 .about-version {

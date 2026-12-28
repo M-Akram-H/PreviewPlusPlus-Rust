@@ -54,7 +54,7 @@ pub fn PagePicture(index: usize, viewer: Viewer, lacking: RwSignal<Vec<String>>)
 
 impl Viewer {
     /// Annotations of a page that its picture should not have, because the window draws them.
-    fn absent_here(self, page: usize) -> Vec<String> {
+    pub fn absent_here(self, page: usize) -> Vec<String> {
         let mut absent = self.moving();
         let is_erasing = self.tool.get() == Some(Tool::Eraser);
         self.document.annotations.with(|all| {

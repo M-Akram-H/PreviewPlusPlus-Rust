@@ -110,6 +110,8 @@ pub fn entries(app: App) -> Vec<Entry> {
         let commands = menu.entries.iter().filter_map(MenuEntry::command);
         commands.filter(|command| is_new(menu.title, command)).filter_map(|command| known(command, menu.title))
     });
+    let switcher = [Command::SwitchTab, Command::SwitchTabBack];
+    let switcher = switcher.into_iter().filter_map(|command| known(command, "Tabs and Navigation"));
     let contextual = CONTEXTUAL.iter().map(|(section, title, shortcut)| Entry {
         section,
         title: (*title).to_owned(),
@@ -122,7 +124,7 @@ pub fn entries(app: App) -> Vec<Entry> {
         title: format!("Vim: {title}"),
         keys: keys(shortcut),
     });
-    in_menus.chain(contextual).chain(vim).collect()
+    in_menus.chain(switcher).chain(contextual).chain(vim).collect()
 }
 
 /// The entries that contain every word of `query`, by section.

@@ -43,6 +43,8 @@ use pills::Pills;
 use sign_in::SignIn;
 use tabs::{DropPreview, TabBar, provide_tab_drag};
 use update_strip::UpdateStrip;
+use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 use welcome::{CountdownCard, Welcome};
 
 #[component]
@@ -58,7 +60,8 @@ pub fn Root() -> impl IntoView {
             let is_solid = prefers_solid.get() || app.capabilities.with(|capabilities| capabilities.draws_slowly);
             let _ = root.toggle_attribute_with_force("data-solid", is_solid);
             let _ = root.set_attribute("data-theme", if app.is_dark.get() { "dark" } else { "light" });
-            let _ = root.set_attribute("style", &format!("--workspace: {}", color()));
+            // Only this one: a wave between light and dark has its measures there, too.
+            let _ = root.unchecked_ref::<HtmlElement>().style().set_property("--workspace", color());
             let _ = root.toggle_attribute_with_force("data-rounded", app.has_round_corners());
         }
     });

@@ -33,6 +33,8 @@ pub struct NoteDocument {
     pub kind: DocumentKind,
     pub project: Project,
     pub path: Memo<String>,
+    /// The settings can fix it to light or dark, whatever the window is.
+    pub is_dark: Memo<bool>,
     /// What the editor shows. Not all files are that and nothing else, see [`Self::source`].
     pub text: RwSignal<String>,
     /// How rich text looks.
@@ -104,6 +106,7 @@ impl NoteDocument {
             kind,
             project,
             path,
+            is_dark: Memo::new(move |_| app.is_document_dark(kind)),
             text: RwSignal::new(String::new()),
             rich: Rich::new(),
             envelope: RwSignal::default(),

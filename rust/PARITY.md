@@ -10,8 +10,8 @@ to look before calling something finished, and to tick off what gets done.
 - **Partly**: works, but something named here is missing.
 - **Missing**: there is nothing yet.
 
-The Swift files named here are in the repository of the macOS app. The last look at it was on 27 December
-2026, at commit [`488a01d`](https://github.com/CptChangotra/PreviewPlusPlus/commit/488a01d).
+The Swift files named here are in the repository of the macOS app. The last look at it was on 28 December
+2026, at version 2.2.0, commit [`27a5b6c`](https://github.com/CptChangotra/PreviewPlusPlus/commit/27a5b6c).
 
 ## The window
 
@@ -28,7 +28,9 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Search in the workspace | `WorkspaceContentSearchView` | `overlays/search` | Works, with options, file types and copying. Results of a long search show up while it goes on |
 | Names of buttons under the pointer | `ChromeButton` | `widgets/hover_label` | Same |
 | Shortcut guide | `ShortcutGuideView` | `overlays/shortcuts` | Same |
-| Settings, six tabs | `SettingsView` | `overlays/settings` | Same |
+| Settings, eight tabs | `SettingsView` | `overlays/settings` | Same, and light or dark for the whole app |
+| Light or dark for each kind of document | `DocumentAppearance`, `DocumentAppearanceChoices` | `model/settings/appearance`, `state/preferences` | Same. Code follows the choice for text |
+| The wave between light and dark | `AppearanceSweep`, `SystemAppearanceWave`, `EPUBPageWave`, `InteractivePDFView+PageAppearanceWave` | `js/wave.js`, `state/look`, `pdf/dark_pages` | Same, see “Decided differently” |
 | Ask | `AskButton`, `+Ask` | `ask` | Works |
 | Welcome screen | `WorkspaceWindowView+Startup` | `shell/welcome` | Works, with recent files, books and the countdown |
 | Bar and islands in full screen | `WorkspaceWindowView+FullScreen` | `shell/frame/full_screen` | Works |
@@ -114,7 +116,7 @@ What only exists on a Mac, and what takes its place:
 | San Francisco, New York | Adwaita Sans, and the system's serif font |
 | The system's accent colour in links | a quiet blue |
 | Reveal in Finder | Show in Files or in Explorer, or Download in a browser |
-| ⌥⌘←/→, taken by other uses of Ctrl+Alt | Alt+Shift+←/→ |
+| ⌥⌘←/→ and ⌥⌘↑/↓, taken by other uses of Ctrl+Alt | Alt+Shift+←/→ and Alt+Shift+↑/↓ |
 
 ## Decided differently
 
@@ -139,6 +141,8 @@ Everywhere:
 - Focus Mode is Alt+Shift+B. Everything around the document goes and comes at once, as islands do here, because a
   document that follows a gliding edge would be laid out anew for every picture of it. A tap on the upper edge opens the
   strip on a touch screen. A workspace that the countdown opens begins in the mode it was left in.
+- The wave between light and dark is what browsers call a view transition. One that has none, such as the web view of
+  an older Linux, shows the new look at once.
 - The window has the buttons of other windows on GNOME, on the right: minimize, maximize and close. Full
   screen is F11 and in the View menu.
 - The window can be moved by every empty spot at its upper edge, and some of it stays empty however many
@@ -176,6 +180,8 @@ Files from elsewhere:
 
 ## Not there
 
+- Translating PDFs. macOS does it with a translator of its own, on the computer. Linux and Windows offer none to apps,
+  and one from the internet would see what you read.
 - “Author” in the print sheet, “Share…”, “More Fonts…” and app icons in Open With, for the reasons above.
 - A copy of files from elsewhere, for when the original is gone. macOS keeps one in a cache. Here such a
   tab says that its file is missing.
@@ -184,4 +190,4 @@ Files from elsewhere:
 
 The code editor for any language, the libraries of formulas and diagrams with their checkers, text recognition from the menu, updates from inside the app, “Import Files…” and
 “Import Folder…”, the question whether to go on after a crash, a switch in the settings that opens new windows in Solo without the countdown, one for the graphics card, rectangles, ellipses, lines
-and arrows as tools of their own, the choice between light and dark, and the version for the browser.
+and arrows as tools of their own, light or dark for the whole app, and the version for the browser.

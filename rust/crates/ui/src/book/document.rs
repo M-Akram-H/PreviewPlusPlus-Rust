@@ -1,7 +1,14 @@
 //! One view of a book.
 
 use super::{luggage, marks::History, script::OpenPage};
-use crate::{api::Project, browser::Debounce, find::Find, pdf::Tool, state::App, widgets::PopupAt};
+use crate::{
+    api::Project,
+    browser::{Debounce, prefers_contrast},
+    find::Find,
+    pdf::Tool,
+    state::App,
+    widgets::PopupAt,
+};
 use leptos::{html, prelude::*, task::spawn_local};
 use model::{
     book::{Book, BookLook, BookMark, BookMatch, BookState, Theme},
@@ -32,7 +39,7 @@ pub struct BookDocument {
     pub book: RwSignal<Option<Book>>,
     pub chapter: Memo<usize>,
 
-    pub(super) frame: NodeRef<html::Iframe>,
+    pub frame: NodeRef<html::Iframe>,
     pub(super) page: StoredValue<Option<OpenPage>, LocalStorage>,
     pub(super) goal: StoredValue<Option<Goal>>,
     /// A link has led to a page of the book that is in no chapter. Nothing can be kept about it.
@@ -52,6 +59,8 @@ pub struct BookDocument {
     pub(super) own_look: RwSignal<Option<BookLook>>,
     /// The theme under the pointer is tried on.
     pub(super) tried_theme: RwSignal<Option<Theme>>,
+    /// Whether the reader needs clearer lines.
+    pub(super) has_contrast: Signal<bool>,
 
     pub marks: RwSignal<Vec<BookMark>>,
     pub(super) history: RwSignal<History>,
@@ -86,6 +95,7 @@ impl BookDocument {
             place: RwSignal::new(BookPlace::default()),
             own_look: RwSignal::new(None),
             tried_theme: RwSignal::new(None),
+            has_contrast: prefers_contrast(),
             marks: RwSignal::new(Vec::new()),
             history: RwSignal::new(luggage::unpack(app.take_luggage(pane))),
             sending: StoredValue::new(0),

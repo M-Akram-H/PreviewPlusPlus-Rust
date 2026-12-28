@@ -1,8 +1,11 @@
 //! The settings window (Swift: SettingsView.swift).
 
 mod about;
+mod ai;
+mod apply;
 mod form;
 mod markdown;
+mod panels;
 mod search;
 mod text_boxes;
 mod updates;
@@ -16,11 +19,13 @@ use crate::{
 };
 use leptos::prelude::*;
 
-const TABS: [(SettingsTab, &str, Glyph); 6] = [
+const TABS: [(SettingsTab, &str, Glyph); 8] = [
     (SettingsTab::Workspaces, "Workspaces", Glyph::Folder),
-    (SettingsTab::Views, "Panels & Views", Glyph::Sidebar),
+    (SettingsTab::Panels, "Panels", Glyph::Sidebar),
+    (SettingsTab::Views, "Views", Glyph::Eye),
     (SettingsTab::Markdown, "Markdown", Glyph::Document),
     (SettingsTab::Search, "Search", Glyph::Search),
+    (SettingsTab::Ai, "AI", Glyph::Sparkles),
     (SettingsTab::Updates, "Updates", Glyph::Update),
     (SettingsTab::About, "About", Glyph::Info),
 ];
@@ -49,9 +54,11 @@ pub fn SettingsDialog() -> impl IntoView {
             <div class="settings-page" role="tabpanel">
                 {move || match tab.get() {
                     SettingsTab::Workspaces => view! { <workspaces::Workspaces /> }.into_any(),
+                    SettingsTab::Panels => view! { <panels::Panels /> }.into_any(),
                     SettingsTab::Views => view! { <views::Views /> }.into_any(),
                     SettingsTab::Markdown => view! { <markdown::Markdown /> }.into_any(),
                     SettingsTab::Search => view! { <search::SearchKinds /> }.into_any(),
+                    SettingsTab::Ai => view! { <ai::Ai /> }.into_any(),
                     SettingsTab::Updates => view! { <updates::Updates /> }.into_any(),
                     SettingsTab::About => view! { <about::About /> }.into_any(),
                 }}

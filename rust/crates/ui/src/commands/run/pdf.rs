@@ -24,10 +24,7 @@ impl Command {
             Self::Find => viewer.find.open(),
             Self::FindNext => viewer.step_match(1),
             Self::FindPrevious => viewer.step_match(-1),
-            Self::DarkPages => {
-                let is_dark = untrack(|| viewer.view.with(|view| viewer.app.has_dark_pages(view)));
-                viewer.app.update_view(viewer.pane, |view| view.dark_pages = Some(!is_dark));
-            }
+            Self::DarkPages => viewer.switch_dark_pages(),
             Self::ZoomIn => viewer.zoom_by(Zoom::STEP, None),
             Self::ZoomOut => viewer.zoom_by(-Zoom::STEP, None),
             Self::FitWidth | Self::FitWidthAlias => viewer.set_zoom(Zoom::FitWidth),

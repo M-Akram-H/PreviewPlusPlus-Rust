@@ -81,7 +81,7 @@ impl Step {
     pub fn instruction(self, app: App) -> String {
         let keys = |command: Command| command.shown_keys(app).map(Keys::label).unwrap_or_default();
         // The switcher stays for as long as the first of its keys is held.
-        let next = keys(Command::NextTab);
+        let next = keys(Command::SwitchTab);
         let (hold, press) = next.split_once('+').unwrap_or(("", &next));
         match self {
             Self::Welcome => "Learn Preview++ by trying it, in a practice workspace with a sample PDF and notes. It \

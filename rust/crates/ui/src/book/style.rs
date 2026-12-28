@@ -66,6 +66,33 @@ pub fn style(look: &BookLook, zoom: f64, inset: f64, is_dark: bool) -> String {
     css
 }
 
+/// The page's scroll bar, made to look and sit like the ones of the other documents: slim, with no track, and
+/// starting below the controls (Swift: scrollerStyle and ThinScroller.swift).
+pub fn scroll_bar(look: &BookLook, inset: f64, is_dark: bool, has_contrast: bool) -> String {
+    let ink = |opacity: f64| {
+        let color = if look.theme.palette(is_dark).is_dark { "255 255 255" } else { "0 0 0" };
+        format!("rgb({color} / {:.0}%)", opacity + if has_contrast { 25.0 } else { 0.0 })
+    };
+    // A page's own bar takes its style from the body. Boxes inside the book keep a full track.
+    format!(
+        "::-webkit-scrollbar {{ width: 9px; height: 9px; background: transparent; }}
+        ::-webkit-scrollbar-button {{ display: none; }}
+        ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner {{ background: transparent; }}
+        ::-webkit-scrollbar-thumb {{
+            min-width: 32px;
+            min-height: 32px;
+            border: 2px solid transparent;
+            border-radius: 4.5px;
+            background-color: {resting};
+            background-clip: padding-box;
+        }}
+        ::-webkit-scrollbar-thumb:hover {{ background-color: {hovered}; }}
+        body::-webkit-scrollbar-track {{ margin-top: {inset}px; }}",
+        resting = ink(26.0),
+        hovered = ink(45.0),
+    )
+}
+
 /// Everything that decides where lines break.
 pub fn layout(look: &BookLook, zoom: f64, inset: f64) -> String {
     format!(
@@ -105,15 +132,6 @@ const MARKS: &str = "
     }
     img, svg, video { max-width: 100% !important; height: auto !important; }
     table { max-width: 100% !important; }
-    ::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
-    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-    ::-webkit-scrollbar-thumb {
-        border: 2px solid transparent;
-        border-radius: 5px;
-        background: rgb(128 128 128 / 50%);
-        background-clip: padding-box;
-    }
-    ::-webkit-scrollbar-thumb:hover { background-color: rgb(128 128 128 / 75%); }
 ";
 
 const BOLD: &str = "
@@ -138,6 +156,16 @@ mod tests {
         look.choose_theme(Theme::Original);
         let own = style(&look, 1.0, 40.0, false);
         assert!(!own.contains("line-height") && own.contains("margin: 68px auto 28px"), "{own}");
+    }
+
+    #[test]
+    fn the_scroll_bar_starts_below_the_controls_and_stands_out_from_the_page() {
+        let look = BookLook::default();
+        let light = scroll_bar(&look, 40.0, false, false);
+        assert!(light.contains("width: 9px") && light.contains("rgb(0 0 0 / 26%)"), "{light}");
+        assert!(light.contains("body::-webkit-scrollbar-track { margin-top: 40px; }"), "{light}");
+        let dark = scroll_bar(&look, 0.0, true, true);
+        assert!(dark.contains("rgb(255 255 255 / 51%)") && dark.contains("rgb(255 255 255 / 70%)"), "{dark}");
     }
 
     #[test]

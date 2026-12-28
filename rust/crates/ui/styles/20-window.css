@@ -154,6 +154,14 @@
   min-width: min(340px, 100%);
 }
 
+/* The settings can fix a kind of document to light or dark. Then it lies on a sheet of its own. */
+.pane[data-theme] {
+  /* Below the glass of its bars, Chromium would paint the sheet past the round corners of the window. */
+  overflow: clip;
+  background: var(--sheet);
+  color: var(--ink);
+}
+
 .pane > :last-child {
   flex: 1;
   min-height: 0;

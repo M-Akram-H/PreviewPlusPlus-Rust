@@ -161,11 +161,13 @@ impl Session {
         }
     }
 
-    /// Activates the next (`1`) or previous (`-1`) tab, going around at the ends.
+    /// Goes to the document beside the one in front, as the tab strip has them, starting over at the ends.
+    /// Both halves of a split view are stops of their own (Swift: selectAdjacentTab).
     pub fn step(&mut self, by: isize) {
-        let Some(index) = self.tabs.iter().position(|tab| Some(tab.id) == self.active_tab) else { return };
-        let next = (index as isize + by).rem_euclid(self.tabs.len() as isize) as usize;
-        self.active_tab = Some(self.tabs[next].id);
+        let order: Vec<Uuid> = self.panes().map(|pane| pane.id).collect();
+        let front = self.focused().map(|pane| pane.id);
+        let Some(index) = order.iter().position(|id| Some(*id) == front) else { return };
+        self.show(order[(index as isize + by).rem_euclid(order.len() as isize) as usize]);
     }
 
     /// Moves a tab so that it ends up where `target` is now.
@@ -325,13 +327,33 @@ mod tests {
     }
 
     #[test]
-    fn going_past_the_last_tab_starts_over() {
+    fn stepping_follows_the_tab_strip_and_starts_over() {
         let mut session = Session::default();
-        session.open("a", Pdf);
-        session.open("b", Pdf);
+        let front = |session: &Session| session.focused().unwrap().path.clone();
         session.step(1);
-        assert_eq!(session.focused().unwrap().path, "a");
+        assert!(session.focused().is_none());
+        let a = session.open("a", Pdf);
+        session.step(1);
+        assert_eq!(front(&session), "a", "a lone tab stays in front");
+        let b = session.open("b", Pdf);
+        session.open("c", Pdf);
+        session.open("d", Pdf);
+        session.show(a);
         session.step(-1);
-        assert_eq!(session.focused().unwrap().path, "b");
+        assert_eq!(front(&session), "d");
+        session.step(1);
+        assert_eq!(front(&session), "a");
+
+        // Both halves of a split view are stops of their own.
+        session.show(b);
+        session.split_with(session.tabs[3].id);
+        session.show(a);
+        let visited: Vec<String> = (0..4)
+            .map(|_| {
+                session.step(1);
+                front(&session)
+            })
+            .collect();
+        assert_eq!(visited, ["b", "d", "c", "a"]);
     }
 }

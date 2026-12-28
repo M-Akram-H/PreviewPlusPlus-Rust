@@ -4,7 +4,12 @@ mod divider;
 mod parked;
 
 use crate::{
-    book::BookView, browser::use_size, graph::GraphView, notes::NoteView, pdf::PdfView, picture::PictureView,
+    book::{BookView, theme_name},
+    browser::use_size,
+    graph::GraphView,
+    notes::NoteView,
+    pdf::PdfView,
+    picture::PictureView,
     state::use_app,
 };
 use divider::Divider;
@@ -85,6 +90,9 @@ fn PaneFrame(id: Uuid, is_split: Memo<bool>, is_parked: Signal<bool>) -> impl In
     let app = use_app();
     let weight = Memo::new(move |_| app.pane(id).map_or(1.0, |pane| pane.weight));
     let title = Memo::new(move |_| app.pane(id).map(|pane| pane.title().to_owned()).unwrap_or_default());
+    // The settings can fix a kind of document to light or dark, whatever the window is.
+    let kind = Memo::new(move |_| app.pane(id).map(|pane| pane.kind));
+    let theme = Memo::new(move |_| app.fixed_appearance(kind.get()?).map(theme_name));
     let focus = move || {
         app.steering.leave_list();
         if !app.session.with_untracked(|session| session.focused().is_some_and(|pane| pane.id == id)) {
@@ -95,6 +103,7 @@ fn PaneFrame(id: Uuid, is_split: Memo<bool>, is_parked: Signal<bool>) -> impl In
         <section
             class="pane"
             data-pane=id.to_string()
+            data-theme=theme
             class:hidden=is_parked
             class:focused=move || is_split.get() && app.is_focused(id)
             style:flex-grow=move || weight.get().to_string()

@@ -14,6 +14,7 @@ mod pictures;
 mod ready;
 mod sound;
 mod timing;
+mod wave;
 mod window;
 
 pub use carrying::*;
@@ -30,4 +31,5 @@ pub use pictures::*;
 pub use ready::*;
 pub use sound::beep;
 pub use timing::*;
+pub use wave::{arrived, fetched, wave};
 pub use window::*;

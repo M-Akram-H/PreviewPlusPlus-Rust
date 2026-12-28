@@ -37,6 +37,8 @@ extern "C" {
 #[derive(Serialize)]
 pub struct Setup {
     pub style: String,
+    /// The style of the scroll bar.
+    pub scroll_bar: String,
     /// Changes whenever the lines break elsewhere.
     pub layout: String,
     /// What the controls above the page cover, in pixels.

@@ -5,7 +5,6 @@ use super::{
     menu::TabMenu,
 };
 use crate::{
-    book::theme_name,
     browser,
     state::{OpenDocument, use_app},
     widgets::{Glyph, Icon, PopupAt, TagDot},
@@ -26,10 +25,10 @@ pub fn TabView(id: Uuid) -> impl IntoView {
     let is_pinned =
         Memo::new(move |_| app.session.with(|session| session.tabs.iter().any(|tab| tab.id == id && tab.pinned)));
     let close = move || app.close_tab(id);
-    // A book gives its colours to its tab.
+    // The document in front gives its colours to its tab.
     let colors = Memo::new(move |_| if is_active.get() { app.page_colors() } else { None });
-    let theme = Signal::derive(move || colors.with(|colors| colors.as_ref().map(theme_name)));
-    let part = move |pane: Uuid| view! { <TabPart tab=id pane is_split is_active theme target /> };
+    let theme = Memo::new(move |_| if is_active.get() { app.page_theme() } else { None });
+    let part = move |pane: Uuid| view! { <TabPart tab=id pane is_split is_active target /> };
     view! {
         <div
             class="tab"
@@ -37,6 +36,7 @@ pub fn TabView(id: Uuid) -> impl IntoView {
             class:split=is_split
             class:lifted-tab=move || drag.is_lifted(Item::Tab(id))
             data-tab=id.to_string()
+            data-theme=theme
             style=("--panes", move || panes.with(Vec::len).to_string())
             style:translate=move || shifted(drag.shift(Item::Tab(id)))
             style=("--sheet", move || colors.with(|colors| colors.as_ref().map(|colors| colors.background)))
@@ -55,7 +55,7 @@ pub fn TabView(id: Uuid) -> impl IntoView {
             </Show>
             <For each=move || panes.get() key=|pane| *pane let(pane)>{part(pane)}</For>
             <Show when=move || !is_split.get()>
-                <button type="button" class="tab-close" data-theme=theme aria-label="Close Tab" title="Close Tab" on:click=move |_| close()>
+                <button type="button" class="tab-close" aria-label="Close Tab" title="Close Tab" on:click=move |_| close()>
                     <Icon glyph=Glyph::Close />
                 </button>
             </Show>
@@ -71,7 +71,6 @@ fn TabPart(
     pane: Uuid,
     is_split: Memo<bool>,
     is_active: Memo<bool>,
-    theme: Signal<Option<&'static str>>,
     target: RwSignal<Option<Uuid>>,
 ) -> impl IntoView {
     let app = use_app();
@@ -107,7 +106,6 @@ fn TabPart(
             class:lifted-tab=move || drag.is_lifted(Item::Pane { pane, tab })
             data-pane=pane.to_string()
             style:translate=move || shifted(drag.shift(Item::Pane { pane, tab }))
-            data-theme=theme
             on:contextmenu=move |_| target.set(Some(pane))
         >
             <button

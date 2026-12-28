@@ -12,9 +12,7 @@ use crate::{
 use futures_util::StreamExt;
 use gloo_net::eventsource::futures::EventSource;
 use leptos::{prelude::*, task::spawn_local};
-use model::{
-    event::ServerEvent, moving::Destination, session::Session, settings::Theme, window::Start, workspace::WorkspaceKind,
-};
+use model::{event::ServerEvent, moving::Destination, session::Session, window::Start, workspace::WorkspaceKind};
 use uuid::Uuid;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,13 +66,7 @@ impl App {
             documents: RwSignal::new(Default::default()),
             histories: RwSignal::new(Default::default()),
             thumbnails: RwSignal::new(None),
-            is_dark: Signal::derive(move || {
-                match settings.with(|settings: &model::settings::Settings| settings.theme) {
-                    Theme::System => system_is_dark.get(),
-                    Theme::Light => false,
-                    Theme::Dark => true,
-                }
-            }),
+            is_dark: RwSignal::new(system_is_dark.get_untracked()),
             frame: browser::frame(),
             islands: Islands::new(),
             carried: browser::carried_files(),
@@ -104,6 +96,7 @@ impl App {
             app.keep_islands_down();
             app.moving.follow_pointer();
         }
+        app.follow_look(system_is_dark);
         app.listen_for_goodbye();
         commands::listen(app);
         app.load();

@@ -43,15 +43,24 @@ impl Session {
     /// What a workspace looks like when it is opened for the first time.
     pub fn starting(views: &ViewSettings, kind: WorkspaceKind) -> Self {
         let mut session = Self::default();
-        session.apply_defaults(views, kind);
+        session.apply_panel_defaults(views, kind);
         session
     }
 
-    /// Puts the islands where the settings want them.
-    pub fn apply_defaults(&mut self, views: &ViewSettings, kind: WorkspaceKind) {
+    /// Puts the islands where the settings want them. Documents stay as they are.
+    pub fn apply_panel_defaults(&mut self, views: &ViewSettings, kind: WorkspaceKind) {
         self.sidebar.left_open = views.show_left;
         self.sidebar.right_open = views.show_right;
         self.sidebar.panel = if kind == WorkspaceKind::Solo { views.solo_space } else { views.space };
+    }
+
+    /// Shows open documents as the settings want new ones. The islands stay as they are.
+    pub fn apply_view_defaults(&mut self, views: &ViewSettings) {
+        for view in self.tabs.iter_mut().flat_map(|tab| &mut tab.panes).map(|pane| &mut pane.view) {
+            view.lay_out(views.pdf_layout);
+            view.markdown_mode = views.markdown_mode;
+            view.dark_pages = None;
+        }
     }
 }
 
@@ -335,8 +344,41 @@ mod tests {
         let mut session = Session { focus_mode: true, ..Session::default() };
         let saved = serde_json::to_string(&session).unwrap();
         assert_eq!(serde_json::from_str::<Session>(&saved).unwrap(), session);
-        session.apply_defaults(&ViewSettings::default(), WorkspaceKind::Folder);
+        session.apply_panel_defaults(&ViewSettings::default(), WorkspaceKind::Folder);
         assert!(session.focus_mode, "the settings are about the islands only");
+    }
+
+    /// Settings has a button under Panels and another under Views. Neither may undo what the other is about.
+    ///
+    /// Swift: testApplyingPanelDefaultsAndViewDefaultsEachLeaveTheOtherAlone
+    #[test]
+    fn defaults_of_panels_and_of_views_leave_each_other_alone() {
+        let views = ViewSettings { show_right: true, pdf_layout: PdfLayout::TwoPages, ..Default::default() };
+        let mut session = Session::default();
+        session.open("Note.md", DocumentKind::Markdown);
+        let changed = ViewState {
+            markdown_mode: MarkdownMode::Read,
+            dark_pages: Some(true),
+            zoom: Some(Zoom::Scale(1.5)),
+            page: 7,
+            ..Default::default()
+        };
+        session.tabs[0].panes[0].view = changed.clone();
+
+        session.apply_panel_defaults(&views, WorkspaceKind::Folder);
+        assert!(session.sidebar.right_open);
+        assert_eq!(session.tabs[0].panes[0].view, changed, "the tab keeps the view it was given");
+
+        session.sidebar.right_open = false;
+        session.apply_view_defaults(&views);
+        let expected = ViewState {
+            markdown_mode: MarkdownMode::Edit,
+            dark_pages: None,
+            pdf_layout: PdfLayout::TwoPages,
+            ..changed
+        };
+        assert_eq!(session.tabs[0].panes[0].view, expected);
+        assert!(!session.sidebar.right_open, "panels stay as they are");
     }
 
     #[test]

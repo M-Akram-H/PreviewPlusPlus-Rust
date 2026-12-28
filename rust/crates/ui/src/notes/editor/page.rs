@@ -59,6 +59,8 @@ pub struct Shown {
     pub rows: Vec<Row>,
     /// What the rows were drawn from.
     note: Option<Arc<Note>>,
+    /// Whether the diagrams between them are for a dark page.
+    is_dark: bool,
 }
 
 impl Shown {
@@ -107,6 +109,7 @@ impl Editor {
         self.blocks.ask(page.missing);
         let focus = self.selected.get_value().focus;
         let note = self.note.get_untracked();
+        let is_dark = self.document.is_dark.get_untracked();
         let is_changed = self.shown.try_update_value(|shown| {
             let (old, new) = (&shown.rows, &page.rows);
             let same = |(old, new): &(&Row, &Row)| old.html == new.html;
@@ -123,10 +126,10 @@ impl Editor {
             }
             shown.rows = page.rows;
             shown.note = Some(note);
-            is_changed
+            std::mem::replace(&mut shown.is_dark, is_dark) != is_dark || is_changed
         });
         if is_changed == Some(true) {
-            dress(&host, self.document.app.is_dark.get_untracked());
+            dress(&host, is_dark);
             self.embeds.settle(self, &host);
         }
         self.number_lines(&host);
@@ -155,7 +158,7 @@ impl Editor {
             DocumentKind::Rtf => {
                 let app = self.document.app;
                 let font = |style: &rtf::Style| app.fonts.rich_css(&style.font, style.bold, style.italic);
-                self.document.rich.runs.with(|runs| rich::page(text, runs, &marks, app.is_dark.get(), font))
+                self.document.rich.runs.with(|runs| rich::page(text, runs, &marks, self.document.is_dark.get(), font))
             }
             DocumentKind::Json | DocumentKind::Code if text.len() <= MAX_STYLED => {
                 let marks = [marks, self.bracket_marks()].concat();

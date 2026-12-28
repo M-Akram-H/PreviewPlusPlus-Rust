@@ -215,6 +215,6 @@ pub static MENUS: &[MenuGroup] = &[
         title: "Rich Text",
         entries: &[Do(Bold), Do(Italic), Do(Underline), Line, Do(ShowFonts), Do(TextColor)],
     },
-    MenuGroup { title: "Window", entries: &[Do(NextTab), Do(PreviousTab), Do(MoveTabLeft), Do(MoveTabRight)] },
+    MenuGroup { title: "Window", entries: &[Do(PreviousTab), Do(NextTab), Do(MoveTabLeft), Do(MoveTabRight)] },
     MenuGroup { title: "Help", entries: &[Do(Shortcuts), Do(Tour), Do(FitWidthAlias), Do(FitHeightAlias)] },
 ];

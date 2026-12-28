@@ -107,6 +107,7 @@ pub enum Glyph {
     Sidebar,
     SidebarRight,
     Signature,
+    Sparkles,
     Split,
     Square,
     SquareSlash,

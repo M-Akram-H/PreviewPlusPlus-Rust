@@ -43,8 +43,9 @@ impl Viewer {
                 _ => return false,
             },
             (false, true) => match key.as_str() {
-                "arrowup" => return self.step_color(-1),
-                "arrowdown" => return self.step_color(1),
+                // With Shift, these change the view.
+                "arrowup" if !event.shift_key() => return self.step_color(-1),
+                "arrowdown" if !event.shift_key() => return self.step_color(1),
                 _ => return false,
             },
             (false, false) => return self.plain_key(&key, event.shift_key()),

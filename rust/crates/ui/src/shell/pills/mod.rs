@@ -5,7 +5,7 @@ mod breadcrumb;
 mod controls;
 mod navigation;
 
-use crate::{book::theme_name, browser::use_size, state::use_app};
+use crate::{browser::use_size, state::use_app};
 use breadcrumb::Breadcrumb;
 pub use controls::Controls;
 use leptos::{html, prelude::*};
@@ -38,8 +38,8 @@ pub fn Pills() -> impl IntoView {
         <div
             class="pills"
             class:compact=is_compact
-            // On a book, they follow the light or dark of its page.
-            data-theme=move || app.page_colors().as_ref().map(theme_name)
+            // They follow the light or dark of the page below them.
+            data-theme=move || app.page_theme()
             node_ref=row
         >
             <NavigationPill />

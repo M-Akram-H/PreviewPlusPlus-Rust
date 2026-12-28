@@ -14,6 +14,7 @@
 
 mod actions;
 mod context_menu;
+mod dark_pages;
 mod document;
 mod embedded;
 mod find;

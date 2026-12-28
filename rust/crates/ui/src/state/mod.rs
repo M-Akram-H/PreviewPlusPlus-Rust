@@ -22,6 +22,7 @@ mod islands;
 mod leaving;
 mod left_open;
 mod listening;
+mod look;
 mod menu;
 mod moving;
 mod notices;
@@ -164,7 +165,8 @@ pub struct App {
     histories: RwSignal<HashMap<Uuid, History>>,
     /// Whether the pages stand beside the PDF, if not as the settings say.
     thumbnails: RwSignal<Option<bool>>,
-    pub is_dark: Signal<bool>,
+    /// Whether the window is dark. Documents can be fixed to one of both.
+    pub is_dark: RwSignal<bool>,
     /// Whether the window fills the screen.
     frame: Signal<Frame>,
     islands: Islands,
