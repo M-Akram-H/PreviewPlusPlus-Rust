@@ -42,11 +42,9 @@
   scrollbar-width: none;
 }
 
+/* The tabs lie in the strip itself, beside the buttons, so that both share its room. */
 .tab-line {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: end;
-  gap: 1px;
+  display: contents;
 }
 
 /* The buttons behind the last tab. */
@@ -67,9 +65,11 @@
 .tab {
   position: relative;
   display: flex;
-  flex: 0 1 200px;
+  flex: 0 1 auto;
   align-items: center;
   gap: 6px;
+  /* Not as a basis for flex: the strip would be as wide as all names in full, and the buttons behind it far away. */
+  width: 200px;
   min-width: 104px;
   height: 29px;
   padding: 0 10px 0 13px;
@@ -81,8 +81,8 @@
 
 /* Wider with every pane, so that the names stay readable. */
 .tab.split {
-  flex-basis: calc(200px * max(1, 0.65 * var(--panes)));
   gap: 3px;
+  width: calc(200px * max(1, 0.65 * var(--panes)));
   min-width: calc(75px * var(--panes) + 13px);
   padding: 0 8px;
 }
