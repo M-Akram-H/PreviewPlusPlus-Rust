@@ -53,7 +53,12 @@ fn Header(app: App, shown: Memo<Arc<Vec<Shown>>>) -> impl IntoView {
     let chosen = Memo::new(move |_| highlights.chosen.with(|chosen| chosen.len()));
     let count =
         Signal::derive(move || (chosen.get() == 0).then(|| shown.with(|files| files.iter().map(Shown::count).sum())));
-    let can_copy = move || shown.with(|files| files.iter().any(|file| file.file.file.can_copy));
+    let can_copy = move || {
+        highlights.chosen.with(|ids| {
+            let ids = (!ids.is_empty()).then_some(ids);
+            shown.with(|files| files.iter().any(|file| file.file.file.can_copy && file.meant(ids).next().is_some()))
+        })
+    };
     let detail = Signal::derive(move || {
         let text = if chosen.get() == 0 {
             "Copies the ones shown, with their sources. Ctrl-click entries to copy only those."
@@ -103,7 +108,7 @@ fn Nothing(app: App) -> impl IntoView {
             (
                 Glyph::Brain,
                 "No Highlights or Notes".to_owned(),
-                "Highlights, notes, and text boxes from the PDFs and EPUBs here will appear in this list.",
+                "Bookmarks, highlights, notes, and text boxes from the PDFs and EPUBs here will appear in this list.",
             )
         } else if query.is_empty() {
             (

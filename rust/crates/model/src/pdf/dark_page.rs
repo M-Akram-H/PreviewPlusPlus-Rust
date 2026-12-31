@@ -4,8 +4,8 @@
 //! inversion also flips every hue, so red links become cyan and yellow highlights blue.
 
 const PAPER: f64 = 30.0 / 255.0;
-/// Short of pure white, which glares in long passages of text.
-const INK: f64 = 232.0 / 255.0;
+/// Pure white. A softer grey made small letters look washed out.
+const INK: f64 = 1.0;
 
 type Rgb = [f64; 3];
 

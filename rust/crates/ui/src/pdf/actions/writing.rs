@@ -4,7 +4,7 @@ use crate::pdf::{
     tools::Tool,
     viewer::{Draft, Editing, Viewer},
 };
-use leptos::prelude::*;
+use leptos::{prelude::*, task::spawn_local};
 use model::pdf::{Annotation, AnnotationShape, PdfEdit, Point, Rect};
 
 impl Viewer {
@@ -26,7 +26,8 @@ impl Viewer {
             self.tool.set(Some(Tool::TextBox));
         }
         self.select_only(annotation.id.clone());
-        self.editing.set(Some(Editing::new(Draft::of(annotation), caret)));
+        let is_foreign = annotation.is_foreign;
+        self.editing.set(Some(Editing { is_foreign, ..Editing::new(Draft::of(annotation), caret) }));
     }
 
     pub fn edit_selected(self) {
@@ -59,6 +60,23 @@ impl Viewer {
         });
     }
 
+    /// "Save". Every change goes to the disk at once, except for the words that are being written.
+    pub fn save(self) {
+        if self.editing.with_untracked(Option::is_some) {
+            self.finish_editing(true);
+        }
+        self.document.finish_typing();
+        spawn_local(async move {
+            let is_done = self.document.settled().await.is_some();
+            // What went wrong has been said already.
+            if is_done
+                && !self.app.notice.with_untracked(|notice| notice.as_ref().is_some_and(|notice| notice.is_error))
+            {
+                self.app.tell("Saved");
+            }
+        });
+    }
+
     /// Saves what was written, unless nothing was. An emptied text box goes away.
     pub fn finish_editing(self, keeps_selection: bool) {
         let rect = untrack(|| self.edited_box()).map(|(_, rect)| rect);
@@ -80,7 +98,8 @@ impl Editing {
     /// What happens to the file if the writing ends now, and the name of what is on the page then. `rect` is the box
     /// with room for all words.
     pub(super) fn outcome(self, rect: Option<Rect>) -> (Option<PdfEdit>, Option<String>) {
-        let Self { session, mut draft, before, needed, .. } = self;
+        let Self { session, mut draft, before, opened, needed, .. } = self;
+        let is_changed = opened != draft;
         let is_empty = draft.shape.text().trim().is_empty();
         let is_box = matches!(draft.shape, AnnotationShape::TextBox { .. });
         // Words that need no more room than before leave the box as it was.
@@ -89,7 +108,6 @@ impl Editing {
         if let (AnnotationShape::TextBox { rect: known, .. }, Some(rect), false) = (&mut draft.shape, rect, had_room) {
             *known = rect;
         }
-        let is_changed = before.as_ref() != Some(&draft);
         let Draft { id, page, color, shape } = draft;
         match id {
             None if is_empty => (None, None),

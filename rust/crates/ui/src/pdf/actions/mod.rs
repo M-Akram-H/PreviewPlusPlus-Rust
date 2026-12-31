@@ -3,6 +3,7 @@
 //!
 //! This file takes tools in hand and puts them away.
 
+mod bookmarks;
 mod changes;
 mod exports;
 mod kept;
@@ -24,6 +25,10 @@ impl Viewer {
     pub fn choose(self, tool: Tool) {
         if !self.may_change() {
             return;
+        }
+        // The words would still be in the file, only nobody could see them there.
+        if tool == Tool::Redact && untrack(|| self.document.rights()).is_protected {
+            return self.app.fail("A password-protected PDF can’t be redacted.");
         }
         // The first click on "Text Box" ends writing and keeps the tool.
         if tool == Tool::TextBox && self.is_writing_in_box() {

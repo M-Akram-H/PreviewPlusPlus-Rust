@@ -87,6 +87,70 @@
   pointer-events: none;
 }
 
+/* Fields of a form. The picture of the page shows what is in them, unless something else is being entered. */
+.form {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.form-field {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.form.passive .form-field,
+.form-field.covered {
+  pointer-events: none;
+}
+
+.form-field.shaded::after {
+  position: absolute;
+  inset: 0.5px;
+  border-radius: 2px;
+  background: rgb(0 122 255 / 13%);
+  content: "";
+  pointer-events: none;
+}
+
+.page.dark .form-field.shaded::after {
+  background: rgb(10 132 255 / 20%);
+}
+
+@media (prefers-contrast: more) {
+  .form-field.shaded::after {
+    border: 1px solid rgb(0 122 255);
+  }
+}
+
+.form-field > :is(input, textarea, select, button) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: transparent;
+  resize: none;
+}
+
+.form-field > button {
+  padding: 0;
+  cursor: pointer;
+}
+
+.form-field > select {
+  cursor: pointer;
+}
+
+/* The list of a menu is not a part of the page. */
+.form-field option {
+  background: var(--field);
+  color: var(--ink);
+}
+
 .page-link {
   position: absolute;
   border-radius: 2px;

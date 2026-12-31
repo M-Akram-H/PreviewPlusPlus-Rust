@@ -5,7 +5,7 @@ use axum::{
 };
 use model::{
     document::{DocumentKind, StatusTag},
-    file::{FileEntry, FileNode, FileOperationResult, OtherApp, Pasted},
+    file::{FileEntry, FileNode, FileOperation, FileOperationResult, OtherApp, Pasted},
     quick_open::FoundFile,
     search::{FindOptions, Place, Scan, SearchRequest, SearchResults, SearchStage},
 };
@@ -142,8 +142,11 @@ async fn uploads_never_overwrite() {
 }
 
 #[tokio::test]
-async fn uploads_the_app_cannot_show_are_refused() {
+async fn programs_are_no_uploads() {
     let app = TestApp::start().await;
+    // A note can link to it.
+    let letter = request(Method::POST, &app.at("upload?folder=&name=a.docx")).body(Body::from("x")).unwrap();
+    assert_eq!(app.send(letter).await.status, StatusCode::OK);
     let upload = request(Method::POST, &app.at("upload?folder=&name=a.exe")).body(Body::from("x")).unwrap();
     assert_eq!(app.send(upload).await.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(!app.documents.join("a.exe").exists());
@@ -214,4 +217,19 @@ async fn a_wrong_expression_is_told() {
     let request = SearchRequest { query: "(".into(), options, kind: None, stage: SearchStage::Names, from: 0 };
     let answer = app.post(&app.at("search"), &request).await;
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_note_with_words_brings_its_folders_along() {
+    let app = TestApp::start().await;
+    let write = async |name: &str| {
+        let (name, text) = (name.to_owned(), "# Monday".to_owned());
+        app.post(&app.at("files"), &FileOperation::WriteNote { parent: String::new(), name, text }).await
+    };
+    let made: FileOperationResult = write("Journal/2026/03.09.md").await.json();
+    assert_eq!(made.path.as_deref(), Some("Journal/2026/03.09.md"));
+    assert_eq!(app.read("Journal/2026/03.09.md"), "# Monday");
+    let other: FileOperationResult = write("Journal/2026/03.09.md").await.json();
+    assert_eq!(other.path.as_deref(), Some("Journal/2026/03.09 2.md"), "nothing is overwritten");
+    assert_eq!(write("../outside.md").await.status, StatusCode::BAD_REQUEST);
 }

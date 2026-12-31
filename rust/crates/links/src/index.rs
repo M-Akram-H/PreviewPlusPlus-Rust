@@ -1,12 +1,13 @@
 use crate::names::Names;
-use library::{Folder, Result, file_paths};
+use library::{Folder, Result, all_paths};
 use markdown::{NoteLink, Outline, outline, split_anchor};
 use model::{
     document::DocumentKind,
-    link::{Mention, TagCount},
+    embed::is_attachment,
+    link::{Alias, Mention, NoteNames, TagCount},
 };
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     fs,
     time::SystemTime,
 };
@@ -17,6 +18,8 @@ const MAX_NOTE_BYTES: u64 = 8 * 1024 * 1024;
 #[derive(Default)]
 pub struct Index {
     pub(crate) entries: BTreeMap<String, Entry>,
+    /// Files for other apps, such as a Word document. They have no place in the graph, but links lead to them.
+    attachments: BTreeSet<String>,
     pub(crate) names: Names,
 }
 
@@ -25,14 +28,19 @@ pub(crate) struct Entry {
     modified: Option<SystemTime>,
     pub outline: Outline,
     /// The note's lines, for snippets.
-    lines: Vec<String>,
+    pub lines: Vec<String>,
 }
 
 impl Index {
     /// Catches up with the disk, reading only notes that changed.
     pub fn refresh(&mut self, folder: &Folder) -> Result<()> {
         let mut previous = std::mem::take(&mut self.entries);
-        for (path, kind) in file_paths(folder)? {
+        self.attachments.clear();
+        for (path, kind) in all_paths(folder)? {
+            let Some(kind) = kind else {
+                self.attachments.extend(Some(path).filter(|path| is_attachment(path)));
+                continue;
+            };
             let metadata = folder.existing(&path).and_then(|real| Ok(fs::metadata(real)?)).ok();
             let modified = metadata.as_ref().and_then(|metadata| metadata.modified().ok());
             let entry = match previous.remove(&path) {
@@ -47,8 +55,16 @@ impl Index {
             };
             self.entries.insert(path, entry);
         }
-        self.names = Names::of(self.entries.keys().cloned());
+        self.names = Names::of(self.paths().cloned());
+        for (path, entry) in &self.entries {
+            entry.outline.aliases.iter().for_each(|alias| self.names.add_alias(alias, path));
+        }
         Ok(())
+    }
+
+    /// Everything that a link can lead to.
+    pub(crate) fn paths(&self) -> impl Iterator<Item = &String> {
+        self.entries.keys().chain(&self.attachments)
     }
 
     /// Where a link in the document `source` leads.
@@ -83,14 +99,32 @@ impl Index {
         })
     }
 
-    pub fn tags(&self) -> Vec<TagCount> {
+    /// Swift: namesInWorkspace in WorkspaceSessionController+LinkedNotes.swift
+    pub fn note_names(&self) -> NoteNames {
+        let aliases = self.entries.iter().flat_map(|(path, entry)| {
+            entry.outline.aliases.iter().map(|name| Alias { name: name.clone(), path: path.clone() })
+        });
+        let mut aliases: Vec<Alias> = aliases.collect();
+        aliases.sort_by_cached_key(|alias| alias.name.to_lowercase());
+        NoteNames { aliases, tags: self.tags() }
+    }
+
+    /// The most used first, with the number of notes that have them (Swift: tagCounts in WorkspaceLinkIndex+Links.swift).
+    fn tags(&self) -> Vec<TagCount> {
         // The first spelling found stands for all of them.
         let mut counts: BTreeMap<String, TagCount> = BTreeMap::new();
-        for tag in self.entries.values().flat_map(|entry| &entry.outline.tags) {
-            let count = counts.entry(tag.name.to_lowercase());
-            count.or_insert_with(|| TagCount { name: tag.name.clone(), count: 0 }).count += 1;
+        for entry in self.entries.values() {
+            let mut seen = HashSet::new();
+            for tag in &entry.outline.tags {
+                let name = tag.name.to_lowercase();
+                if seen.insert(name.clone()) {
+                    counts.entry(name).or_insert_with(|| TagCount { name: tag.name.clone(), count: 0 }).count += 1;
+                }
+            }
         }
-        counts.into_values().collect()
+        let mut tags: Vec<TagCount> = counts.into_values().collect();
+        tags.sort_by_key(|tag| std::cmp::Reverse(tag.count));
+        tags
     }
 
     /// One mention per line, however often the line matches.
@@ -148,6 +182,29 @@ mod tests {
     }
 
     #[test]
+    fn links_lead_to_files_of_other_apps_but_never_to_programs() {
+        let (_temp, _folder, index) =
+            workspace(&[("a.md", "[[Letter.docx]] [[tool.exe]]"), ("in/Letter.docx", ""), ("tool.exe", "")]);
+        assert_eq!(index.find("Letter.docx", true, "a.md"), Some("in/Letter.docx".into()));
+        assert_eq!(index.find("in/Letter.docx", false, "a.md"), Some("in/Letter.docx".into()));
+        assert_eq!(index.find("tool.exe", true, "a.md"), None);
+        assert_eq!(index.backlinks("in/Letter.docx").len(), 1);
+        let graph = index.graph(|_| false);
+        assert_eq!((graph.nodes.len(), graph.edges.len(), graph.missing.len()), (1, 0, 0));
+    }
+
+    /// Swift: aliases in WorkspaceLinkResolver.swift
+    #[test]
+    fn a_note_is_found_by_its_other_names_unless_a_file_has_one() {
+        let algebra = "---\naliases: [LA, Plan]\n---\n";
+        let (_temp, _folder, index) = workspace(&[("Algebra.md", algebra), ("x/Plan.md", ""), ("a.md", "[[la#Part]]")]);
+        assert_eq!(index.find("la", true, "a.md"), Some("Algebra.md".into()));
+        assert_eq!(index.find("la", false, "a.md"), None);
+        assert_eq!(index.find("Plan", true, "a.md"), Some("x/Plan.md".into()));
+        assert_eq!(index.backlinks("Algebra.md").len(), 1);
+    }
+
+    #[test]
     fn the_graph_knows_notes_that_are_still_missing() {
         let (_temp, _folder, index) =
             workspace(&[("a.md", "[[b]] [[Later#Idea]] ![[gone.png]] [site](https://example.com)"), ("b.md", "[[a]]")]);
@@ -157,9 +214,21 @@ mod tests {
     }
 
     #[test]
+    fn a_note_is_named_without_a_link() {
+        let algebra = "---\naliases: [LA]\n---\nAlgebra itself";
+        let (_temp, _folder, index) =
+            workspace(&[("Algebra #done.md", algebra), ("a.md", "[[Algebra]]\nMore algebra, or LA."), ("b.md", "")]);
+        let found = index.unlinked("Algebra #done.md");
+        assert_eq!(found.iter().map(|found| found.text.as_str()).collect::<Vec<_>>(), ["algebra", "LA"]);
+        assert_eq!((found[1].mention.path.as_str(), found[1].mention.line, found[1].column), ("a.md", 1, 17));
+        assert!(index.unlinked("b.md").is_empty() && index.unlinked("gone.md").is_empty());
+    }
+
+    #[test]
     fn tags_ignore_case_and_include_nested_ones() {
-        let (_temp, _folder, index) = workspace(&[("a.md", "#Exam and #exam\n#exam/ss26\n#example")]);
-        assert_eq!(index.tagged("exam").iter().map(|m| m.line).collect::<Vec<_>>(), [0, 1]);
+        let (_temp, _folder, index) =
+            workspace(&[("a.md", "#Exam and #exam\n#exam/ss26\n#example"), ("b.md", "#exam")]);
+        assert_eq!(index.tagged("exam").iter().map(|m| m.line).collect::<Vec<_>>(), [0, 1, 0]);
         assert_eq!(
             index.tags().iter().map(|t| (t.name.as_str(), t.count)).collect::<Vec<_>>(),
             [("Exam", 2), ("exam/ss26", 1), ("example", 1)]

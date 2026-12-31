@@ -68,8 +68,8 @@ fn policy(remote_images: bool, is_floating: bool) -> String {
     let outside = if is_floating { "'self'" } else { "'none'" };
     format!(
         "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; \
-         img-src 'self' data: blob:{images}; font-src 'self' data:; connect-src 'self'; frame-src 'self'; \
-         base-uri 'none'; form-action 'none'; frame-ancestors {outside}"
+         img-src 'self' data: blob:{images}; media-src 'self'; font-src 'self' data:; connect-src 'self'; \
+         frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors {outside}"
     )
 }
 

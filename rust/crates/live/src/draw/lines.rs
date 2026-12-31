@@ -8,6 +8,8 @@ use crate::{
 use highlight::{escaped, to_html};
 use std::ops::Range;
 
+/// What the HTML of an embedded note has in it.
+const NOTE: &str = "class=\"note-embed\"";
 /// Longer formulas stay as they are written.
 const MAX_FORMULA: usize = 5000;
 
@@ -23,6 +25,7 @@ impl Sheet<'_> {
             Kind::HtmlBlock => self.html(&part.range, is_touched),
             Kind::Properties => self.properties(&part.range, is_touched),
             Kind::Table { columns, head } => self.table(&part.range, columns, *head, is_touched),
+            Kind::Embed { label, .. } => self.embed(&part.range, label, is_touched),
             _ => self.word(part, is_touched),
         }
     }
@@ -50,7 +53,15 @@ impl Sheet<'_> {
             Kind::Picture => self.picture(range, is_touched),
             Kind::Escape => self.signs(range.start..range.start + 1, is_touched),
             Kind::Html => self.add(range, Item::class(if is_touched { "html" } else { "html quiet" })),
-            Kind::Comment => self.add(range, Item::class(if is_touched { "comment" } else { "comment quiet" })),
+            Kind::Comment | Kind::Aside => {
+                self.add(range, Item::class(if is_touched { "comment" } else { "comment quiet" }));
+            }
+            Kind::BlockName => self.add(range, Item::class(if is_touched { "block-name" } else { "block-name quiet" })),
+            Kind::Footnote => {
+                self.add(range.clone(), Item::class("inline-note"));
+                self.signs(range.start..range.start + 2, is_touched);
+                self.signs(range.end - 1..range.end, is_touched);
+            }
             _ => {}
         }
     }
@@ -71,6 +82,18 @@ impl Sheet<'_> {
         }
         if precedes_blank {
             self.class(line, "before-blank");
+        }
+        let sections = self.note.sections();
+        if let Ok(index) = sections.binary_search_by_key(&range.start, |section| section.heading) {
+            let section = &sections[index];
+            let is_folded = self.view.folds.is_folded(section);
+            if is_folded {
+                self.class(line, "folded");
+            }
+            self.looks[line].before = format!(
+                "<span class=\"fold\" contenteditable=\"false\" data-length=\"0\" role=\"button\" aria-label=\"Fold or unfold\" aria-expanded=\"{}\"></span>",
+                !is_folded
+            );
         }
         let words = self.text[range.start + level..range.end].trim_start();
         if !words.is_empty() {
@@ -151,6 +174,26 @@ impl Sheet<'_> {
             self.add(range, Item::instead(html, signs));
         } else {
             self.add(range, Item::class("source"));
+        }
+    }
+
+    /// An embedded note stands in place of its line. Everywhere else it is a link, and so is what cannot be shown.
+    ///
+    /// Swift: prepareLiveElements in MarkdownEditorCoordinator+Live.swift
+    fn embed(&mut self, range: &Range<usize>, label: &Range<usize>, is_touched: bool) {
+        let source = &self.text[range.clone()];
+        let lines = self.lines(range);
+        let is_alone = lines.len() == 1 && self.text[self.line(lines.start)].trim() == source;
+        if is_alone && !is_touched && self.view.with_pictures {
+            // A note that is missing, or shows this one, comes back as a link.
+            if let Some(html) = self.rendered(source).filter(|html| html.contains(NOTE)) {
+                return self.block(lines, "note-block rendered", range.start + 3, html);
+            }
+        }
+        self.add(range.clone(), Item::class("link"));
+        if !is_touched {
+            self.add(range.start..label.start, Item::hidden());
+            self.add(label.end..range.end, Item::hidden());
         }
     }
 

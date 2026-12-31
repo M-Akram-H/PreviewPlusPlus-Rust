@@ -22,7 +22,7 @@ pub fn excerpt(documents: &Documents, project: &Project, path: &str, place: usiz
         }
         _ => return Err(AppError::new(ErrorCode::Unsupported, "This file has no pages.")),
     };
-    let texts = documents.texts(project, path, kind);
+    let texts = documents.texts(&project.folder, path, kind);
     if kind == DocumentKind::Epub {
         let text = texts.get(place).cloned().unwrap_or_default();
         return Ok(Excerpt { text, location: Some(format!("chapter {}", place + 1)), name: "this chapter".into() });

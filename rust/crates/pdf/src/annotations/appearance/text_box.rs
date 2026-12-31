@@ -3,7 +3,7 @@
 use super::{canvas::Canvas, font::FontList};
 use fonts::{Layout, Library, Line, lay_out};
 use lopdf::Document;
-use model::pdf::{Rect, TEXT_BOX_INSET, TextAlign, TextBoxStyle};
+use model::pdf::{Rect, Rgba, TEXT_BOX_INSET, TextAlign, TextBoxStyle};
 use std::fmt::Write;
 
 /// How high a box must be for its words.
@@ -29,29 +29,43 @@ pub fn draw(document: &mut Document, canvas: &mut Canvas, rect: Rect, text: &str
         }
         canvas.rectangle(rect.expanded(-style.border / 2.0), "S");
     }
-    words(document, canvas, rect, &set(text, rect.width, style), style);
+    let inner = Rect {
+        x: rect.x + TEXT_BOX_INSET.0,
+        y: rect.y + TEXT_BOX_INSET.1,
+        width: rect.width - 2.0 * TEXT_BOX_INSET.0,
+        ..rect
+    };
+    words(document, canvas, inner, &set(text, rect.width, style), style.size, style.color, style.align);
 }
 
-fn words(document: &mut Document, canvas: &mut Canvas, rect: Rect, layout: &Layout, style: &TextBoxStyle) {
-    canvas.fill_with(style.color);
+/// Draws lines from the top of `place`, which is as wide as they may be.
+pub fn words(
+    document: &mut Document,
+    canvas: &mut Canvas,
+    place: Rect,
+    layout: &Layout,
+    size: f64,
+    color: Rgba,
+    align: TextAlign,
+) {
+    canvas.fill_with(color);
     let mut fonts = FontList::of(layout);
     let mut operators = String::from("BT\n");
-    let room = rect.width - 2.0 * TEXT_BOX_INSET.0;
     for (index, line) in layout.lines.iter().enumerate() {
-        let baseline = rect.y + TEXT_BOX_INSET.1 + index as f64 * layout.line_height + layout.ascent;
-        let rest = room - line.width;
-        let left = match style.align {
+        let baseline = place.y + index as f64 * layout.line_height + layout.ascent;
+        let rest = place.width - line.width;
+        let left = match align {
             TextAlign::Left => 0.0,
             TextAlign::Justified if !line.is_backwards => 0.0,
             TextAlign::Center => rest / 2.0,
             TextAlign::Right | TextAlign::Justified => rest,
         };
-        let stretch = if style.align == TextAlign::Justified && line.continues { stretch(line, rest) } else { 0.0 };
+        let stretch = if align == TextAlign::Justified && line.continues { stretch(line, rest) } else { 0.0 };
         let left = if stretch > 0.0 { 0.0 } else { left };
-        let mut x = rect.x + TEXT_BOX_INSET.0 + left;
+        let mut x = place.x + left;
         for run in &line.runs {
             let (name, codes) = fonts.codes(&run.font);
-            let _ = writeln!(operators, "/{name} {:.2} Tf", style.size);
+            let _ = writeln!(operators, "/{name} {size:.2} Tf");
             // Glyphs are placed one by one. That is the only way to get every offset right in all viewers.
             for glyph in &run.glyphs {
                 // Page space runs downwards, so letters are flipped back upright.

@@ -114,6 +114,28 @@ async fn the_words_in_programs_and_rich_text_are_found() {
 }
 
 #[tokio::test]
+async fn words_are_found_in_every_file_of_the_computer() {
+    let app = TestApp::start().await;
+    app.write("Trips/2026/Lake.md", "First\nWe saw a heron\n");
+    app.write("Birds.pdf", paper(&["", "A heron again"]));
+    app.write("Heron.md", "");
+    let (mut hits, mut stages) = (Vec::new(), SearchStage::all(None));
+    // More of the same kind may still come, but this few files take one turn.
+    for stage in stages.drain(..) {
+        let found: SearchResults = app.post("/api/computer", &wanted("heron", stage)).await.json();
+        assert_eq!((found.next, found.scans.len()), (None, 0), "nobody waits for scans of a whole computer");
+        hits.extend(found.hits);
+    }
+    let found: Vec<_> = hits.iter().map(|hit| (hit.path.clone(), hit.is_name, hit.place)).collect();
+    let expected = [
+        (app.absolute("Heron.md"), true, None),
+        (app.absolute("Trips/2026/Lake.md"), false, Some(Place::Line(1))),
+        (app.absolute("Birds.pdf"), false, Some(Place::Page(1))),
+    ];
+    assert_eq!(found, expected);
+}
+
+#[tokio::test]
 async fn the_find_bar_knows_where_the_words_are() {
     let app = TestApp::start().await;
     app.write("B.pdf", paper(&["One heron and another heron", "", "An egret"]));

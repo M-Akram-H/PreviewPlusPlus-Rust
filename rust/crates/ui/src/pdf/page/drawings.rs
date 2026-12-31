@@ -5,7 +5,8 @@
 
 use super::Area;
 use crate::pdf::{
-    text_box::BoxView,
+    sharpness::pixels_per_point,
+    text_box::{BoxView, position},
     viewer::{Draft, Viewer},
 };
 use leptos::prelude::*;
@@ -26,6 +27,11 @@ impl Viewer {
         });
         self.drafts.with(|drafts| drawn.extend(drafts.iter().filter(|draft| draft.page == page).cloned()));
         drawn
+    }
+
+    /// The look of a text box of another program, as sharp as the page.
+    pub(super) fn look_address(self, id: &str) -> Option<String> {
+        self.document.look_address(id, pixels_per_point(self.sharpness.get())?, self.has_dark_pages())
     }
 
     /// A colour of the palette as this page shows it.
@@ -87,7 +93,31 @@ pub(super) fn Boxes(drawn: Memo<Vec<Draft>>, viewer: Viewer, scale: Memo<f64>) -
         AnnotationShape::TextBox { rect, text, style } => Some(view! { <BoxView rect text style viewer scale /> }),
         _ => None,
     };
-    move || drawn.get().into_iter().filter_map(text_box).collect_view()
+    let looks_as_before = move |draft: &Draft| {
+        draft.id.as_ref().is_some_and(|id| viewer.document.keeps_look(id, &draft.shape)).then(|| draft.shape.bounds())
+    };
+    let others = Memo::new(move |_| {
+        let named = |draft: &Draft| Some((draft.id.clone()?, looks_as_before(draft)?));
+        drawn.with(|drawn| drawn.iter().filter_map(named).collect::<Vec<_>>())
+    });
+    // The pictures stay while their boxes are dragged, and only go to another place.
+    let look = move |(id, first): (String, Rect)| {
+        let address = untrack(|| viewer.look_address(&id));
+        let place = Memo::new(move |known: Option<&Rect>| {
+            let now = others.with(|others| others.iter().find(|(other, _)| *other == id).map(|(_, place)| *place));
+            now.or(known.copied()).unwrap_or(first)
+        });
+        view! {
+            <img class="text-box" alt="" decoding="sync" src=address style=move || position(place.get(), scale.get()) />
+        }
+    };
+    view! {
+        {move || {
+            let ours = drawn.get().into_iter().filter(|draft| looks_as_before(draft).is_none());
+            ours.filter_map(text_box).collect_view()
+        }}
+        <For each=move || others.get() key=|(id, _)| id.clone() children=look />
+    }
 }
 
 #[component]

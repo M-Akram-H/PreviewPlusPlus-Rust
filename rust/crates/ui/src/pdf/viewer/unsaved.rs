@@ -2,7 +2,7 @@
 
 use super::Viewer;
 use leptos::prelude::*;
-use model::pdf::{Annotation, AnnotationShape, InkColor, Placement, Point, Rect};
+use model::pdf::{Annotation, AnnotationShape, InkColor, Placement, Point, Rect, TEXT_BOX_INSET};
 use uuid::Uuid;
 
 /// How an annotation is about to be.
@@ -47,6 +47,10 @@ pub struct Editing {
     pub draft: Draft,
     /// As it was before. `None` for something new.
     pub before: Option<Draft>,
+    /// What the editor began with. Leaving it like this changes nothing.
+    pub opened: Draft,
+    /// Another program drew the box, with less room around its words than this one leaves.
+    pub is_foreign: bool,
     /// Where on the page the cursor goes. Without it, everything is selected.
     pub caret: Option<Point>,
     /// The height that the words need: now, and when the writing began.
@@ -63,7 +67,21 @@ pub struct Cropping {
 impl Editing {
     pub fn new(draft: Draft, caret: Option<Point>) -> Self {
         let before = draft.id.is_some().then(|| draft.clone());
-        Self { session: Uuid::new_v4(), draft, before, caret, needed: (0.0, 0.0) }
+        let (opened, session) = (draft.clone(), Uuid::new_v4());
+        Self { session, draft, before, opened, is_foreign: false, caret, needed: (0.0, 0.0) }
+    }
+
+    /// Makes room so that no line breaks which did not break before. `longest` is the longest one, in points.
+    pub fn keep_lines(&mut self, longest: f64) {
+        let before = self.before.as_ref().map(|before| before.shape.bounds());
+        let (AnnotationShape::TextBox { rect, .. }, Some(before)) = (&mut self.opened.shape, before) else { return };
+        // As soon as something is changed, the box belongs to whoever changes it.
+        if self.is_foreign && self.draft.shape.bounds() == *rect && longest <= before.width {
+            rect.width = before.width.max(longest.ceil() + 2.0 * TEXT_BOX_INSET.0);
+            if let AnnotationShape::TextBox { rect: drawn, .. } = &mut self.draft.shape {
+                drawn.width = rect.width;
+            }
+        }
     }
 }
 

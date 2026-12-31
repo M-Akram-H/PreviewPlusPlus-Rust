@@ -11,6 +11,10 @@ use mermaid::diagram_at;
 pub enum Typing {
     /// `[[lin`
     Link { from: usize, query: String },
+    /// `[[Linear#eig`, or `[[#eig` for the note itself. A paragraph is meant if the query starts with `^`
+    Place { from: usize, note: String, query: String },
+    /// `#exa`
+    Tag { from: usize, query: String },
     /// `/tab` at the start of a line, where blocks and formulas can go
     Block { from: usize, query: String },
     /// `/frac` or `\frac`, anywhere
@@ -38,13 +42,21 @@ pub fn typing(text: &str, cursor: usize) -> Option<Typing> {
     }
     if let Some(position) = line.rfind("[[") {
         let query = &line[position + 2..];
-        if !query.contains([']', '|', '#']) {
-            return Some(Typing::Link { from: start + position + 2, query: query.to_owned() });
+        let from = start + position + 2;
+        if let Some((note, query)) = query.split_once('#').filter(|_| !query.contains([']', '|'])) {
+            return Some(Typing::Place { from, note: note.to_owned(), query: query.to_owned() });
+        }
+        if !query.contains([']', '|']) {
+            return Some(Typing::Link { from, query: query.to_owned() });
         }
     }
     let trimmed = line.trim_start();
     if let Some(query) = trimmed.strip_prefix('/').filter(|query| is_search(query)) {
         return Some(Typing::Block { from: cursor - trimmed.len(), query: query.to_owned() });
+    }
+    let word = line.rsplit(char::is_whitespace).next().unwrap_or_default();
+    if let Some(query) = word.strip_prefix('#').filter(|query| is_tag(query)) {
+        return Some(Typing::Tag { from: cursor - word.len(), query: query.to_owned() });
     }
     // Among words, one letter is not enough to know that a formula is meant.
     let is_start = |before: &str| before.is_empty() || before.ends_with([' ', '(', '|', '*', '\u{a0}']);
@@ -81,6 +93,12 @@ fn command(line: &str) -> Option<(usize, String)> {
     (is_wanted && !query.is_empty()).then(|| (position, format!("{sign}{query}")))
 }
 
+/// Also of a tag that has only just begun.
+fn is_tag(name: &str) -> bool {
+    let is_part = |char: char| char.is_alphanumeric() || "_/-".contains(char);
+    !name.is_empty() && find::fold(name).chars().all(is_part)
+}
+
 fn is_search(query: &str) -> bool {
     query.len() < MAX_QUERY && query.chars().all(|c| c.is_alphanumeric() || c == ' ') && !query.starts_with(' ')
 }
@@ -91,7 +109,7 @@ pub struct Block {
     pub text: &'static str,
 }
 
-pub const BLOCKS: [Block; 14] = [
+pub const BLOCKS: [Block; 16] = [
     Block { name: "Heading 1", text: "# |" },
     Block { name: "Heading 2", text: "## |" },
     Block { name: "Heading 3", text: "### |" },
@@ -106,9 +124,16 @@ pub const BLOCKS: [Block; 14] = [
     Block { name: "Formula", text: "$$\n|\n$$" },
     Block { name: "Table", text: "| | |  |\n| --- | --- |\n|  |  |" },
     Block { name: "Divider", text: "---\n|" },
+    Block { name: "Footnote", text: "^[|]" },
+    Block { name: "Comment", text: "%%|%%" },
 ];
 
 impl Block {
+    /// Whether it can stand among words.
+    pub fn is_inline(&self) -> bool {
+        matches!(self.name, "Footnote" | "Comment")
+    }
+
     /// The text without the cursor mark, and where the cursor goes.
     pub fn expand(&self) -> (String, usize) {
         // In a table, the mark is the second bar.
@@ -131,6 +156,25 @@ mod tests {
     fn recognises_links() {
         assert_eq!(at_end("ü [[Lin"), Some(Typing::Link { from: 5, query: "Lin".into() }));
         assert_eq!(at_end("[[Linear]] and"), None);
+    }
+
+    #[test]
+    fn recognises_parts_of_notes() {
+        let place =
+            |from, note: &str, query: &str| Some(Typing::Place { from, note: note.into(), query: query.into() });
+        assert_eq!(at_end("see [[Linear#ei"), place(6, "Linear", "ei"));
+        assert_eq!(at_end("[[#^some words"), place(2, "", "^some words"));
+        assert_eq!(at_end("[[Linear#eigen|the"), None);
+    }
+
+    #[test]
+    fn recognises_tags() {
+        let tag = |from, query: &str| Some(Typing::Tag { from, query: query.into() });
+        assert_eq!(at_end("a\n#pro"), tag(2, "pro"));
+        assert_eq!(at_end("so #über/x-1"), tag(3, "über/x-1"));
+        for text in ["#", "# pro", "a#pro", "#pro.", "\\#pro"] {
+            assert_eq!(at_end(text), None, "{text}");
+        }
     }
 
     #[test]

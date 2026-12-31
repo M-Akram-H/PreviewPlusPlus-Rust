@@ -35,6 +35,21 @@ pub struct ViewSettings {
     pub listed: Listed,
     /// Whether "Highlights & Notes" lists those of all files. It is what was chosen last.
     pub all_highlights: bool,
+    /// What is open below the tools for a note.
+    pub open_lists: Vec<NoteList>,
+}
+
+/// What the right island lists for a note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoteList {
+    /// Notes that link here.
+    Linked,
+    /// Where its own links lead.
+    Outgoing,
+    /// Where it is named without a link.
+    Unlinked,
+    Tags,
 }
 
 impl Default for ViewSettings {
@@ -56,6 +71,7 @@ impl Default for ViewSettings {
             landscape_zoom: OpenZoom::FitHeight,
             listed: Listed::default(),
             all_highlights: false,
+            open_lists: vec![NoteList::Linked],
         }
     }
 }
@@ -128,6 +144,7 @@ impl OpenZoom {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Listed {
+    pub bookmarks: bool,
     pub highlights: bool,
     pub notes: bool,
     pub text_boxes: bool,
@@ -140,7 +157,15 @@ pub struct Listed {
 
 impl Default for Listed {
     fn default() -> Self {
-        Self { highlights: true, notes: true, text_boxes: true, links: true, hyperlinks: true, other: true }
+        Self {
+            bookmarks: true,
+            highlights: true,
+            notes: true,
+            text_boxes: true,
+            links: true,
+            hyperlinks: true,
+            other: true,
+        }
     }
 }
 

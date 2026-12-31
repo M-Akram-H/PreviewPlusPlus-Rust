@@ -10,7 +10,7 @@ use model::{
     book::{Book, BookMark, BookMatch, BookMemory, BookState},
     file::{SaveText, SavedText, TextFile},
     highlights::HighlightPart,
-    link::{Graph, GraphPlaces, Mention},
+    link::{Graph, GraphPlaces, LinkedNote, Mention, NoteNames, UnlinkedMention},
     markdown::{RenderRequest, RenderedNote},
     search::{FindOptions, FindRequest},
 };
@@ -39,6 +39,11 @@ impl Project {
         send(Method::DELETE, &self.about("kept", path), &()).await
     }
 
+    /// The HTML of every slide of a note.
+    pub async fn slides(self, note: &RenderRequest) -> Result<Vec<String>> {
+        post(&self.at("slides"), note).await
+    }
+
     pub async fn render(self, note: &RenderRequest) -> Result<RenderedNote> {
         post(&self.at("render"), note).await
     }
@@ -49,6 +54,23 @@ impl Project {
 
     pub async fn backlinks(self, path: &str) -> Result<Vec<Mention>> {
         get(&self.about("backlinks", path)).await
+    }
+
+    pub async fn unlinked(self, path: &str) -> Result<Vec<UnlinkedMention>> {
+        get(&self.about("unlinked", path)).await
+    }
+
+    pub async fn tagged(self, tag: &str) -> Result<Vec<Mention>> {
+        get(&self.at(&format!("tagged?tag={}", encode(tag)))).await
+    }
+
+    pub async fn names(self) -> Result<NoteNames> {
+        get(&self.at("names")).await
+    }
+
+    /// The note that a wikilink calls `name`, in the note at `from`. `None` if there is no such note.
+    pub async fn linked(self, name: &str, from: &str) -> Result<Option<LinkedNote>> {
+        get(&self.at(&format!("linked?target={}&wiki=true&from={}", encode(name), encode(from)))).await
     }
 
     /// The text around a page or chapter, with room for `limit` characters.

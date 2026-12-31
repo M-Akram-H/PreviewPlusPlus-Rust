@@ -41,6 +41,17 @@ pub fn selected_text() -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
 
+/// What the selection on the page begins in.
+pub fn selected_element() -> Option<Element> {
+    let node = window().get_selection().ok()??.get_range_at(0).ok()?.start_container().ok()?;
+    node.dyn_ref::<Element>().cloned().or_else(|| node.parent_element())
+}
+
+/// Whether the cursor is in some other field than `text`.
+pub fn is_typing_elsewhere(text: Option<&HtmlElement>) -> bool {
+    focused_element().is_some_and(|element| Some(&element) != text && is_editable(Some(element.into())))
+}
+
 /// Opens an address outside the app.
 pub fn open_externally(address: &str) {
     let _ = window().open_with_url_and_target_and_features(address, "_blank", "noopener");

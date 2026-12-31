@@ -86,6 +86,7 @@ impl PdfDocument {
         }
         self.remember_pictures(&edit);
         let Some(job) = self.enqueue(Job::Edit(Box::new(edit.clone()))) else { return };
+        self.entry_sent(&edit, job);
         let new = changes_of(&edit, job);
         if !new.is_empty() {
             self.changes.update(|changes| merge(changes, new));
@@ -93,6 +94,7 @@ impl PdfDocument {
     }
 
     pub fn undo(self) {
+        self.finish_typing();
         if self.info.with_untracked(|info| info.as_ref().is_some_and(|info| info.can_undo)) || self.is_working() {
             self.enqueue(Job::Undo);
         }
@@ -141,6 +143,7 @@ impl PdfDocument {
                         // What was drawn before the step may not be true any more.
                         changes.retain(|change| !(is_step && change.is_saved));
                     });
+                    self.entries_saved(number, is_step);
                     self.accept(info, annotations, keeps_pages);
                     if !keeps_pages {
                         self.read_links(&path).await;
@@ -155,6 +158,7 @@ impl PdfDocument {
     fn give_up(self, queue: &Queue, error: ApiError) {
         queue.clear();
         self.changes.try_update(Vec::clear);
+        self.entries.try_update(Vec::clear);
         if error.code == ErrorCode::Conflict {
             self.app.fail(
                 "Another program has changed this file. Its version is shown now, so please repeat your last change.",

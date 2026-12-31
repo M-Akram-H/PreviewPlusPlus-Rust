@@ -23,6 +23,10 @@ pub enum MenuEntry {
     Do(Command),
     /// A choice, in a menu of its own.
     Choose(&'static str, &'static [Command]),
+    /// The files that were opened last.
+    OpenRecent,
+    /// The notes in the templates folder.
+    InsertTemplate,
     Line,
 }
 
@@ -43,12 +47,12 @@ impl MenuEntry {
         match self {
             Self::Do(command) => std::slice::from_ref(command),
             Self::Choose(_, commands) => commands,
-            Self::Line => &[],
+            Self::OpenRecent | Self::InsertTemplate | Self::Line => &[],
         }
     }
 }
 
-use MenuEntry::{Choose, Do, Line};
+use MenuEntry::{Choose, Do, InsertTemplate, Line, OpenRecent};
 
 pub static MENUS: &[MenuGroup] = &[
     MenuGroup {
@@ -58,8 +62,10 @@ pub static MENUS: &[MenuGroup] = &[
             Do(NewSoloWindow),
             Do(NewDocument),
             Do(NewNote),
+            Do(DailyNote),
             Do(OpenFile),
             Do(OpenWorkspace),
+            OpenRecent,
             Line,
             Do(ImportFiles),
             Do(ImportFolder),
@@ -85,7 +91,16 @@ pub static MENUS: &[MenuGroup] = &[
     },
     MenuGroup {
         title: "Edit",
-        entries: &[Do(Undo), Do(Redo), Line, Do(Find), Do(FindInWorkspace), Do(FindNext), Do(FindPrevious)],
+        entries: &[
+            Do(Undo),
+            Do(Redo),
+            Line,
+            Do(Find),
+            Do(FindAndReplace),
+            Do(FindInWorkspace),
+            Do(FindNext),
+            Do(FindPrevious),
+        ],
     },
     MenuGroup {
         title: "View",
@@ -108,11 +123,14 @@ pub static MENUS: &[MenuGroup] = &[
             Line,
             Do(Back),
             Do(Forward),
+            Line,
+            Do(GoToPage),
             Do(PreviousPage),
             Do(NextPage),
             Line,
             Do(RotateLeft),
             Do(RotateRight),
+            Do(CropPicture),
             Line,
             Do(Tag(StatusTag::Todo)),
             Do(Tag(StatusTag::Doing)),
@@ -186,6 +204,7 @@ pub static MENUS: &[MenuGroup] = &[
             Do(Arm(Tool::Picture)),
             Do(RotatePictureLeft),
             Do(RotatePictureRight),
+            Do(ToggleBookmark),
             Do(AddPage(PageStyle::Blank)),
             Do(AddPage(PageStyle::Ruled)),
             Do(AddPage(PageStyle::Grid)),
@@ -222,6 +241,15 @@ pub static MENUS: &[MenuGroup] = &[
             Do(InsertTable),
             Do(FormulaLibrary),
             Do(DiagramLibrary),
+            InsertTemplate,
+            Do(MoveToNewNote),
+            Line,
+            Do(RecordAudio),
+            Do(PresentSlides),
+            Line,
+            Do(ToggleFold),
+            Do(FoldAll),
+            Do(UnfoldAll),
         ],
     },
     MenuGroup {

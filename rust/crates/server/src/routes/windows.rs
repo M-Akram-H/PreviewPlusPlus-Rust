@@ -7,7 +7,7 @@ use axum::{
     extract::{Path, Query, State},
 };
 use model::{
-    recent::Recent,
+    recent::{OpenedFile, Recent},
     window::{ClosedWindow, Start, Wish},
 };
 use serde::Deserialize;
@@ -88,6 +88,34 @@ pub struct Document {
 /// Shows a file in the file manager, whatever it belongs to.
 pub async fn reveal(State(app): Shared, Query(document): Query<Document>) {
     app.config.host.reveal(&[document.path]);
+}
+
+/// What was opened last in any window, and whether it is still there.
+pub async fn opened_files(State(app): Shared) -> Result<Json<Vec<OpenedFile>>> {
+    blocking(move || {
+        let paths = app.store.opened_files()?.into_iter();
+        Ok(Json(paths.map(|path| OpenedFile { is_there: PathBuf::from(&path).is_file(), path }).collect()))
+    })
+    .await
+}
+
+pub async fn note_opened_file(State(app): Shared, Query(document): Query<Document>) -> Result<()> {
+    blocking(move || {
+        let path = document.path.to_string_lossy().into_owned();
+        app.documents(std::slice::from_ref(&path))?;
+        Ok(app.store.note_opened_file(&path)?)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct ForgetOpened {
+    /// All of them without one.
+    path: Option<String>,
+}
+
+pub async fn forget_opened_files(State(app): Shared, Query(forget): Query<ForgetOpened>) -> Result<()> {
+    blocking(move || Ok(app.store.forget_opened_files(forget.path.as_deref())?)).await
 }
 
 /// Files that are gone are left out.

@@ -48,12 +48,21 @@ impl Editor {
             event.prevent_default();
             return self.tick(&task);
         }
+        if let Some(arrow) = on(".fold") {
+            event.prevent_default();
+            let row = self.row_of(&arrow);
+            return row.into_iter().for_each(|row| self.toggle_fold(row.range.start));
+        }
         if let Some(button) = on(".copy-code") {
             event.prevent_default();
             return self.copy_code(&button);
         }
+        // Players have buttons of their own.
+        if on(".media").is_some() {
+            return;
+        }
         // Boxes fold with the click that follows.
-        if on("summary, a.embed").is_some() {
+        if on("summary, a.embed, a.note-embed-title").is_some() {
             return event.prevent_default();
         }
         if let Some(shown) = on("[data-at]") {

@@ -42,7 +42,7 @@ mod tests {
     fn white_becomes_paper_and_black_becomes_ink() {
         let mut image = PageImage { width: 2, height: 1, pixels: vec![255, 255, 255, 255, 0, 0, 0, 255] };
         apply(&mut image, &[]);
-        assert_eq!(image.pixels, [30, 30, 30, 255, 232, 232, 232, 255]);
+        assert_eq!(image.pixels, [30, 30, 30, 255, 255, 255, 255, 255]);
     }
 
     #[test]

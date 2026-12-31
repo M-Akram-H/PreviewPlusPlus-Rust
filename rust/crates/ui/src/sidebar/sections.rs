@@ -176,10 +176,14 @@ fn sections_of(document: OpenDocument) -> Vec<Section> {
                 label: format!("p.{}", page + 1),
                 target: page,
             };
-            if info.outline.is_empty() {
-                return (0..info.pages.len()).map(|index| page(index, format!("Page {}", index + 1), 0)).collect();
+            let outline = info.outline.iter().map(|item| page(item.page, item.title.clone(), item.level));
+            let has_chapters = info.outline.iter().filter(|item| item.level == 0).count() > 1;
+            if has_chapters || info.bookmarks.is_empty() && !info.outline.is_empty() {
+                return outline.collect();
             }
-            info.outline.iter().map(|item| page(item.page, item.title.clone(), item.level)).collect()
+            // With nothing but bookmarks, the pages are still listed below them.
+            let pages = (0..info.pages.len()).map(|index| page(index, format!("Page {}", index + 1), 0));
+            outline.chain(pages).collect()
         }),
         OpenDocument::Book(book) => book.book.with(|book| {
             let chapters = book.iter().flat_map(|book| &book.chapters).enumerate();

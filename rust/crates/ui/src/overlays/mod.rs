@@ -19,6 +19,7 @@ mod switcher;
 pub use switcher::TabSwitcher;
 
 use crate::{
+    notes::Slides,
     print::PrintSheet,
     state::{Overlay, use_app},
 };
@@ -42,6 +43,10 @@ pub fn Overlays() -> impl IntoView {
             Overlay::SaveAs { path, text, chosen } => view! { <save_as::SaveAs path text chosen /> }.into_any(),
             Overlay::Print => match app.focused_note() {
                 Some(editor) => view! { <PrintSheet editor /> }.into_any(),
+                None => ().into_any(),
+            },
+            Overlay::Slides => match app.focused_note() {
+                Some(editor) => view! { <Slides editor /> }.into_any(),
                 None => ().into_any(),
             },
             Overlay::Signature(done) => view! { <signature::SignaturePad done /> }.into_any(),

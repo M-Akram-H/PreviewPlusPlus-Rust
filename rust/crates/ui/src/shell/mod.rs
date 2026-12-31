@@ -15,6 +15,7 @@ mod main_menu;
 mod notices;
 mod panes;
 mod pills;
+mod recording_bar;
 mod sign_in;
 mod tabs;
 mod update_strip;
@@ -40,6 +41,7 @@ use model::{app::APP_NAME, terminal::TerminalPlacement, workspace::WorkspaceColo
 use notices::Notices;
 use panes::Tabs;
 use pills::Pills;
+use recording_bar::RecordingBar;
 use sign_in::SignIn;
 use tabs::{DropPreview, TabBar, provide_tab_drag};
 use update_strip::UpdateStrip;
@@ -75,6 +77,7 @@ pub fn Root() -> impl IntoView {
             Screen::Ready if app.is_floating() => view! { <FloatingWindow /> }.into_any(),
             Screen::Ready => view! { <Window /><UpperEdge /> }.into_any(),
         }}
+        <RecordingBar />
         <Notices />
         <HoverLabels />
         <Show when=move || !app.is_floating()>

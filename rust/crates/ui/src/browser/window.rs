@@ -54,6 +54,11 @@ pub fn now() -> i64 {
     (js_sys::Date::now() / 1000.0) as i64
 }
 
+/// Milliseconds since the page was opened. Nobody can set this clock.
+pub fn clock() -> f64 {
+    window().performance().map_or(0.0, |clock| clock.now())
+}
+
 pub async fn pause(time: Duration) {
     let (done, waiting) = futures_util::future::AbortHandle::new_pair();
     set_timeout(move || done.abort(), time);

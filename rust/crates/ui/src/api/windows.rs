@@ -8,7 +8,8 @@ use gloo_net::http::Method;
 use model::{
     file::FileOperation,
     quick_open::FoundFile,
-    recent::Recent,
+    recent::{OpenedFile, Recent},
+    search::{SearchRequest, SearchResults},
     window::{ClosedWindow, Start, Wish},
     workspace::{ListedFiles, NewGroup, NewSolo, Workspace},
 };
@@ -100,6 +101,26 @@ pub async fn has_copied_files() -> Result<bool> {
 /// Files anywhere on the computer whose names match.
 pub async fn search_computer(query: &str) -> Result<Vec<FoundFile>> {
     get(&format!("/api/computer?query={}", encode(query))).await
+}
+
+/// One step of a search for words in all of them.
+pub async fn search_words(request: &SearchRequest) -> Result<SearchResults> {
+    post("/api/computer", request).await
+}
+
+/// What was opened last in any window.
+pub async fn opened_files() -> Result<Vec<OpenedFile>> {
+    get("/api/opened").await
+}
+
+pub async fn note_opened_file(path: &str) -> Result<()> {
+    put(&format!("/api/opened?path={}", encode(path)), &()).await
+}
+
+/// Forgets one of them, or all.
+pub async fn forget_opened_files(path: Option<&str>) -> Result<()> {
+    let which = path.map(|path| format!("?path={}", encode(path))).unwrap_or_default();
+    send(Method::DELETE, &format!("/api/opened{which}"), &()).await
 }
 
 pub async fn recents() -> Result<Vec<Recent>> {

@@ -14,12 +14,13 @@ use super::{
     word_pill::WordPill,
 };
 use crate::{
-    find::FindBar,
-    state::{Jump, OpenDocument, use_app},
+    find::{FindBar, Replacing},
+    state::{App, Jump, OpenDocument, use_app},
 };
 use leptos::prelude::*;
 use model::{
     document::DocumentKind,
+    file::file_name,
     search::Place,
     session::{ContentWidth, MarkdownMode},
     settings::NoteFont,
@@ -53,13 +54,7 @@ pub fn NoteView(pane: Uuid) -> impl IntoView {
         }
     });
 
-    let font = Memo::new(move |_| {
-        app.settings.with(|settings| match settings.notes.font {
-            NoteFont::System => "",
-            NoteFont::Serif => "serif",
-            NoteFont::Monospace => "monospace",
-        })
-    });
+    let font = Memo::new(move |_| font_class(app));
 
     view! {
         <div
@@ -75,6 +70,10 @@ pub fn NoteView(pane: Uuid) -> impl IntoView {
                 step=move |by| editor.step_match(by)
                 enter=move |()| editor.submit_find()
                 leave=move |()| editor.leave_find()
+                replacing=Replacing {
+                    is_possible: Signal::derive(move || editor.can_replace()),
+                    replace: Callback::new(move |is_all| editor.replace(is_all)),
+                }
             />
             <Problems document />
             <Show when=move || is_written() && app.settings.with(|settings| settings.notes.formula_library)>
@@ -110,13 +109,43 @@ pub fn NoteView(pane: Uuid) -> impl IntoView {
     .into_any()
 }
 
+/// The class with the letters that were chosen in the settings.
+pub(super) fn font_class(app: App) -> &'static str {
+    app.settings.with(|settings| match settings.notes.font {
+        NoteFont::System => "",
+        NoteFont::Serif => "serif",
+        NoteFont::Monospace => "monospace",
+    })
+}
+
 /// Reading, there are no lines, only the section a line is in.
 fn go_to_section(editor: Editor, line: usize) {
     let heading = editor.document.rendered.with_untracked(|note| {
         note.headings.iter().take_while(|heading| heading.line <= line).last().map(|heading| heading.slug.clone())
     });
     if let Some(slug) = heading {
-        scroll_to(editor.page, &slug);
+        scroll_to(editor, &slug);
+    }
+}
+
+/// To the paragraph that `[[Note#^name]]` means.
+///
+/// Swift: WorkspaceSessionController+MarkdownLinks.swift
+fn go_to_block(editor: Editor, name: &str, is_reading: bool) {
+    let document = editor.document;
+    let line = document
+        .text
+        .with_untracked(|text| live::excerpt::find(text, name).map(|range| text[..range.start].matches('\n').count()));
+    match line {
+        Some(line) if is_reading => {
+            editor.unfold_line(line);
+            scroll_to_line(editor, line);
+        }
+        Some(line) => editor.go_to_line(line),
+        None => {
+            let name = document.path.with_untracked(|path| file_name(path).to_owned());
+            document.app.tell(format!("The linked paragraph is no longer in “{name}”."));
+        }
     }
 }
 
@@ -136,7 +165,10 @@ fn follow_jumps(editor: Editor, mode: Memo<MarkdownMode>) {
         // The text and its rendering are put on the page in between.
         set_timeout(
             move || match jump {
-                Jump::Heading(slug) => go_to_heading(editor, &slug),
+                Jump::Heading(slug) => match slug.strip_prefix('^') {
+                    Some(name) => go_to_block(editor, name, mode.get_untracked() == MarkdownMode::Read),
+                    None => go_to_heading(editor, &slug),
+                },
                 Jump::Match { hit, .. } if mode.get_untracked() == MarkdownMode::Edit => {
                     editor.find.close();
                     let envelope = document.envelope.get_untracked();

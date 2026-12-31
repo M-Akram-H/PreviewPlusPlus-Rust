@@ -157,7 +157,10 @@ impl App {
         self.floating_gone(window);
         self.close_floating_of(window);
         self.note_closed(window);
-        let Some(place) = self.windows.open().remove(&window).and_then(|window| window.place) else { return };
+        let closed = self.windows.open().remove(&window);
+        // Another window can say what has become of it.
+        self.end_recording_of(window);
+        let Some(place) = closed.and_then(|window| window.place) else { return };
         if self.windows.showing(place).is_some() {
             return;
         }

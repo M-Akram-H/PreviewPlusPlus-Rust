@@ -5,22 +5,39 @@ use crate::{PdfFile, Result, text, text::RunningText};
 use hayro::hayro_syntax::object::{Array, Dict, Name};
 use model::{
     highlights::{Highlight, HighlightKind},
-    pdf::{Annotation, AnnotationShape, Rect},
+    pdf::{Annotation, AnnotationShape, InkColor, OutlineItem, Rect},
     search::Place,
 };
 use std::{collections::HashMap, ops::Range};
 
-/// In the order of the file.
+/// The bookmarks, and then everything else in the order of the file.
 pub fn read(file: &PdfFile) -> Result<Vec<Highlight>> {
+    let mut found = bookmarks(file);
     if !(0..file.page_count()).any(|page| has_any(file, page)) {
-        return Ok(Vec::new());
+        return Ok(found);
     }
     let annotations = file.annotations()?;
-    let mut found = Vec::new();
     for annotations in annotations.chunk_by(|a, b| a.page == b.page) {
         found.extend(on_page(file, annotations)?);
     }
     Ok(found)
+}
+
+/// Most files have no table of contents, and only those that do are read as a whole.
+fn bookmarks(file: &PdfFile) -> Vec<Highlight> {
+    if !file.has_outline() {
+        return Vec::new();
+    }
+    let highlight = |OutlineItem { title, page, .. }| Highlight {
+        id: format!("{page}:Bookmark"),
+        kind: HighlightKind::Bookmark,
+        place: Place::Page(page),
+        chapter: None,
+        excerpt: title,
+        color: InkColor::default(),
+        mark: None,
+    };
+    file.bookmarks().into_iter().map(highlight).collect()
 }
 
 /// Most files have none. This tells without reading all of the file.

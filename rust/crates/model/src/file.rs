@@ -46,6 +46,15 @@ impl FileNode {
         }
     }
 
+    /// The same, and the files that the app cannot open.
+    pub fn all_files(&self) -> Vec<&FileNode> {
+        match &self.entry {
+            FileEntry::File { .. } | FileEntry::Other { .. } => vec![self],
+            FileEntry::Folder { children } => children.iter().flat_map(Self::all_files).collect(),
+            FileEntry::Missing => Vec::new(),
+        }
+    }
+
     pub fn tag(&self) -> Option<StatusTag> {
         match self.entry {
             FileEntry::File { tag, .. } | FileEntry::Other { tag } => tag,
@@ -94,6 +103,12 @@ pub enum FileOperation {
     CreateNote {
         parent: String,
         name: String,
+    },
+    /// A note that has words already. The folders in its name, as in `2026/03/Monday`, are made on the way.
+    WriteNote {
+        parent: String,
+        name: String,
+        text: String,
     },
     CreatePdf {
         parent: String,

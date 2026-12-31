@@ -7,10 +7,11 @@ use library::{Folder, LibraryError, Watcher, file_paths, listed_files, path_text
 use links::Index;
 use model::{
     app::ErrorCode,
-    document::{DocumentKind, StatusTag},
+    document::{DocumentKind, StatusTag, is_binary},
     event::ServerEvent,
     file::{FileNode, below, is_absolute, join, parent_of},
     pod::Pod,
+    settings::{LinkFormat, NoteSettings},
     workspace::{SOLO, Workspace, WorkspaceKind},
 };
 use std::{
@@ -177,12 +178,31 @@ impl Project {
         })
     }
 
+    /// A link to a file, as the settings want it. `file` and `note` are written the same way.
+    pub fn link_to(&self, index: &Index, file: &str, note: &str, format: LinkFormat) -> String {
+        if self.pod_around(note).is_some() {
+            // In a Pod nothing is found by its name alone.
+            return links::link_to(file, note, None);
+        }
+        index.link_to(&self.to_library(file), &self.to_library(note), format)
+    }
+
+    /// The folder for the attachments of a note, as the settings want it. A note that lies elsewhere has them next to it.
+    pub fn attachments_of(&self, note: &str, settings: &NoteSettings) -> String {
+        let (inside, pod) = (self.to_library(note), self.pods.with(note));
+        if is_absolute(&inside) && pod.is_none() {
+            return parent_of(note).to_owned();
+        }
+        self.local_name(settings.attachments_of(&inside, pod))
+    }
+
     /// Why a link leads nowhere, if there is no note to be written there.
     pub fn problem(&self, target: &str, wiki: bool, from: &str) -> Option<String> {
         if let Some(pod) = self.pod_around(from) {
             return Some(pods::problem(pod, target, wiki, from));
         }
-        let is_note = DocumentKind::detect(target).is_none_or(|kind| kind == DocumentKind::Markdown);
+        let is_note =
+            DocumentKind::detect(target).is_none_or(|kind| kind == DocumentKind::Markdown) && !is_binary(target);
         let is_quote = !wiki && target.starts_with('/');
         (!is_note || is_quote).then(|| format!("No file named “{target}” was found."))
     }

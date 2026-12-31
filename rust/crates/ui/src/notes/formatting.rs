@@ -4,6 +4,8 @@ use super::{
     editing::{self, Change},
     editor::Editor,
     format,
+    moment::Moment,
+    template,
 };
 use leptos::prelude::*;
 use model::document::DocumentKind;
@@ -22,6 +24,13 @@ impl Editor {
 
     pub fn table(self) {
         self.edit(|_, selection| Change::insert(selection, TABLE));
+    }
+
+    /// Its fields are filled in for this note.
+    pub fn insert_template(self, template: &str) {
+        let title = self.document.path.with_untracked(|path| template::title_of(path));
+        let words = template::fill(template, &title, &Moment::now());
+        self.edit(|_, selection| Change::insert(selection, &words));
     }
 
     pub fn link(self) {

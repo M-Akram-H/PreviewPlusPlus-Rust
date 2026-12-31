@@ -3,6 +3,7 @@
 use crate::{
     floating::{Floating, Followed},
     moving::{TabWish, WindowPoint},
+    recording::{Recording, RecordingWish},
     update::AppUpdate,
     window::LeftWindow,
 };
@@ -26,6 +27,12 @@ pub enum ServerEvent {
     NewPdf { window: Option<Uuid>, folder: String, name: String },
     /// Something that was asked for from outside did not work.
     Problem { message: String },
+    /// Something is done that took its time. One window says so, or the first one if there was none.
+    Said { window: Option<Uuid>, message: String },
+    /// Sound is being recorded into a note, or no longer.
+    RecordingChanged { recording: Option<Recording> },
+    /// Asks the window that records to do this.
+    RecordingWanted { window: Uuid, wish: RecordingWish },
     /// All documents that float in windows of their own.
     FloatingChanged { all: Vec<Floating> },
     /// Asks the window to open something from a floating one that belongs to it.

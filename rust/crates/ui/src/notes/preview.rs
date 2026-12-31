@@ -6,7 +6,7 @@ use super::{
     links::follow,
 };
 use crate::browser::{closest, copy_text};
-use leptos::{ev, html, prelude::*, task::spawn_local};
+use leptos::{ev, prelude::*, task::spawn_local};
 use model::{file::file_stem, session::MarkdownMode};
 use wasm_bindgen::prelude::*;
 
@@ -29,8 +29,13 @@ pub fn Preview(editor: Editor) -> impl IntoView {
         let (html, dark) = (document.rendered.with(|note| note.html.clone()), document.is_dark.get());
         spawn_local(async move {
             typeset(&page, &html, dark).await;
+            editor.fold_page();
             editor.embeds.settle(editor, &page);
         });
+    });
+    Effect::new(move || {
+        editor.folds.track();
+        editor.fold_page();
     });
     let has_title = move || document.app.settings.with(|settings| settings.notes.show_title);
     view! {
@@ -50,7 +55,9 @@ fn clicked(editor: Editor, event: &ev::MouseEvent) {
     if is_in_embed(event.target()) {
         return;
     }
-    if let Some(checkbox) = closest(event.target(), "input[data-line]") {
+    if let Some(arrow) = closest(event.target(), ".fold") {
+        editor.fold_by(&arrow);
+    } else if let Some(checkbox) = closest(event.target(), "input[data-line]") {
         // The note changes, and the new rendering ticks the box.
         event.prevent_default();
         editor.toggle_task(checkbox.get_attribute("data-line").and_then(|line| line.parse().ok()).unwrap_or(0));
@@ -60,9 +67,11 @@ fn clicked(editor: Editor, event: &ev::MouseEvent) {
         show_copied(&button);
     } else if let Some(link) = closest(event.target(), "a") {
         event.prevent_default();
-        match link.get_attribute("href").and_then(|href| href.strip_prefix('#').map(str::to_owned)) {
+        let href = link.get_attribute("href").unwrap_or_default();
+        // A lone `#` belongs to a link that says where it leads in its `data-` attributes.
+        match href.strip_prefix('#').filter(|place| !place.is_empty()).map(str::to_owned) {
             Some(footnote) => {
-                scroll_to(editor.page, &footnote);
+                scroll_to(editor, &footnote);
             }
             None => follow(editor.document, &link, event.ctrl_key() || event.meta_key()),
         }
@@ -71,7 +80,7 @@ fn clicked(editor: Editor, event: &ev::MouseEvent) {
 
 /// Shows a heading, in whichever half of the view is open.
 pub fn go_to_heading(editor: Editor, slug: &str) {
-    if !scroll_to(editor.page, slug) {
+    if !scroll_to(editor, slug) {
         let line = editor.document.rendered.with_untracked(|note| {
             note.headings.iter().find(|heading| heading.slug == slug).map(|heading| heading.line)
         });
@@ -82,11 +91,12 @@ pub fn go_to_heading(editor: Editor, slug: &str) {
 }
 
 /// Whether there was such an element.
-pub fn scroll_to(page: NodeRef<html::Article>, id: &str) -> bool {
-    let Some(page) = page.get_untracked() else { return false };
+pub fn scroll_to(editor: Editor, id: &str) -> bool {
+    let Some(page) = editor.page.get_untracked() else { return false };
     let Ok(Some(target)) = page.query_selector(&format!("[id=\"{}\"]", id.replace(['"', '\\'], ""))) else {
         return false;
     };
+    editor.unfold_element(&target);
     target.scroll_into_view();
     true
 }

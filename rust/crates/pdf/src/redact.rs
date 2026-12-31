@@ -16,6 +16,9 @@ const SCALE: f64 = 3.0;
 const MAX_SIDE: f64 = 5_000.0;
 
 pub fn export(file: &PdfFile, marks: &[RedactionMark]) -> Result<Vec<u8>> {
+    if file.rights().is_protected {
+        return Err(PdfError::Protected);
+    }
     let sizes = file.page_sizes();
     // Checked first: a mark that hides nothing must not produce a file that looks redacted.
     if marks.is_empty() || !marks.iter().all(|mark| sizes.get(mark.page).is_some_and(|size| is_visible(mark, size))) {

@@ -42,7 +42,7 @@ pub fn page(text: &str, runs: &Runs, marks: &[Mark], is_dark: bool, font: impl F
             write_piece(text, here, css, marks, &mut html);
         }
         html.push_str(if words.is_empty() { "<br></div>" } else { "</div>" });
-        rows.push(Row { range, line, signs: 0, is_block: false, html });
+        rows.push(Row { range, line, signs: 0, is_block: false, is_away: false, html });
     }
     Page { rows, missing: Vec::new() }
 }

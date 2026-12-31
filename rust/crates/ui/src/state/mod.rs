@@ -25,14 +25,17 @@ mod listening;
 mod look;
 mod menu;
 mod moving;
+mod new_notes;
 mod notices;
 mod open_documents;
+mod opened_files;
 mod outside;
 mod overlay;
 mod places;
 mod pods;
 mod preferences;
 mod recents;
+mod recording;
 mod relinking;
 mod signatures;
 mod signing_out;
@@ -90,6 +93,7 @@ use model::{
 };
 use moving::MovingTabs;
 use open_documents::OpenDocuments;
+use recording::Recorder;
 use relinking::Relinked;
 use signatures::Signatures;
 use std::collections::HashMap;
@@ -153,6 +157,9 @@ pub struct App {
     /// What the find bars look for, and how all searches compare.
     pub find_query: RwSignal<String>,
     pub find_options: RwSignal<FindOptions>,
+    /// Whether the find bars also replace, and with what.
+    pub is_replacing: RwSignal<bool>,
+    pub replacement: RwSignal<String>,
     /// What is marked, drawn or written next has this colour, in every document.
     pub ink_color: RwSignal<InkColor>,
     /// The next text box looks like this, if not like the settings say.
@@ -190,6 +197,7 @@ pub struct App {
     /// Those from other windows.
     pub moving: MovingTabs,
     relinked: StoredValue<Relinked>,
+    pub recorder: Recorder,
     /// The question that is being prepared.
     pub asking: RwSignal<Asking>,
     /// The session as the server knows it. `None` while loading, so that nothing is saved over it.

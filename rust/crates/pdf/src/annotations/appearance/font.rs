@@ -1,6 +1,6 @@
 //! The fonts of a text box as objects of a PDF.
 
-use super::canvas::Canvas;
+use super::{super::visible::OWN_FONTS, canvas::Canvas};
 use crate::space::{real, reals};
 use fonts::{Face, Font, Layout, Standard, subset};
 use lopdf::{Document, Object, Stream, dictionary};
@@ -107,7 +107,8 @@ impl FontList {
 fn embedded(document: &mut Document, face: &Face, codes: &Codes) -> Object {
     let subset = subset(face, &codes.glyphs);
     // Six letters in front say that it is only a part of the font.
-    let name = format!("PREVPP+{}", face.name.replace(|char: char| !char.is_ascii_alphanumeric() && char != '-', ""));
+    let name =
+        format!("{OWN_FONTS}{}", face.name.replace(|char: char| !char.is_ascii_alphanumeric() && char != '-', ""));
     let height = face.height();
     let length = subset.bytes.len() as i64;
     let file = document.add_object(Stream::new(dictionary! { "Length1" => length }, subset.bytes));

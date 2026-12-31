@@ -11,20 +11,36 @@ use web_sys::Element;
 
 const TIME_TO_DRAW: Duration = Duration::from_mins(2);
 
+/// Around text that has no pages of its own, in points.
+const MARGIN: f64 = 56.0;
+
+/// Prints something long, which the printer cuts into pages.
+pub fn print_flowing(content: Element, title: &str) {
+    prepare(&[content], None, Some(MARGIN), title);
+}
+
 /// The size of the paper is in points. Without one the printer's own is used.
 pub fn print(pages: &[Element], paper: Option<(f64, f64)>, title: &str) {
+    prepare(pages, paper, None, title);
+}
+
+fn prepare(pages: &[Element], paper: Option<(f64, f64)>, margin: Option<f64>, title: &str) {
     let page = document();
     let Some(body) = page.body() else { return };
     all(&body, ".print-sheets").iter().for_each(|old| old.remove());
 
     let sheets = make("div", "print-sheets");
-    if let Some((width, height)) = paper {
+    let page_rule = match (paper, margin) {
+        (Some((width, height)), _) => Some(format!("size: {width}pt {height}pt; margin: 0;")),
+        (None, margin) => margin.map(|margin| format!("margin: {margin}pt;")),
+    };
+    if let Some(page_rule) = page_rule {
         let rule = make("style", "");
-        rule.set_text_content(Some(&format!("@page {{ size: {width}pt {height}pt; margin: 0; }}")));
+        rule.set_text_content(Some(&format!("@page {{ {page_rule} }}")));
         let _ = sheets.append_child(&rule);
     }
     for content in pages {
-        let sheet = make("div", "print-sheet");
+        let sheet = make("div", if margin.is_some() { "print-sheet flowing" } else { "print-sheet" });
         if let Some((width, height)) = paper {
             style(&sheet, "width", &format!("{width}pt"));
             // A hair less, or rounding would add an empty page after each one.
@@ -40,7 +56,7 @@ pub fn print(pages: &[Element], paper: Option<(f64, f64)>, title: &str) {
     page.set_title(title);
     let title = title.to_owned();
     spawn_local(async move {
-        let is_done = browser::print_by_window(PrintOrder { paper, title: &title }).await;
+        let is_done = browser::print_by_window(PrintOrder { paper, margin, title: &title }).await;
         if !is_done {
             let _ = window().print();
         }

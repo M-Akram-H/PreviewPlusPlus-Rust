@@ -9,18 +9,22 @@ use std::{collections::HashSet, sync::LazyLock};
 static CLEANER: LazyLock<Builder<'static>> = LazyLock::new(|| {
     let mut builder = Builder::default();
     builder
-        .add_tags(["input", "section", "u"])
+        .add_tags(["audio", "input", "section", "u", "video"])
         .add_generic_attributes(["class", "id", "align", "data-block"])
         .add_tag_attributes("a", ["data-path", "data-anchor", "data-target", "data-problem", "data-tag", "target"])
         .add_tag_attributes("input", ["type", "checked", "disabled", "data-line"])
         .add_tag_attributes("details", ["open"])
         .add_tag_attributes("pre", ["data-language"])
         .add_tag_attributes("img", ["loading"])
+        .add_tag_attributes("audio", ["controls", "preload", "src"])
+        .add_tag_attributes("video", ["controls", "preload", "src"])
         .add_tag_attributes("span", ["data-source", "data-page", "data-height"])
         .url_schemes(HashSet::from(["http", "https", "mailto", "data"]))
         .attribute_filter(|element, attribute, value| match (element, attribute) {
             // Inline pictures are fine. Any other `data:` address could be a whole page.
             ("img", "src") => Some(value.into()),
+            // Only what lies in the workspace is played.
+            ("audio" | "video", "src") if !value.starts_with('/') || value.starts_with("//") => None,
             (_, "src" | "href") if value.trim_start().to_lowercase().starts_with("data:") => None,
             // The only form control a note needs is a checkbox.
             ("input", "type") if value != "checkbox" => None,

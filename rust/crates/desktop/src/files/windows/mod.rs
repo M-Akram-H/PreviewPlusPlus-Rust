@@ -11,6 +11,7 @@ mod terminal;
 
 pub use apps::{apps_for, open_with};
 pub use clipboard::{ask_for_copied, copy};
+pub use items::with_shell;
 pub use manager::{reveal, show_info};
 pub use terminal::open_terminal;
 

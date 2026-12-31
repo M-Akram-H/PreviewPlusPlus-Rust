@@ -21,11 +21,13 @@ enum Clicked {
 pub struct PageMenu {
     at: PopupAt,
     clicked: RwSignal<Clicked>,
+    /// Need not be the page whose number is shown.
+    page: RwSignal<Option<usize>>,
 }
 
 impl PageMenu {
     pub fn new() -> Self {
-        Self { at: PopupAt::new(None), clicked: RwSignal::new(Clicked::Page) }
+        Self { at: PopupAt::new(None), clicked: RwSignal::new(Clicked::Page), page: RwSignal::new(None) }
     }
 
     pub fn open(self, viewer: Viewer, event: ev::MouseEvent) {
@@ -35,6 +37,7 @@ impl PageMenu {
         event.prevent_default();
         let (x, y) = viewer.position(&event);
         let hit = viewer.layout.with_untracked(|layout| layout.hit(x, y));
+        self.page.set(hit.map(|(page, _)| page));
         let hit = hit.and_then(|(page, point)| viewer.annotation_at(page, point));
         let clicked = match hit.as_ref().map(|hit| &hit.shape) {
             Some(AnnotationShape::Note { .. }) => Clicked::Note,
@@ -61,10 +64,20 @@ pub fn PageContextMenu(viewer: Viewer, menu: PageMenu) -> impl IntoView {
         <Menu at=menu.at>
             {entries}
             <MenuLine />
+            <BookmarkItem viewer page=menu.page />
             <CommandItem command=Command::FitWidth title="Fit Page to Width" />
             <CommandItem command=Command::FitHeight title="Fit Page to Height" />
         </Menu>
     }
+}
+
+#[component]
+fn BookmarkItem(viewer: Viewer, page: RwSignal<Option<usize>>) -> impl IntoView {
+    let page = page.get_untracked().filter(|_| !viewer.document.is_locked());
+    page.map(|page| {
+        let label = if untrack(|| viewer.is_bookmarked(page)) { "Remove Bookmark" } else { "Add Bookmark" };
+        view! { <MenuItem label press=move |()| viewer.toggle_bookmark(page) /> }
+    })
 }
 
 #[component]

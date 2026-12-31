@@ -1,4 +1,4 @@
-//! Pictures in formats that browsers do not know.
+//! Pictures in formats that browsers do not know, and changes to picture files.
 //!
 //! TIFF is read here. HEIC, which iPhones take their photos in, is left to the programs that Fedora
 //! has for it, and to Windows itself, because reading it needs a licence in some countries. Without
@@ -6,10 +6,13 @@
 //!
 //! Swift: ImageDocumentLoader.swift, where macOS reads all formats
 
+mod edit;
 #[cfg(windows)]
 mod system;
 #[cfg(not(windows))]
 mod tools;
+
+pub use edit::{Edited, edit};
 
 use image::{ImageDecoder, ImageFormat, ImageReader};
 use std::{borrow::Cow, io::Cursor};
@@ -31,6 +34,8 @@ pub enum PictureError {
     NoDecoder,
     #[error("The picture could not be read: {0}")]
     Unreadable(String),
+    #[error("This kind of picture can’t be changed.")]
+    Unchangeable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

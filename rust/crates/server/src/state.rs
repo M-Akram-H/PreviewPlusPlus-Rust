@@ -1,6 +1,6 @@
 use crate::{
-    Config, documents::Documents, floating::FloatingWindows, moving::MovingTabs, projects::Projects,
-    relinking::Relinking, trashed::Trashed, windows::Windows,
+    Config, QuickPlace, documents::Documents, floating::FloatingWindows, moving::MovingTabs, projects::Projects,
+    recordings::Recordings, relinking::Relinking, trashed::Trashed, windows::Windows,
 };
 use library::{Folder, LibraryError};
 use model::{
@@ -22,6 +22,7 @@ pub struct App {
     pub(crate) moving: MovingTabs,
     pub(crate) trashed: Trashed,
     pub(crate) relinking: Relinking,
+    pub(crate) recordings: Recordings,
     pub(crate) events: broadcast::Sender<ServerEvent>,
     /// What was said before any window listened.
     pub(crate) waiting: Mutex<Vec<ServerEvent>>,
@@ -57,6 +58,7 @@ impl App {
         }
         let (events, _) = broadcast::channel(256);
         let documents = Documents::new(config.data.join("ocr"));
+        let recordings = Recordings::new(&config.data);
         let windows = events.clone();
         config.updater.listen(move |update| drop(windows.send(ServerEvent::UpdateChanged { update })));
         let app = Self {
@@ -69,6 +71,7 @@ impl App {
             moving: MovingTabs::default(),
             trashed: Trashed::default(),
             relinking: Relinking::default(),
+            recordings,
             events,
             waiting: Mutex::default(),
         };
@@ -78,8 +81,19 @@ impl App {
     }
 
     pub(crate) fn announce(&self, event: ServerEvent) {
+        if matches!(event, ServerEvent::WorkspacesChanged | ServerEvent::SettingsChanged { .. }) {
+            self.update_icon_menu();
+        }
         // Nobody listening is not a problem.
         let _ = self.events.send(event);
+    }
+
+    /// The workspaces that the user wants there, in the order of the list.
+    pub(crate) fn update_icon_menu(&self) {
+        let (Ok(settings), Ok(mut places)) = (self.store.settings(), self.store.workspaces()) else { return };
+        places.retain(|place| settings.icon_workspaces.contains(&place.id));
+        let places = places.into_iter().map(|Workspace { id, name, .. }| QuickPlace { id, name }).collect();
+        self.config.host.show_in_icon_menu(places);
     }
 }
 

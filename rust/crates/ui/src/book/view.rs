@@ -1,10 +1,10 @@
-use super::{BookDocument, mark_card::MarkCard, page::Page, toolbar::Toolbar};
+use super::{BookDocument, document::Clicked, mark_card::MarkCard, page::Page, toolbar::Toolbar};
 use crate::{
     browser::{is_editable, on_window_key},
     commands::{Command, CommandItem},
     find::FindBar,
     state::{OpenDocument, use_app},
-    widgets::{Glyph, Menu, MenuItem, Unavailable},
+    widgets::{Glyph, Menu, MenuItem, MenuLine, Unavailable},
 };
 use leptos::{ev, prelude::*};
 use uuid::Uuid;
@@ -37,12 +37,25 @@ pub fn BookView(pane: Uuid) -> impl IntoView {
             <Toolbar document />
             <MarkCard document />
             <Menu at=document.menu>
-                <CommandItem command=Command::CopyWithSource />
-                <MenuItem label="Copy" hint="Ctrl+C" press=move |()| document.copy_selection() />
+                <PageItems document />
             </Menu>
         </div>
     }
     .into_any()
+}
+
+#[component]
+fn PageItems(document: BookDocument) -> impl IntoView {
+    let Clicked { has_selection, can_bookmark, bookmark } = document.clicked.get_untracked();
+    let label = if bookmark.is_some() { "Remove Bookmark" } else { "Add Bookmark" };
+    view! {
+        {has_selection.then(|| view! {
+            <CommandItem command=Command::CopyWithSource />
+            <MenuItem label="Copy" hint="Ctrl+C" press=move |()| document.copy_selection() />
+        })}
+        {(has_selection && can_bookmark).then(|| view! { <MenuLine /> })}
+        {can_bookmark.then(|| view! { <MenuItem label press=move |()| document.toggle_bookmark(bookmark) /> })}
+    }
 }
 
 impl BookDocument {

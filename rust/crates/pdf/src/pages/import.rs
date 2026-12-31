@@ -1,18 +1,21 @@
 //! Copies pages in from another PDF.
 
 use super::PageTree;
-use crate::{PdfError, Result};
+use crate::{PdfError, PdfFile, Result};
 use lopdf::Document;
 
 /// Copies the pages in `wanted`, or all of them when it is empty.
-pub fn import(document: &mut Document, tree: &mut PageTree, source: &[u8], at: usize, wanted: &[usize]) -> Result<()> {
+pub fn import(
+    document: &mut Document,
+    tree: &mut PageTree,
+    source: &PdfFile,
+    at: usize,
+    wanted: &[usize],
+) -> Result<()> {
     if at > tree.pages.len() {
         return Err(PdfError::NoSuchPage(at));
     }
-    let mut source = Document::load_mem(source)?;
-    if source.is_encrypted() {
-        return Err(PdfError::Locked);
-    }
+    let mut source = source.document()?;
     // New numbers keep the two files' objects apart.
     source.renumber_objects_with(document.max_id + 1);
     let all = PageTree::read(&mut source)?.pages;

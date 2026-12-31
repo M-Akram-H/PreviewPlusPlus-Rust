@@ -5,8 +5,8 @@ mod notes;
 mod views;
 
 pub use appearance::DocumentAppearance;
-pub use notes::{AttachmentFolder, LineNumbers, LinkFormat, NoteFont, NoteSettings};
-pub use views::{Listed, OpenZoom, ViewSettings};
+pub use notes::{AttachmentFolder, DAILY_FORMAT, LineNumbers, LinkFormat, NoteFont, NoteSettings};
+pub use views::{Listed, NoteList, OpenZoom, ViewSettings};
 
 use crate::{
     ask::AskSite, book::BookLook, document::DocumentKind, floating::FloatingSize, pdf::TextBoxSettings,
@@ -14,6 +14,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -31,6 +32,8 @@ pub struct Settings {
     /// Whether new windows offer the workspaces for a few seconds, and ask where files from other
     /// programs belong. Otherwise they are Solo windows at once.
     pub offer_workspaces: bool,
+    /// Workspaces in the menu that opens with a right click on the app's icon.
+    pub icon_workspaces: Vec<Uuid>,
     /// Asks GitHub once a day whether there is a newer version of the app.
     pub check_for_updates: bool,
     /// Lets the graphics card draw what it can. Without one, or without this, the processor does.
@@ -69,6 +72,14 @@ impl Settings {
         self.ask_site.get_or_insert_default();
     }
 
+    /// Puts a workspace into the menu of the app's icon, or takes it out.
+    pub fn show_in_icon_menu(&mut self, workspace: Uuid, is_shown: bool) {
+        self.icon_workspaces.retain(|other| *other != workspace);
+        if is_shown {
+            self.icon_workspaces.push(workspace);
+        }
+    }
+
     /// The light or dark choice that the theme of new books amounts to.
     pub fn book_appearance(&self) -> DocumentAppearance {
         DocumentAppearance::of_book_theme(self.book_look.theme)
@@ -101,6 +112,7 @@ impl Default for Settings {
             floating: HashMap::new(),
             search_kinds: Self::DEFAULT_SEARCH_KINDS.to_vec(),
             offer_workspaces: true,
+            icon_workspaces: Vec::new(),
             check_for_updates: true,
             graphics_card: true,
             ask_enabled: false,

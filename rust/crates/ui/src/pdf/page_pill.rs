@@ -5,27 +5,44 @@
 use super::viewer::Viewer;
 use crate::{
     browser,
+    commands::Command,
     widgets::{Glyph, Icon},
 };
-use leptos::{html, prelude::*};
+use leptos::{ev, html, prelude::*};
 
 #[component]
 pub fn PagePill(viewer: Viewer) -> impl IntoView {
     let page = Memo::new(move |_| viewer.page());
     let count = Memo::new(move |_| viewer.document.page_count());
-    // A click on "Page 3 of 12" turns it into a field for another number.
-    let is_editing = RwSignal::new(false);
+    // A click on "Page 3 of 12", or the menu, turns the number into a field for another one.
+    let is_editing = viewer.is_choosing_page;
     let field = NodeRef::<html::Input>::new();
     Effect::new(move || {
         if let Some(field) = field.get() {
-            browser::take_keyboard(field.clone().into(), move |_| field.select());
+            browser::take_keyboard(field.into(), |_| {});
         }
     });
-    let go = move |event| {
-        is_editing.set(false);
-        if let Ok(page) = event_target_value(&event).trim().parse::<usize>() {
-            viewer.go_to(page.saturating_sub(1));
+    let end = move || is_editing.set(false);
+    let on_key = move |event: ev::KeyboardEvent| {
+        match event.key().as_str() {
+            "Enter" if viewer.go_to_named(&event_target_value(&event)) => end(),
+            "Enter" => {}
+            "Escape" => end(),
+            _ => return event.stop_propagation(),
         }
+        event.prevent_default();
+        event.stop_propagation();
+    };
+    let app = viewer.app;
+    let help = move || {
+        let keys = untrack(|| Command::GoToPage.shown_shortcut(app)).unwrap_or_default();
+        format!("Go to Page… ({keys})")
+    };
+    let is_bookmarked = Memo::new(move |_| viewer.is_bookmarked(page.get()));
+    let bookmark_title = move || if is_bookmarked.get() { "Remove Bookmark" } else { "Bookmark This Page" };
+    let bookmark_help = move || {
+        let keys = untrack(|| Command::ToggleBookmark.shown_shortcut(app)).unwrap_or_default();
+        format!("{} ({keys})", bookmark_title())
     };
     let percent = move || format!("• {:.0}%", viewer.zoom_factor() * 100.0);
     view! {
@@ -34,28 +51,35 @@ pub fn PagePill(viewer: Viewer) -> impl IntoView {
                 <button type="button" aria-label="Previous Page" title="Previous Page" disabled=move || page.get() == 0 on:click=move |_| viewer.step_page(-1)>
                     <Icon glyph=Glyph::Back />
                 </button>
-                <Show
-                    when=move || is_editing.get()
-                    fallback=move || view! {
-                        <button type="button" class="page" title="Go to Page…" on:click=move |_| is_editing.set(true)>
-                            {move || format!("Page {} of {}", page.get() + 1, count.get())}
-                        </button>
-                    }
-                >
-                    <input
-                        type="text"
-                        inputmode="numeric"
-                        size="4"
-                        aria-label="Go to Page"
-                        node_ref=field
-                        value=move || (page.get_untracked() + 1).to_string()
-                        on:change=go
-                        on:blur=move |_| is_editing.set(false)
-                    />
-                </Show>
+                <span class="page-number" title=help on:click=move |_| is_editing.set(true)>
+                    "Page "
+                    <Show when=move || is_editing.get() fallback=move || page.get() + 1>
+                        <input
+                            type="text"
+                            aria-label="Page number"
+                            node_ref=field
+                            on:keydown=on_key
+                            on:blur=move |_| is_editing.set(false)
+                        />
+                    </Show>
+                    {move || format!(" of {}", count.get())}
+                </span>
                 <button type="button" aria-label="Next Page" title="Next Page" disabled=move || { page.get() + 1 >= count.get() } on:click=move |_| viewer.step_page(1)>
                     <Icon glyph=Glyph::Forward />
                 </button>
+                <Show when=move || !viewer.document.is_read_only()>
+                    <button
+                        type="button"
+                        aria-label=bookmark_title
+                        title=bookmark_help
+                        aria-pressed=move || is_bookmarked.get().to_string()
+                        on:click=move |_| viewer.toggle_bookmark(page.get_untracked())
+                    >
+                        <Icon glyph=Signal::derive(move || {
+                            if is_bookmarked.get() { Glyph::BookmarkFilled } else { Glyph::Bookmark }
+                        }) />
+                    </button>
+                </Show>
                 <span>{percent}</span>
                 {move || viewer.tool.get().map(|tool| view! {
                     <span class="tool-dot" style:background=move || viewer.tool_color().map(|color| viewer.shown(color))></span>

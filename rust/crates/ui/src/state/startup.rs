@@ -1,7 +1,7 @@
 use super::window;
 use super::{
     App, FloatingDocuments, Overlay, Terminals, countdown, fonts::Fonts, highlights::Highlights, islands::Islands,
-    moving::MovingTabs, signatures::Signatures,
+    moving::MovingTabs, recording::Recorder, signatures::Signatures,
 };
 use crate::{
     api,
@@ -13,7 +13,11 @@ use futures_util::StreamExt;
 use gloo_net::eventsource::futures::EventSource;
 use leptos::{prelude::*, task::spawn_local};
 use model::{event::ServerEvent, moving::Destination, session::Session, window::Start, workspace::WorkspaceKind};
+use std::time::Duration;
 use uuid::Uuid;
+
+/// What became of a recording says also where it is.
+const SAID_FOR: Duration = Duration::from_secs(8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
@@ -59,6 +63,8 @@ impl App {
             jump: RwSignal::new(None),
             find_query: RwSignal::default(),
             find_options: RwSignal::default(),
+            is_replacing: RwSignal::new(false),
+            replacement: RwSignal::default(),
             ink_color: RwSignal::default(),
             text_box_style: RwSignal::new(None),
             fonts: Fonts::new(),
@@ -81,6 +87,7 @@ impl App {
             floating: FloatingDocuments::new(),
             moving: MovingTabs::new(),
             relinked: StoredValue::default(),
+            recorder: Recorder::new(),
             asking: RwSignal::new(Default::default()),
             saved_session: StoredValue::new(None),
             session_save: Debounce::saving(400),
@@ -91,6 +98,7 @@ impl App {
             app.keep_last_split();
             app.keep_recent_panes();
             app.keep_recents();
+            app.keep_opened_files();
             app.keep_tab_closings();
             app.keep_window_known();
             app.keep_islands_down();
@@ -230,6 +238,13 @@ impl App {
                     self.show_overlay(Overlay::NewDocument { pdf_in: Some((folder, name)) });
                 }
                 Ok(ServerEvent::Problem { message }) => self.fail(message),
+                Ok(ServerEvent::Said { window, message }) if window.is_none_or(|window| window == self.window) => {
+                    self.tell_for(message, SAID_FOR);
+                }
+                Ok(ServerEvent::RecordingChanged { recording }) => self.recording_changed(recording),
+                Ok(ServerEvent::RecordingWanted { window, wish }) if window == self.window => {
+                    self.recording_wanted(wish);
+                }
                 Ok(ServerEvent::FloatingChanged { all }) => self.floating_changed(all),
                 Ok(ServerEvent::Follow { window, place, followed }) if window == self.window => {
                     self.follow_floating(place, followed).await;

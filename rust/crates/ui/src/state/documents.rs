@@ -5,6 +5,7 @@ use leptos::prelude::*;
 use model::{
     book::BookMatch,
     document::DocumentKind,
+    file::is_absolute,
     floating::Followed,
     search::{Place, SearchHit},
     session::{Location, Session, Tab, ViewState},
@@ -88,19 +89,26 @@ impl App {
 
     /// Opens what a search has found, in a new tab if asked to.
     pub fn open_match(self, query: String, hit: SearchHit, in_new_tab: bool) {
-        let path = hit.path.clone();
+        let place = untrack(|| self.current_workspace());
+        let path = place.as_ref().map_or_else(|| hit.path.clone(), |place| place.local(&hit.path));
+        let is_here = place.is_some_and(|place| place.has_all(&[place.absolute(&path)]));
+        let hit = SearchHit { path: path.clone(), ..hit };
         let jump = (!hit.is_name).then_some(Jump::Match { query, hit });
-        if in_new_tab {
+        if !is_here && is_absolute(&path) {
+            self.open_files_at(vec![path], jump);
+        } else if in_new_tab {
             self.open_as(&path, jump, Session::open);
         } else {
             self.open_at(&path, jump);
         }
     }
 
+    pub fn open_in_new_tab(self, path: &str, jump: Option<Jump>) {
+        self.open_as(path, jump, Session::open);
+    }
+
     fn open_as(self, path: &str, jump: Option<Jump>, open: impl FnOnce(&mut Session, &str, DocumentKind) -> Uuid) {
-        let Some(kind) = DocumentKind::opens_as(path) else {
-            return self.fail("The app cannot open that kind of file.");
-        };
+        let Some(kind) = DocumentKind::opens_as(path) else { return self.open_elsewhere(path) };
         self.stop_countdown();
         // A group takes in everything that is opened in it.
         let group = untrack(|| self.current_group()).filter(|group| !group.files.iter().any(|file| file == path));
@@ -137,7 +145,7 @@ impl App {
         if self.leads_outside(Followed::Document { path: path.to_owned(), anchor: anchor.clone() }) {
             return;
         }
-        let Some(kind) = DocumentKind::opens_as(path) else { return };
+        let Some(kind) = DocumentKind::opens_as(path) else { return self.open_elsewhere(path) };
         let is_open = self.session.with_untracked(|session| {
             let tab = session.tabs.iter().find(|tab| tab.panes.iter().any(|pane| pane.path == path));
             tab.is_some_and(|tab| tab.is_split() || session.active_tab == Some(tab.id))

@@ -222,6 +222,13 @@ fn PageMenu(viewer: Viewer, menu: PopupAt, chosen: RwSignal<Vec<usize>>) -> impl
                 glyph=Glyph::Forward
                 press=move |()| viewer.go_to(first.get_untracked())
             />
+            <MenuItem
+                label=Signal::derive(move || {
+                    if viewer.is_bookmarked(first.get()) { "Remove Bookmark" } else { "Add Bookmark" }.to_owned()
+                })
+                glyph=Glyph::Bookmark
+                press=move |()| viewer.toggle_bookmark(first.get_untracked())
+            />
             <MenuLine />
             <MenuItem label="Add Blank Page After" glyph=Glyph::Plus press=move |()| insert(PageStyle::Blank) />
             <MenuItem label="Add Ruled Page After" press=move |()| insert(PageStyle::Ruled) />

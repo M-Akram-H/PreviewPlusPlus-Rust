@@ -9,9 +9,11 @@ publish.workspace = true
 
 [dependencies]
 library.workspace = true
+live.workspace = true
 markdown.workspace = true
 model.workspace = true
 percent-encoding.workspace = true
+regex.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]

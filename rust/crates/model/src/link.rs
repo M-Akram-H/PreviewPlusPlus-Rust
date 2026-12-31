@@ -1,6 +1,6 @@
 //! Links between notes, tags and the knowledge graph.
 
-use crate::document::DocumentKind;
+use crate::{document::DocumentKind, file::TextFile, markdown::Heading};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -13,10 +13,45 @@ pub struct Mention {
     pub snippet: String,
 }
 
+/// The name of a note where it is not a link.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnlinkedMention {
+    pub mention: Mention,
+    /// So many bytes are in front of it in its line.
+    pub column: usize,
+    /// As it is written there.
+    pub text: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TagCount {
     pub name: String,
+    /// So many notes have it.
     pub count: usize,
+}
+
+/// What people call things in their notes, besides the names of files.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoteNames {
+    /// By name.
+    pub aliases: Vec<Alias>,
+    /// The most used first.
+    pub tags: Vec<TagCount>,
+}
+
+/// Another name of a note, from its properties.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Alias {
+    pub name: String,
+    pub path: String,
+}
+
+/// A note that somebody is writing a link to, with everything that the link can lead to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkedNote {
+    pub path: String,
+    pub file: TextFile,
+    pub headings: Vec<Heading>,
 }
 
 /// What became of the links to a file that has another name now.

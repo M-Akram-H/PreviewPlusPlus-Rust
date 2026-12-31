@@ -13,6 +13,7 @@ mod mark_card;
 mod marks;
 mod memory;
 mod page;
+mod printing;
 mod script;
 mod style;
 mod toolbar;

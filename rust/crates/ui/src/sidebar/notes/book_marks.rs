@@ -19,16 +19,28 @@ pub fn BookMarks(document: BookDocument) -> impl IntoView {
     let app = document.app;
     let marks = Memo::new(move |_| {
         let listed = app.settings.with(|settings| settings.views.listed);
-        let is_listed = |mark: &BookMark| if mark.kind == MarkKind::Note { listed.notes } else { listed.highlights };
-        document.marks.with(|marks| marks.iter().filter(|mark| is_listed(mark)).cloned().collect::<Vec<_>>())
+        let is_listed = |mark: &&BookMark| match mark.kind {
+            MarkKind::Bookmark => listed.bookmarks,
+            MarkKind::Note => listed.notes,
+            _ => listed.highlights,
+        };
+        // Bookmarks first, as in a PDF.
+        document.marks.with(|marks| {
+            let (first, rest) = marks.iter().filter(is_listed).cloned().partition::<Vec<_>, _>(is_bookmark);
+            first.into_iter().chain(rest).collect::<Vec<_>>()
+        })
     });
     let is_empty = move || marks.with(Vec::is_empty);
-    let copy_all = move |_| copy(document, &marks.get_untracked());
+    let has_quotes = move || marks.with(|marks| marks.iter().any(|mark| !is_bookmark(mark)));
+    let copy_all = move |_| {
+        let quotes = marks.get_untracked().into_iter().filter(|mark| !is_bookmark(mark));
+        copy(document, &quotes.collect::<Vec<_>>());
+    };
     let list = NodeRef::new();
     use_rows(app, list);
     view! {
         <SpaceHeader title="Highlights & Notes" count=Signal::derive(move || Some(marks.with(Vec::len)))>
-            <Show when=move || !is_empty()>
+            <Show when=has_quotes>
                 <IconButton
                     glyph=Glyph::Copy
                     label=COPY
@@ -45,7 +57,7 @@ pub fn BookMarks(document: BookDocument) -> impl IntoView {
                 <SpaceEmpty
                     glyph=Glyph::Brain
                     title="No Highlights or Notes"
-                    text="Highlights, underlines, strikethroughs, and notes in this EPUB will appear here."
+                    text="Bookmarks, highlights, underlines, strikethroughs, and notes in this EPUB will appear here."
                 />
             }
         >
@@ -84,13 +96,19 @@ fn Card(document: BookDocument, mark: BookMark) -> impl IntoView {
             <span class="card-text">{excerpt}</span>
         </button>
         <Menu at=menu>
-            <MenuItem label="Copy with Source" press=move |()| copy(document, &[mark.get_value()]) />
+            {(kind != MarkKind::Bookmark).then(|| view! {
+                <MenuItem label="Copy with Source" press=move |()| copy(document, &[mark.get_value()]) />
+            })}
             <MenuItem label=format!("Jump to Chapter {}", chapter + 1) press=move |()| show(false) />
-            <MenuItem label="Edit Note" press=move |()| show(true) />
+            {(kind != MarkKind::Bookmark).then(|| view! { <MenuItem label="Edit Note" press=move |()| show(true) /> })}
             <MenuLine />
-            <MenuItem label="Delete" danger=true press=move |()| document.delete_mark(id) />
+            <MenuItem label=if kind == MarkKind::Bookmark { "Remove Bookmark" } else { "Delete" } danger=true press=move |()| document.delete_mark(id) />
         </Menu>
     }
+}
+
+fn is_bookmark(mark: &BookMark) -> bool {
+    mark.kind == MarkKind::Bookmark
 }
 
 fn copy(document: BookDocument, marks: &[BookMark]) {

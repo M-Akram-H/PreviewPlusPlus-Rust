@@ -1,6 +1,6 @@
 //! How a text box looks, in the entries that PDFs have for it.
 
-use super::{all_numbers, numbers};
+use super::{all_numbers, numbers, visible};
 use crate::space::{real, reals};
 use fonts::Standard;
 use lopdf::{Dictionary, Document, Object, dictionary};
@@ -53,12 +53,7 @@ pub fn read(document: &Document, dict: &Dictionary) -> TextBoxStyle {
 }
 
 fn read_color(document: &Document, dict: &Dictionary, key: &[u8]) -> Option<Rgba> {
-    match *all_numbers(document, dict, key)?.as_slice() {
-        [gray] => Some(Rgba::rgb(gray, gray, gray)),
-        [r, g, b] => Some(Rgba::rgb(r, g, b)),
-        [c, m, y, k] => Some(Rgba::rgb((1.0 - c) * (1.0 - k), (1.0 - m) * (1.0 - k), (1.0 - y) * (1.0 - k))),
-        _ => None,
-    }
+    visible::color(&all_numbers(document, dict, key)?)
 }
 
 fn border(document: &Document, dict: &Dictionary) -> (f64, bool) {

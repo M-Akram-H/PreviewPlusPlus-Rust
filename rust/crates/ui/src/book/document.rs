@@ -70,8 +70,19 @@ pub struct BookDocument {
     pub tool: RwSignal<Option<Tool>>,
     /// The mark that is open in the card.
     pub editing: RwSignal<Option<Uuid>>,
-    /// What a right click on selected words offers.
+    /// What a right click on the page offers, and what was clicked.
     pub(super) menu: PopupAt,
+    pub(super) clicked: RwSignal<Clicked>,
+}
+
+/// What lies under a right click.
+#[derive(Clone, Copy, Default)]
+pub struct Clicked {
+    pub has_selection: bool,
+    /// A page outside of all chapters has nothing to keep a bookmark under.
+    pub can_bookmark: bool,
+    /// The bookmark on that paragraph.
+    pub bookmark: Option<Uuid>,
 }
 
 impl BookDocument {
@@ -102,6 +113,7 @@ impl BookDocument {
             tool: RwSignal::new(None),
             editing: RwSignal::new(None),
             menu: PopupAt::new(None),
+            clicked: RwSignal::new(Clicked::default()),
         };
         spawn_local(async move {
             let path = path.get_untracked();

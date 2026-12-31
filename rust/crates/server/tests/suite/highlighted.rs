@@ -3,8 +3,8 @@
 use crate::support::TestApp;
 use model::{
     book::{BookMark, MarkKind},
-    highlights::{Highlight, HighlightPart, HighlightedFile},
-    pdf::{AnnotationShape, InkColor, PageStyle, PdfEdit, Point},
+    highlights::{Highlight, HighlightKind, HighlightPart, HighlightedFile},
+    pdf::{AnnotationShape, InkColor, PageStyle, PdfEdit, PdfEditRequest, PdfInfo, Point},
     search::Place,
     workspace::Workspace,
 };
@@ -61,13 +61,17 @@ fn book() -> Vec<u8> {
 }
 
 async fn quote(app: &TestApp, path: &str, chapter: usize, quote: &str) -> Uuid {
+    remember(app, path, chapter, quote, MarkKind::Highlight).await
+}
+
+async fn remember(app: &TestApp, path: &str, chapter: usize, quote: &str, kind: MarkKind) -> Uuid {
     let mark = BookMark {
         id: Uuid::new_v4(),
         chapter,
         start: "a".into(),
         end: "b".into(),
         quote: quote.into(),
-        kind: MarkKind::Highlight,
+        kind,
         color: InkColor::Green,
         note: None,
         created: chapter as i64,
@@ -115,6 +119,25 @@ async fn pdfs_and_books_are_listed_by_file() {
     assert_eq!(highlights[1].mark, Some(mark));
     let places: Vec<_> = list.files[1].highlights.iter().map(|highlight| highlight.place).collect();
     assert_eq!(places, [Place::Page(0), Place::Page(2)]);
+}
+
+#[tokio::test]
+async fn bookmarks_come_before_highlights() {
+    let app = TestApp::start().await;
+    app.write("Atlas.epub", book());
+    app.write("Herons.pdf", paper(&[(0, "First"), (2, "Third")]));
+    quote(&app, "Atlas.epub", 0, "Quoted").await;
+    remember(&app, "Atlas.epub", 1, "Read up to here", MarkKind::Bookmark).await;
+    let version = app.get(&app.at("pdf/info?path=Herons.pdf")).await.json::<PdfInfo>().version;
+    let change = PdfEditRequest { base: version, edit: PdfEdit::Bookmark { page: 1, is_on: true } };
+    let edited = app.post(&app.at("pdf/edit?path=Herons.pdf"), &change).await;
+    assert_eq!(edited.status, axum::http::StatusCode::OK);
+
+    let list = listed(&app).await;
+    let kinds = |file: usize| list.files[file].highlights.iter().map(|one| one.kind).collect::<Vec<_>>();
+    assert_eq!(kinds(0), [HighlightKind::Bookmark, HighlightKind::Highlight]);
+    assert_eq!(kinds(1)[0], HighlightKind::Bookmark);
+    assert_eq!((list.files[1].highlights[0].place, kinds(1).len()), (Place::Page(1), 3));
 }
 
 #[tokio::test]

@@ -57,6 +57,8 @@ pub struct NoteDocument {
     pub(super) keep_pause: Debounce,
     pub rendered: RwSignal<RenderedNote>,
     save_pause: Debounce,
+    /// Somebody has asked to save, and waits to hear that it is done.
+    tells_saved: StoredValue<bool>,
     render_pause: Debounce,
     /// Shared with the task that saves, which may outlive the view.
     outbox: StoredValue<Arc<Mutex<Outbox>>>,
@@ -120,6 +122,7 @@ impl NoteDocument {
             keep_pause: Debounce::saving(500),
             rendered: RwSignal::new(RenderedNote::default()),
             save_pause: Debounce::saving(500),
+            tells_saved: StoredValue::new(false),
             render_pause: Debounce::new(RENDER_PAUSE),
             outbox: StoredValue::new(Arc::default()),
         };
@@ -159,6 +162,11 @@ impl NoteDocument {
             .filter(|_| self.kind == DocumentKind::Markdown)
             .map(|pane| pane.view.markdown_mode)
             .unwrap_or_default()
+    }
+
+    /// Whether this is the note at `path`, with all its words.
+    pub fn is_at(self, path: &str) -> bool {
+        self.path.with_untracked(|own| own == path) && self.is_loaded()
     }
 
     /// Whether the disk does not have the latest words yet.
@@ -316,6 +324,16 @@ impl NoteDocument {
         }
     }
 
+    /// "Save" also answers when there is nothing left to do
+    /// (Swift: saveActiveDocument in WorkspaceSessionController+DocumentSaving.swift).
+    pub fn save_and_tell(self) {
+        if self.status.get_untracked() == Status::Saved {
+            return self.app.tell("Saved");
+        }
+        self.tells_saved.set_value(true);
+        self.save();
+    }
+
     async fn work(self, outbox: Arc<Mutex<Outbox>>, path: String) {
         let _hold = self.app.hold(Stake::Words, format!("“{}” is still being saved.", file_name(&path)));
         let next = || {
@@ -338,9 +356,13 @@ impl NoteDocument {
                     if is_newest {
                         saved.text.map(|text| self.exchange(text));
                         self.status.set(Status::Saved);
+                        if self.tells_saved.try_update_value(std::mem::take) == Some(true) {
+                            self.app.tell("Saved");
+                        }
                     }
                 }
                 Err(error) => {
+                    self.tells_saved.try_set_value(false);
                     outbox.lock().unwrap_or_else(PoisonError::into_inner).is_working = false;
                     // The view may be gone by now.
                     if self.status.try_get_untracked().is_some() {
@@ -372,6 +394,18 @@ impl NoteDocument {
             self.render_pause.run_after(pause_for(length, is_awaited), move || self.render());
         });
         Effect::new(move || {
+            // The page shows the words of other notes as well.
+            let is_shown = |path: &String| {
+                self.rendered.with_untracked(|note| {
+                    let is_it = note.links.iter().any(|link| link.path.as_ref() == Some(path));
+                    is_it && note.html.contains("class=\"note-embed\"")
+                })
+            };
+            if self.app.changed.with(|paths| paths.iter().any(is_shown)) {
+                self.render_pause.run_after(Duration::from_millis(RENDER_PAUSE), move || self.render());
+            }
+        });
+        Effect::new(move || {
             if self.mode() == MarkdownMode::Read && self.render_pause.is_waiting() {
                 self.render_pause.run_after(Duration::ZERO, move || self.render());
             }
@@ -379,7 +413,8 @@ impl NoteDocument {
     }
 
     fn render(self) {
-        let request = RenderRequest { path: self.path.get_untracked(), text: self.text.get_untracked() };
+        let request =
+            RenderRequest { path: self.path.get_untracked(), text: self.text.get_untracked(), is_block: false };
         spawn_local(async move {
             let result = self.project.render(&request).await;
             if self.text.try_with_untracked(|text| *text == request.text) != Some(true) {

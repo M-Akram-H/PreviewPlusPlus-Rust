@@ -5,6 +5,8 @@ use axum::http::{StatusCode, header};
 use model::{
     document::DocumentKind,
     file::{FileOperation, SaveText, TextFile},
+    pdf::Rect,
+    picture::{Crop, PictureEdit, PictureSaved, PictureState},
     search::{Place, SearchStage},
 };
 
@@ -75,4 +77,35 @@ async fn scans_are_shown_as_pictures_that_browsers_know() {
 
     app.write("Broken.tiff", "nothing");
     assert_eq!(app.get(&app.at("raw?path=Broken.tiff")).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn pictures_are_turned_and_cropped_and_brought_back() {
+    let app = TestApp::start().await;
+    let picture = |format, name: &str| {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let half = image::RgbaImage::from_fn(6, 2, |x, _| image::Rgba([if x < 3 { 0 } else { 255 }, 0, 0, 255]));
+        image::DynamicImage::from(half).into_rgb8().write_to(&mut bytes, format).unwrap();
+        app.write(name, bytes.get_ref());
+    };
+    let size = |name: &str| image::image_dimensions(app.documents.join(name)).unwrap();
+    picture(image::ImageFormat::Png, "in/a.png");
+    let at = |what: &str| app.at(&format!("picture/{what}?path=in/a.png"));
+    let before: PictureState = app.get(&at("state")).await.json();
+
+    let crop = Some(Crop(Rect { x: 0.0, y: 0.5, width: 1.0, height: 0.5 }));
+    let edit = PictureEdit { base: before.version.clone(), turns: 1, crop };
+    let PictureSaved::InPlace(edited) = app.post(&at("edit"), &edit).await.json() else { panic!("a copy") };
+    assert!(size("in/a.png") == (2, 3) && edited.can_undo && !edited.can_redo);
+    assert_eq!(app.post(&at("edit"), &edit).await.status, StatusCode::CONFLICT);
+    let undone: PictureState = app.post(&at("undo"), &edited.version).await.json();
+    assert!(size("in/a.png") == (6, 2) && undone.version == before.version && undone.can_redo);
+    let redone: PictureState = app.post(&at("redo"), &undone.version).await.json();
+    assert_eq!(redone, edited);
+
+    app.write("b.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>");
+    let state: PictureState = app.get(&app.at("picture/state?path=b.svg")).await.json();
+    let edit = PictureEdit { base: state.version, turns: 1, crop: None };
+    let refused = app.post(&app.at("picture/edit?path=b.svg"), &edit).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
 }

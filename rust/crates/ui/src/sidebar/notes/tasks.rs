@@ -1,6 +1,6 @@
 use super::outline::Entry;
 
-/// "- [ ] …" and "- [x] …", except in blocks of code.
+/// "- [ ] …", "- [] …" and "- [x] …", except in blocks of code.
 pub fn tasks(text: &str) -> Vec<Entry> {
     let mut is_code = false;
     let task = |(line, content): (usize, &str)| {
@@ -10,11 +10,8 @@ pub fn tasks(text: &str) -> Vec<Entry> {
             return None;
         }
         let item = ["- ", "* ", "+ "].iter().find_map(|bullet| content.strip_prefix(bullet)).filter(|_| !is_code)?;
-        let (is_done, text) = match item.get(..4)? {
-            "[ ] " => (false, &item[4..]),
-            "[x] " | "[X] " => (true, &item[4..]),
-            _ => return None,
-        };
+        let boxes = [("[ ] ", false), ("[] ", false), ("[x] ", true), ("[X] ", true)];
+        let (is_done, text) = boxes.iter().find_map(|(sign, is_done)| Some((*is_done, item.strip_prefix(sign)?)))?;
         Some(Entry::Task { is_done, text: text.trim().to_owned(), line })
     };
     text.lines().enumerate().filter_map(task).collect()
@@ -26,8 +23,8 @@ mod tests {
 
     #[test]
     fn finds_tasks_outside_of_code() {
-        let found = tasks("- [ ] read ü\n```\n- [ ] no\n```\n  * [x] done\n- [] no\n- plain");
-        let expected = [(false, "read ü", 0), (true, "done", 4)];
+        let found = tasks("- [ ] read ü\n```\n- [ ] no\n```\n  * [x] done\n- [] empty\n- []no\n- plain");
+        let expected = [(false, "read ü", 0), (true, "done", 4), (false, "empty", 5)];
         let expected = expected.map(|(is_done, text, line)| Entry::Task { is_done, text: text.into(), line });
         assert_eq!(found, expected);
     }

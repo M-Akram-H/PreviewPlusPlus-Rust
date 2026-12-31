@@ -4,8 +4,17 @@ use crate::names::{fold, untagged_name};
 use model::file::{file_name, file_stem, parent_of};
 use percent_encoding::{AsciiSet, CONTROLS, NON_ALPHANUMERIC, utf8_percent_encode};
 
+/// The way from a note to a file, with `..` where it leads upwards.
+pub(crate) fn relative(note: &str, file: &str) -> String {
+    let parts = |path: &str| path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+    let (from, to) = (parts(parent_of(note)), parts(file));
+    let shared = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
+    let up = std::iter::repeat_n("..".to_owned(), from.len() - shared);
+    up.chain(to.into_iter().skip(shared)).collect::<Vec<_>>().join("/")
+}
+
 /// What would end a path or change it.
-const PLAIN: &AsciiSet = &NON_ALPHANUMERIC
+pub(crate) const PLAIN: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'.')
     .remove(b'_')
@@ -91,13 +100,8 @@ impl Change<'_> {
         full.iter().map(|name| file_stem(name).to_owned()).chain(full.iter().cloned()).collect()
     }
 
-    /// From the note to the goal.
     fn relative(&self) -> String {
-        let parts = |path: &str| path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect::<Vec<_>>();
-        let (from, to) = (parts(parent_of(self.note)), parts(self.goal));
-        let shared = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
-        let up = std::iter::repeat_n("..".to_owned(), from.len() - shared);
-        up.chain(to.into_iter().skip(shared)).collect::<Vec<_>>().join("/")
+        relative(self.note, self.goal)
     }
 
     fn relative_folder(&self) -> String {
@@ -111,7 +115,7 @@ fn folder_of(path: &str) -> &str {
 }
 
 /// `keeps_letters` leaves everything alone that is no ASCII.
-fn encoded(path: &str, signs: &'static AsciiSet, keeps_letters: bool) -> String {
+pub(crate) fn encoded(path: &str, signs: &'static AsciiSet, keeps_letters: bool) -> String {
     let encode = |char: char| {
         if keeps_letters && !char.is_ascii() {
             char.to_string()

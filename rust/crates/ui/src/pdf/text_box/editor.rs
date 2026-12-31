@@ -15,6 +15,7 @@ pub fn BoxEditor(viewer: Viewer, scale: Memo<f64>) -> impl IntoView {
     let field = NodeRef::<html::Textarea>::new();
     let start = viewer.editing.get_untracked();
     let written = start.as_ref().map(|editing| editing.draft.shape.text().to_owned()).unwrap_or_default();
+    let is_foreign = start.as_ref().is_some_and(|editing| editing.is_foreign);
     let is_new = start.as_ref().is_some_and(|editing| editing.before.is_none());
     let first = if is_new && written.is_empty() { FIRST_WORDS.to_owned() } else { written };
     let style = Memo::new(move |known: Option<&TextBoxStyle>| {
@@ -40,8 +41,10 @@ pub fn BoxEditor(viewer: Viewer, scale: Memo<f64>) -> impl IntoView {
     Effect::new(move |measured: Option<bool>| {
         viewer.app.fonts.track();
         let needed = viewer.needed_height(&style.get(), &words.get(), width.get());
+        let longest = is_foreign.then(|| viewer.longest_line(&style.get(), &words.get()));
         viewer.editing.update(|editing| {
             if let Some(editing) = editing {
+                longest.into_iter().for_each(|longest| editing.keep_lines(longest));
                 editing.needed.0 = needed;
                 if measured.is_none() {
                     editing.needed.1 = needed;

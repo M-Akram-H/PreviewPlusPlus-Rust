@@ -225,6 +225,7 @@ fn book_highlights_come_from_the_app() {
     let path = &library::path_text(&book);
     store.save_book_mark(path, &mark(2, " Quoted words ", MarkKind::Note, Some(" My thought "))).unwrap();
     store.save_book_mark(path, &mark(0, "Opening", MarkKind::Highlight, Some(" "))).unwrap();
+    store.save_book_mark(path, &mark(1, "Read up to here", MarkKind::Bookmark, None)).unwrap();
     store.save_book_mark("/elsewhere.epub", &mark(0, "Elsewhere", MarkKind::Highlight, None)).unwrap();
     let expected = json!([
         { "chapter": 1, "type": "Highlight", "text": "Opening" },

@@ -12,6 +12,7 @@ impl Viewer {
         self.finish_ink();
         self.finish_editing(false);
         self.finish_crop();
+        self.document.finish_typing();
     }
 
     pub async fn pack(self) -> Luggage {

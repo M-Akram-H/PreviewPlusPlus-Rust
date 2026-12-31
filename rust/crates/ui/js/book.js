@@ -9,6 +9,8 @@ const MARK = "mark.pp-mark";
 
 // The numbers of NodeFilter, which belongs to each page of its own.
 const [TEXT, ACCEPT, REJECT] = [4, 1, 2];
+/** From Node: what comes later on the page. */
+const AFTER = 4;
 
 /** Above a place that one comes back to. */
 const ABOVE = 24;
@@ -18,6 +20,8 @@ const STEP = 48;
 const FLASH = 900;
 /** A note that is put on a word reaches this far. */
 const LONGEST_NOTE = 48;
+/** The words of a bookmark, which are its name in the list. */
+const LONGEST_BOOKMARK = 120;
 /** A link to a passage has its first words: this many, and no more letters than that if they are several. */
 const MOST_WORDS = 8;
 const MOST_LETTERS = 60;
@@ -111,6 +115,16 @@ function placeOf(body, address) {
   return { node, offset: limit(Number(offset ?? 0), 0, isText(node) ? node.length : node.childNodes.length) };
 }
 
+/** The place in the text below a point. */
+function caretAt(page, x, y) {
+  if (page.caretPositionFromPoint) {
+    const place = page.caretPositionFromPoint(x, y);
+    return place && { node: place.offsetNode, offset: place.offset };
+  }
+  const range = page.caretRangeFromPoint?.(x, y);
+  return range && { node: range.startContainer, offset: range.startOffset };
+}
+
 /** One chapter on the screen. */
 export class Reader {
   /** `tell` gets each message as JSON and answers whether the app has taken care of it. */
@@ -126,6 +140,10 @@ export class Reader {
     this.waiting = null;
     this.isClosed = false;
     this.report = null;
+    /** Where bookmarks start in the text. Nothing is drawn for them. */
+    this.bookmarks = [];
+    /** The paragraph that was clicked last with the right button. */
+    this.clicked = null;
     this.listen();
   }
 
@@ -327,7 +345,11 @@ export class Reader {
     // All places are read first. Wrapping words into a mark changes the ways to the others.
     const corpus = new Corpus(this.page.body);
     const places = this.setup.marks.map((mark) => [mark, this.placeOfMark(mark, corpus)]);
+    this.bookmarks = places
+      .filter(([{ kind }]) => kind === "bookmark")
+      .map(([{ id }, place]) => ({ id, start: place ? place[0] : null }));
     for (const [mark, place] of places) {
+      if (mark.kind === "bookmark") continue;
       const range = place && new Corpus(this.page.body).range(place);
       if (range) this.wrap(range, mark);
     }
@@ -445,6 +467,41 @@ export class Reader {
     return JSON.stringify(passage);
   }
 
+  /** The first words of the paragraph at a point, or nothing on a page without text, such as a cover. */
+  paragraphAt(x, y) {
+    const corpus = new Corpus(this.page.body);
+    const { parts } = corpus;
+    const hasWords = ({ node }) => node.data.trim() !== "" && !node.parentElement.closest("script, style");
+    const caret = caretAt(this.page, x, y);
+    let at = caret?.node ?? this.page.body;
+    if (isElement(at)) at = at.childNodes[caret?.offset ?? 0] ?? at;
+    let block = isElement(at) ? at : at.parentElement;
+    const isInline = (element) => this.window.getComputedStyle(element).display.startsWith("inline");
+    while (block && block !== this.page.body && isInline(block)) block = block.parentElement;
+    // Text directly in the body has no paragraph around it.
+    const root = !block || block === this.page.body ? at : block;
+    const isAfter = (node) => (root.compareDocumentPosition(node) & AFTER) !== 0;
+    let index = parts.findIndex((part) => hasWords(part) && (root.contains(part.node) || isAfter(part.node)));
+    if (index < 0) index = parts.findLastIndex(hasWords);
+    if (index < 0) return null;
+    const { node, start } = parts[index];
+    const lead = node.data.search(/\S/);
+    let words = node.data.slice(lead);
+    for (const part of parts.slice(index + 1)) {
+      if (words.length > LONGEST_BOOKMARK || !root.contains(part.node)) break;
+      words += part.node.data;
+    }
+    if (words.length > LONGEST_BOOKMARK) words = words.slice(0, LONGEST_BOOKMARK).replace(/\s+\S*$/, "");
+    return [start + lead, start + lead + words.trimEnd().length];
+  }
+
+  /** What a bookmark on that paragraph keeps, as JSON. Without any words it is the top of the page. */
+  clickedParagraph() {
+    const range = this.clicked && new Corpus(this.page.body).range(this.clicked);
+    const top = "epubcfi(/4!:0)";
+    return JSON.stringify((range && this.passage(range)) ?? { start: top, end: top, quote: "" });
+  }
+
   /** The words at the start of what was clicked, for a note without a selection. */
   noteAt(target) {
     const block = target.closest("p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th, div") ?? this.page.body;
@@ -460,6 +517,14 @@ export class Reader {
 
   /** Returns whether the mark is in this chapter. */
   showMark(id) {
+    const bookmark = this.bookmarks.find((bookmark) => bookmark.id === id);
+    if (bookmark) {
+      const { start } = bookmark;
+      const range = start === null ? null : new Corpus(this.page.body).range([start, start + 1]);
+      const top = range ? this.belowControls(range.getBoundingClientRect().top) : 0;
+      this.window.scrollTo({ top, behavior: "smooth" });
+      return true;
+    }
     const marks = [...this.page.querySelectorAll(MARK)].filter((mark) => mark.dataset.id === id);
     marks[0]?.scrollIntoView({ behavior: "smooth", block: "center" });
     for (const mark of marks) mark.dataset.flash = "true";
@@ -551,12 +616,20 @@ export class Reader {
     if (mark && !this.selected) this.tell({ type: "mark", id: mark.dataset.id });
   }
 
-  /** The app has more to offer for selected words than the browser. */
+  /** The app has more to offer than the browser. */
   clickedRight(event) {
-    if (!this.selected) return;
-    event.preventDefault();
+    if (!this.setup || !this.page.body) return;
+    this.clicked = this.paragraphAt(event.clientX, event.clientY);
+    const start = this.clicked?.[0] ?? null;
     const { left, top } = this.frame.getBoundingClientRect();
-    this.tell({ type: "menu", x: event.clientX + left, y: event.clientY + top });
+    const isShown = this.tell({
+      type: "menu",
+      x: event.clientX + left,
+      y: event.clientY + top,
+      has_selection: this.selected !== null,
+      bookmark: this.bookmarks.find((bookmark) => bookmark.start === start)?.id ?? null,
+    });
+    if (isShown) event.preventDefault();
   }
 
   clicked(event) {

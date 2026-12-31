@@ -183,9 +183,18 @@
   height: 11px;
 }
 
-.status-pill .page {
-  all: unset;
+.status-pill .page-number {
   color: var(--label);
+  white-space: pre;
+}
+
+.status-pill .page-number input {
+  width: 34px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  font: inherit;
+  text-align: center;
 }
 
 .status-pill .tool-name {
@@ -220,8 +229,40 @@
 }
 
 .find-bar {
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   padding: 4px 6px 4px 12px;
+}
+
+.find-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.find-row > .icon-button:first-child {
+  width: 13px;
+  min-width: 13px;
+  padding: 0;
+}
+
+.replace-row {
+  padding-left: 19px;
+}
+
+.replace-row button {
+  min-height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tint-text, var(--tint));
+}
+
+.replace-row button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .find-bar .icon {

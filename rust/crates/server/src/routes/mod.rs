@@ -8,12 +8,15 @@ mod floating;
 mod fonts;
 mod kept;
 mod links;
+mod media;
 mod notes;
 mod pdfs;
+mod picture;
 mod pods;
 mod practice;
 mod raw;
 mod recognition;
+mod recording;
 mod signatures;
 mod tabs;
 mod terminal;
@@ -77,9 +80,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/floating", post(floating::open))
         .route("/floating/{id}", get(floating::find).delete(floating::close))
         .route("/floating/{id}/follow", post(floating::follow))
+        .route("/recording", post(recording::start).delete(recording::end))
+        .route("/recording/sound", post(recording::add))
+        .route("/recording/pause", put(recording::pause))
+        .route("/recording/wish", post(recording::wish))
         .route("/reveal", post(windows::reveal))
         .route("/copied", get(elsewhere::has_copied))
-        .route("/computer", get(elsewhere::search_computer))
+        .route("/computer", get(elsewhere::search_computer).post(elsewhere::search_words))
         .route("/fonts", get(fonts::list))
         .route("/fonts/{name}", get(fonts::file))
         .route("/fonts/{name}/stand-in", get(fonts::stand_in))
@@ -88,6 +95,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/signatures/{id}", delete(signatures::delete))
         .route("/terminal", get(terminal::open))
         .route("/terminal/follow", post(terminal::follow))
+        .route(
+            "/opened",
+            get(windows::opened_files).put(windows::note_opened_file).delete(windows::forget_opened_files),
+        )
         .route("/recents", get(windows::recents).put(windows::remember_recent).delete(windows::forget_recent))
         .route("/documents", post(files::create_anywhere))
         .route("/groups", post(workspaces::create_group))
@@ -143,23 +154,33 @@ fn workspace_routes() -> Router<Arc<App>> {
         .route("/raw", get(raw::serve))
         .route("/text", get(notes::read).put(notes::save))
         .route("/render", post(notes::render))
+        .route("/slides", post(notes::slides))
         .route("/find", post(notes::find))
         .route("/resolve", get(links::resolve))
+        .route("/links-to", post(links::written))
         .route("/backlinks", get(links::backlinks))
-        .route("/tags", get(links::tags))
+        .route("/unlinked", get(links::unlinked))
+        .route("/names", get(links::names))
+        .route("/linked", get(links::linked))
         .route("/tagged", get(links::tagged))
         .route("/graph", get(links::graph))
         .route("/graph/places", get(links::graph_places).put(links::save_graph_places))
         .route("/search", post(files::search))
         .route("/excerpt", get(files::excerpt))
         .route("/highlights", get(files::highlights))
+        .route("/picture/state", get(picture::state))
+        .route("/picture/edit", post(picture::edit))
+        .route("/picture/undo", post(picture::undo))
+        .route("/picture/redo", post(picture::redo))
         .route("/pdf/info", get(pdfs::info))
+        .route("/pdf/unlock", post(pdfs::unlock))
         .route("/pdf/page", get(pdfs::page))
         .route("/pdf/text", get(pdfs::text))
         .route("/pdf/links", get(pdfs::links))
         .route("/pdf/search", get(pdfs::search))
         .route("/pdf/annotations", get(pdfs::annotations))
         .route("/pdf/picture", get(pdfs::picture))
+        .route("/pdf/look", get(pdfs::look))
         .route("/pdf/edit", post(pdfs::edit))
         .route("/pdf/undo", post(pdfs::undo))
         .route("/pdf/redo", post(pdfs::redo))

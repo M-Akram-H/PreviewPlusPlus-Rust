@@ -162,7 +162,14 @@ impl Glyph {
             }
             Self::Pin => "M9 3.500h6l-.8 6.800 3.300 3.200v1.500h-11v-1.500l3.300-3.200zM12 15v6",
             Self::PinFilled => "M12 15v6",
+            Self::Bookmark => {
+                "M7.500 3.500h9A1.500 1.500 0 0 1 18 5v15.500l-6-4.500-6 4.500V5a1.500 1.500 0 0 1 1.500-1.500z"
+            }
+            Self::Pause => "M8.500 5.500v13M15.500 5.500v13",
+            Self::Play => "M8 5.200l10.500 6.800L8 18.800z",
             Self::Plus => "M12 5v14M5 12h14",
+            Self::ArrowUpRight => "M7 17L17 7M8.500 7H17v8.500",
+            Self::Hash => "M9.500 4L7.500 20M16.500 4L14.500 20M4.500 9h16M3.500 15h16",
             Self::Print => {
                 "M7 8.500V4h10v4.500M7 17H5a1.500 1.500 0 0 1-1.500-1.500V10A1.500 1.500 0 0 1 5 8.500h14a1.500 1.500 0 0 1 1.500 1.500v5.500A1.500 1.500 0 0 1 19 17h-2M7 14h10v6.500H7z"
             }
@@ -181,6 +188,7 @@ impl Glyph {
             Self::RotateRight => {
                 "M6.500 10.500H16a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H6.500A1.500 1.500 0 0 1 5 19v-7a1.500 1.500 0 0 1 1.500-1.500zM9 6.500c3-3 7.500-2.500 9.500.5M19 3.500V7.300h-3.800"
             }
+            Self::Crop => "M7 2.500v13a1.500 1.500 0 0 0 1.500 1.500h13M2.500 7h13A1.500 1.500 0 0 1 17 8.500v13",
             Self::Search => glass!(""),
             Self::Sidebar => window!("M9.500 4.500v15M5.700 8h1.300M5.700 10.500h1.300M5.700 13h1.300"),
             Self::SidebarRight => window!("M14.500 4.500v15M17 8h1.300M17 10.500h1.300M17 13h1.300"),
@@ -247,7 +255,8 @@ impl Glyph {
             Self::WindowPlus => window!("M3 8.500h18M12 11v6M9 14h6"),
             Self::ZoomIn => glass!("M10.500 7.500v6M7.500 10.500h6"),
             Self::ZoomOut => glass!("M7.500 10.500h6"),
-            Self::CheckCircle
+            Self::BookmarkFilled
+            | Self::CheckCircle
             | Self::FileBook
             | Self::FileMarkdown
             | Self::FilePdf
@@ -279,6 +288,9 @@ impl Glyph {
             Self::FilePicture => window!(
                 "M4.800 16.200L8.500 12l4 4 2.500-2.500 4.200 3.700v.3H4.800zM15.500 7.500a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200z"
             ),
+            Self::BookmarkFilled => {
+                "M7.500 3.500h9A1.500 1.500 0 0 1 18 5v15.500l-6-4.500-6 4.500V5a1.500 1.500 0 0 1 1.500-1.500z"
+            }
             Self::PinFilled => "M8.500 3h7l-.7 7 3.300 3.200V15.500H5.900v-2.300L9.200 10z",
             _ => "",
         }

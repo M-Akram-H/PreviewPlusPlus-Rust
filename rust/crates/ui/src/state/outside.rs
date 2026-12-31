@@ -1,6 +1,6 @@
 //! Documents that may lie anywhere (Swift: WorkspaceSessionController+Documents.swift).
 
-use super::{App, Question};
+use super::{App, Question, documents::Jump};
 use crate::{api, browser};
 use leptos::{prelude::*, task::spawn_local};
 use model::{
@@ -19,13 +19,7 @@ impl App {
                 let start = untrack(|| self.dialog_folder());
                 match api::pick_files("Open documents", start.as_deref()).await {
                     Ok(files) if files.is_empty() => {}
-                    Ok(files) if untrack(|| self.may_belong_elsewhere(&files)) => {
-                        // The new window offers the workspaces, as if the files came from another program.
-                        if let Err(error) = api::open(&[Wish::Files { paths: files }]).await {
-                            self.report(error);
-                        }
-                    }
-                    Ok(files) => self.open_files(files),
+                    Ok(files) => self.open_chosen(files),
                     Err(error) => self.report(error),
                 }
             });
@@ -40,6 +34,19 @@ impl App {
                 self.upload(folder, files, move |paths| paths.iter().for_each(|path| self.open(path)));
             },
         );
+    }
+
+    /// Opens files that somebody has picked, in here or where they belong.
+    pub(super) fn open_chosen(self, files: Vec<String>) {
+        if !untrack(|| self.may_belong_elsewhere(&files)) {
+            return self.open_files(files);
+        }
+        spawn_local(async move {
+            // The new window offers the workspaces, as if the files came from another program.
+            if let Err(error) = api::open(&[Wish::Files { paths: files }]).await {
+                self.report(error);
+            }
+        });
     }
 
     /// Whether these files are from a workspace other than the one in this window.
@@ -61,30 +68,43 @@ impl App {
 
     /// Opens documents by their absolute paths. What does not belong here needs a decision.
     pub fn open_files(self, files: Vec<String>) {
+        self.open_files_at(files, None);
+    }
+
+    /// The same, and goes to a place in the first one.
+    pub fn open_files_at(self, files: Vec<String>, jump: Option<Jump>) {
         self.stop_countdown();
         let place = untrack(|| self.current_workspace());
         spawn_local(async move {
             let Some(place) = place else {
-                return self.open_solo(NewSolo { files, ..Default::default() }).await;
+                self.open_solo(NewSolo { files, ..Default::default() }).await;
+                if let (Some(pane), Some(jump)) = (self.focused_pane(), jump) {
+                    self.jump.set(Some((pane, jump)));
+                }
+                return;
             };
             let is_here = |file: &String| place.has_all(std::slice::from_ref(file));
             let (here, outside): (Vec<_>, Vec<_>) = files.into_iter().partition(is_here);
             // The first one takes the tab in front, as a click on it would.
             for (index, file) in here.iter().enumerate() {
-                if index == 0 { self.open_here(&place.local(file)) } else { self.open(&place.local(file)) }
+                match (index, &jump) {
+                    (0, Some(_)) => self.open_at(&place.local(file), jump.clone()),
+                    (0, None) => self.open_here(&place.local(file)),
+                    _ => self.open(&place.local(file)),
+                }
             }
             if outside.is_empty() {
                 return;
             }
             if place.kind == WorkspaceKind::Folder {
-                self.ask_about_outside(&place, outside);
+                self.ask_about_outside(&place, outside, jump);
             } else {
-                self.list_and_open(&place, outside).await;
+                self.list_and_open(&place, outside, jump).await;
             }
         });
     }
 
-    fn ask_about_outside(self, workspace: &Workspace, files: Vec<String>) {
+    fn ask_about_outside(self, workspace: &Workspace, files: Vec<String>, jump: Option<Jump>) {
         let subject = match files.as_slice() {
             [file] => format!("“{}” is outside “{}”", file_name(file), workspace.name),
             files => format!("{} files are outside “{}”", files.len(), workspace.name),
@@ -97,8 +117,8 @@ impl App {
         );
         let (solo, workspace) = (files.clone(), workspace.clone());
         let add = move |()| {
-            let (workspace, files) = (workspace.clone(), files.clone());
-            spawn_local(async move { self.list_and_open(&workspace, files).await });
+            let (workspace, files, jump) = (workspace.clone(), files.clone(), jump.clone());
+            spawn_local(async move { self.list_and_open(&workspace, files, jump).await });
         };
         self.ask(Question {
             text,
@@ -110,9 +130,14 @@ impl App {
     }
 
     /// Puts files on the list of a place, which lets it show them, then opens them.
-    pub(super) async fn list_and_open(self, place: &Workspace, files: Vec<String>) {
+    pub(super) async fn list_and_open(self, place: &Workspace, files: Vec<String>, mut jump: Option<Jump>) {
         if self.put_all_on_list(place, files.clone()).await {
-            files.iter().for_each(|file| self.open(&place.local(file)));
+            for file in &files {
+                match jump.take() {
+                    Some(jump) => self.open_in_new_tab(&place.local(file), Some(jump)),
+                    None => self.open(&place.local(file)),
+                }
+            }
         }
     }
 

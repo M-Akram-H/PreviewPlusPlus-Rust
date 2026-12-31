@@ -20,14 +20,16 @@ mod watcher;
 
 pub use content::{overwrite_text, read_bytes, read_text, read_words, replace, replace_text, write_new};
 pub use error::{LibraryError, Result};
-pub use everywhere::{places_in, search_places};
+pub use everywhere::{files_in, places_in, search_places};
 pub use folder::Folder;
 pub use moving::move_file;
 pub use names::check_name;
 pub use offloaded::is_offloaded;
-pub use operations::{create_file, create_folder, duplicate, movable, move_to, paste, rename, with_extension};
+pub use operations::{
+    create_file, create_folder, create_nested, duplicate, movable, move_to, paste, rename, with_extension,
+};
 pub use paths::{path_text, real_path};
 pub use trash_can::{Discarded, TrashCan};
-pub use tree::{file_paths, listed_files, read_tree, read_tree_in, sort};
+pub use tree::{all_paths, file_paths, listed_files, read_tree, read_tree_in, sort};
 pub use version::version_of;
 pub use watcher::Watcher;

@@ -3,9 +3,9 @@
 //!
 //! Swift: FileOperationHelpers.swift
 
-use super::{At, Shared, blocking, in_project};
+use super::{At, Shared, blocking, in_project, notes::pattern};
 use crate::{
-    App,
+    App, documents,
     error::{AppError, Result},
 };
 use axum::{
@@ -17,6 +17,7 @@ use model::{
     app::ErrorCode,
     file::{OtherApp, Pasted},
     quick_open::FoundFile,
+    search::{SearchRequest, SearchResults},
 };
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -137,6 +138,20 @@ pub async fn search_computer(State(app): Shared, Query(name): Query<Name>) -> Re
     blocking(move || {
         let kinds = app.store.settings()?.search_kinds;
         Ok(Json(search_places(&places(&app), &name.query, &kinds)))
+    })
+    .await
+}
+
+/// One step of a search in all files on this computer.
+pub async fn search_words(State(app): Shared, Json(search): Json<SearchRequest>) -> Result<Json<SearchResults>> {
+    blocking(move || {
+        let Some(pattern) = pattern(&search.query, search.options)? else {
+            return Ok(Json(SearchResults::default()));
+        };
+        let kinds = search
+            .kind
+            .map_or_else(|| app.store.settings().map(|settings| settings.search_kinds), |kind| Ok(vec![kind]))?;
+        Ok(Json(documents::search_computer(&app.documents, &places(&app), &kinds, &pattern, &search)))
     })
     .await
 }

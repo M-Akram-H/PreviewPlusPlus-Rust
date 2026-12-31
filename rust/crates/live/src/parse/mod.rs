@@ -1,9 +1,14 @@
 //! Finds the parts of a note.
 
 mod blocks;
+mod hidden;
 mod inline;
 mod lines;
 
+pub use hidden::block_name;
+pub use inline::tag;
+
+use crate::folding::{Section, sections};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use std::ops::Range;
 
@@ -34,11 +39,23 @@ pub enum Kind {
     Formula {
         is_display: bool,
     },
-    /// Any embedded file.
+    /// An embedded file that is shown: a picture, a PDF, sound or video.
     Picture,
+    /// An embedded note, or a file that notes cannot show. Within a line, and without anything to show, it is a link.
+    Embed {
+        label: Range<usize>,
+        target: String,
+    },
     Escape,
     Html,
+    /// `<!-- words -->`
     Comment,
+    /// `%%words%%`, which only the writer sees.
+    Aside,
+    /// `^[Words]`, which are a footnote.
+    Footnote,
+    /// ` ^name`, for links to what stands before it.
+    BlockName,
 
     // Whole lines:
     Heading {
@@ -92,6 +109,7 @@ impl Part {
                 | Kind::Properties
                 | Kind::Table { .. }
                 | Kind::Comment
+                | Kind::Aside
                 | Kind::Formula { .. }
         )
     }
@@ -103,6 +121,7 @@ pub struct Note {
     pub(crate) parts: Vec<Part>,
     /// Where each line starts.
     pub(crate) lines: Vec<usize>,
+    sections: Vec<Section>,
 }
 
 impl Note {
@@ -111,9 +130,10 @@ impl Note {
         let mut reader = Reader { text, with_html, ..Reader::default() };
         reader.read(0);
         let mut parts = reader.parts;
+        hidden::find(text, &mut parts);
         lines::find(text, &mut parts);
         inline::find(text, &mut parts);
-        Self { parts, lines: line_starts(text) }
+        Self { sections: sections(text, &parts), parts, lines: line_starts(text) }
     }
 
     /// One line on its own, such as the cell of a table, where a `#` is only a `#`.
@@ -126,7 +146,12 @@ impl Note {
         });
         inline::find(text, &mut parts);
         parts.retain(|part| part.kind != Kind::Tag);
-        Self { parts, lines: vec![0] }
+        Self { parts, lines: vec![0], sections: Vec::new() }
+    }
+
+    /// The headings that have something below them, in order.
+    pub fn sections(&self) -> &[Section] {
+        &self.sections
     }
 
     /// Where words are marked, as in `==these==`. The Markdown parser itself does not know that.
@@ -138,9 +163,31 @@ impl Note {
     /// Where the link at a position leads to. The end of its last letter counts as well.
     pub fn link_at(&self, position: usize) -> Option<&str> {
         self.parts.iter().filter(|part| part.contains(position)).find_map(|part| match &part.kind {
-            Kind::Link { target, .. } if !target.is_empty() => Some(target.as_str()),
+            Kind::Link { target, .. } | Kind::Embed { target, .. } if !target.is_empty() => Some(target.as_str()),
             _ => None,
         })
+    }
+
+    /// What readers do not get to see, in order: comments, and the names of blocks.
+    pub fn hidden(&self) -> impl Iterator<Item = Range<usize>> {
+        let is_hidden = |part: &&Part| matches!(part.kind, Kind::Aside | Kind::BlockName);
+        self.parts.iter().filter(is_hidden).map(|part| part.range.clone())
+    }
+
+    /// Footnotes right where they belong, as in `^[these words]`.
+    pub fn footnotes(&self) -> impl Iterator<Item = Range<usize>> {
+        self.parts.iter().filter(|part| part.kind == Kind::Footnote).map(|part| part.range.clone())
+    }
+
+    /// Where the boxes of tasks end, if nothing is between their brackets, as in `- [] this`.
+    pub fn empty_boxes<'a>(&'a self, text: &'a str) -> impl Iterator<Item = usize> + 'a {
+        self.parts
+            .iter()
+            .filter_map(|part| match &part.kind {
+                Kind::Item(item) if item.task == Some(false) => Some(part.range.start + item.indent + 3),
+                _ => None,
+            })
+            .filter(|&end| text[end..].starts_with(']'))
     }
 
     /// The `#tag` at a position.
@@ -154,11 +201,35 @@ impl Note {
         self.parts.iter().any(|part| is_code(&part.kind) && part.range.start < position && position < part.range.end)
     }
 
+    /// Whether words are only words, so that they could become a link: neither code nor part of something else.
+    pub fn is_prose(&self, range: &Range<usize>) -> bool {
+        let is_taken = |kind: &Kind| {
+            matches!(
+                kind,
+                Kind::Code { .. }
+                    | Kind::Styled { class: "code", .. }
+                    | Kind::Link { .. }
+                    | Kind::Embed { .. }
+                    | Kind::Picture
+                    | Kind::Formula { .. }
+                    | Kind::Html
+                    | Kind::Properties
+            )
+        };
+        let meets = |part: &Part| part.range.start < range.end && range.start < part.range.end;
+        !self.parts.iter().any(|part| is_taken(&part.kind) && meets(part))
+    }
+
     /// The lines of the code whose block starts at `start`, without its fences.
     pub fn code_at(&self, start: usize) -> Option<Range<usize>> {
         let is_block = |part: &&Part| matches!(part.kind, Kind::Code { .. }) && part.range.start == start;
         let lines = self.parts.iter().find(is_block).map(|part| self.line_at(start)..self.line_at(part.range.end))?;
         (lines.len() > 1).then(|| self.lines[lines.start + 1]..self.lines[lines.end] - 1)
+    }
+
+    /// Where a line starts, counted from zero.
+    pub fn start_of(&self, line: usize) -> Option<usize> {
+        self.lines.get(line).copied()
     }
 
     pub(crate) fn line_at(&self, offset: usize) -> usize {
@@ -206,10 +277,10 @@ impl Reader<'_> {
     fn event(&mut self, event: Event<'_>, range: Range<usize>) -> Option<usize> {
         match event {
             Event::End(TagEnd::Image) => self.in_picture -= 1,
-            Event::Start(Tag::Image { .. }) => {
+            Event::Start(Tag::Image { link_type, dest_url, .. }) => {
                 self.in_picture += 1;
                 if self.in_picture == 1 {
-                    self.parts.push(Part::new(range, Kind::Picture));
+                    self.embed(link_type, &dest_url, range);
                 }
             }
             _ if self.in_picture > 0 => {}

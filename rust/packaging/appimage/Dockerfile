@@ -13,6 +13,7 @@ RUN apt-get update \
         ca-certificates curl desktop-file-utils file gcc libc6-dev lld patchelf pkg-config squashfs-tools \
         libwebkit2gtk-4.1-dev dconf-gsettings-backend librsvg2-common \
         ibus-gtk3 fcitx5-frontend-gtk3 \
+        gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-pulseaudio \
     && rm -rf /var/lib/apt/lists/*
 ENV CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup PATH=/opt/cargo/bin:$PATH
 RUN curl --fail --silent --show-error --location --output /tmp/rustup-init \

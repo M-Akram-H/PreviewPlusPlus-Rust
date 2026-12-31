@@ -112,3 +112,30 @@ async fn the_practice_workspace_keeps_what_was_written_in_it() {
     assert_eq!(again.id, practice.id);
     assert_eq!(app.read("Practice/My Notes.md"), "mine");
 }
+
+#[tokio::test]
+async fn the_icon_offers_the_chosen_workspaces_in_their_order() {
+    let app = TestApp::start().await;
+    let mut ids = Vec::new();
+    for name in ["Math", "Physics", "Art"] {
+        std::fs::create_dir(app.documents.join(name)).unwrap();
+        let made = app.post("/api/workspaces", &json!({ "root": app.documents.join(name) })).await;
+        ids.push(made.json::<Workspace>().id);
+    }
+    let shown = || app.desktop.in_icon_menu.lock().unwrap().clone();
+    assert!(shown().is_empty());
+
+    let mut settings: Settings = app.get("/api/settings").await.json();
+    settings.show_in_icon_menu(ids[1], true);
+    settings.show_in_icon_menu(ids[0], true);
+    app.put("/api/settings", &settings).await;
+    assert_eq!(shown(), ["Math", "Physics"]);
+
+    app.patch(&format!("/api/workspaces/{}", ids[0]), &json!({ "name": "Maths" })).await;
+    assert_eq!(shown(), ["Maths", "Physics"]);
+    app.delete(&format!("/api/workspaces/{}", ids[1]), &json!(null)).await;
+    assert_eq!(shown(), ["Maths"]);
+    settings.show_in_icon_menu(ids[0], false);
+    app.put("/api/settings", &settings).await;
+    assert!(shown().is_empty());
+}

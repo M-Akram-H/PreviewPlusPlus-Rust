@@ -15,6 +15,8 @@ pub(crate) struct Names {
     by_name: HashMap<String, Vec<String>>,
     /// Folded paths to paths. Some disks have both `Plan.md` and `plan.md`.
     by_path: HashMap<String, Vec<String>>,
+    /// Other names that notes have in their properties.
+    by_alias: HashMap<String, Vec<String>>,
 }
 
 impl Names {
@@ -34,6 +36,10 @@ impl Names {
             names.by_path.entry(fold(&path)).or_default().push(path);
         }
         names
+    }
+
+    pub fn add_alias(&mut self, alias: &str, path: &str) {
+        self.by_alias.entry(fold(alias)).or_default().push(path.to_owned());
     }
 
     /// Finds the document a link in `source` names, as written but without its anchor.
@@ -60,7 +66,9 @@ impl Names {
         let closeness = |path: &&String| {
             (!is_exact(path), parent_of(path) != folder, path.matches('/').count(), path.len(), (*path).clone())
         };
-        self.by_name.get(&wanted)?.iter().min_by_key(closeness).map(String::as_str)
+        // The name of a file always wins over what another note is called as well.
+        let named = self.by_name.get(&wanted).or_else(|| self.by_alias.get(&wanted))?;
+        named.iter().min_by_key(closeness).map(String::as_str)
     }
 
     fn known(&self, path: &str) -> Option<&str> {

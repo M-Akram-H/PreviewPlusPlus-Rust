@@ -113,7 +113,7 @@ mod tests {
         else {
             panic!("nothing was written")
         };
-        Annotation { id, page, color, shape, bounds: BOX }
+        Annotation { id, page, color, shape, bounds: BOX, is_foreign: false }
     }
 
     #[test]

@@ -24,6 +24,7 @@ impl App {
 
     /// All windows are closed, as they should be.
     pub fn ended_well(&self) {
+        self.end_recording();
         if let Err(error) = self.store.windows_gone() {
             tracing::warn!("The app will ask for its windows the next time: {error}");
         }

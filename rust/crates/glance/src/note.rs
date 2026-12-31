@@ -47,7 +47,7 @@ pub fn page(path: &Path, is_dark: bool, script: impl Fn(&str) -> Option<String>)
 struct Nothing;
 
 impl Resolver for Nothing {
-    fn resolve(&self, _: &str, _: bool) -> Option<String> {
+    fn resolve(&self, _: &str, _: bool, _: &str) -> Option<String> {
         None
     }
 

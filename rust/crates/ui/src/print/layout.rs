@@ -66,7 +66,7 @@ pub async fn lay_out(
 ) -> Result<Vec<HtmlElement>, ApiError> {
     step(0.1, "Preparing layout…");
     let title = title_for(&source.text, source.file_name(), options);
-    let request = RenderRequest { path: source.path.clone(), text: title.body };
+    let request = RenderRequest { path: source.path.clone(), text: title.body, is_block: false };
     let note = source.project.render(&request).await?;
 
     let (width, room) = options.printable();
@@ -130,7 +130,8 @@ fn finish_links(content: &HtmlElement) {
     }
 }
 
-async fn load_pictures(content: &HtmlElement) {
+/// Waits until all pictures and letters are there.
+pub async fn load_pictures(content: &HtmlElement) {
     let pictures = all(content, "img").into_iter().filter_map(|picture| picture.dyn_into::<HtmlImageElement>().ok());
     // Those that cannot be loaded are printed as what they are, missing.
     join_all(pictures.map(|picture| {

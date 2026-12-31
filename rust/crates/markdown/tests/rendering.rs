@@ -3,7 +3,7 @@ use markdown::{RenderStyle, Resolver};
 struct Workspace;
 
 impl Resolver for Workspace {
-    fn resolve(&self, target: &str, _: bool) -> Option<String> {
+    fn resolve(&self, target: &str, _: bool, _: &str) -> Option<String> {
         match target {
             "Other" => Some("notes/Other.md".into()),
             "missing" => None,

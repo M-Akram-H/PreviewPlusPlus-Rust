@@ -2,7 +2,7 @@ use super::*;
 
 fn page(text: &str, touched: &[Range<usize>], rendered: &[(&str, &str)]) -> Page {
     let rendered = rendered.iter().map(|(source, html)| ((*source).to_owned(), (*html).to_owned())).collect();
-    let view = View { touched, marks: &[], rendered: &rendered, with_pictures: true };
+    let view = View { touched, marks: &[], rendered: &rendered, with_pictures: true, folds: &Folds::default() };
     draw(text, &Note::of(text, true), &view)
 }
 
@@ -85,7 +85,8 @@ fn formulas_stand_in_the_text() {
     assert!(html("so $a<b$ is", &[3..3])[0].contains(">$a&lt;b$</span>"));
     // A formula with a mistake shows its source.
     let marks = [(4..5, crate::WRONG)];
-    let view = View { touched: &[], marks: &marks, rendered: &HashMap::new(), with_pictures: true };
+    let folds = Folds::default();
+    let view = View { touched: &[], marks: &marks, rendered: &HashMap::new(), with_pictures: true, folds: &folds };
     let wrong = draw("so $a$", &Note::of("so $a$", true), &view);
     assert!(wrong.rows[0].html.contains("source") && !wrong.rows[0].html.contains("data-latex"));
 }
@@ -154,4 +155,43 @@ fn a_diagram_is_a_picture_and_its_source_only_while_it_is_edited() {
     assert!(near[0].contains("mermaid") && !near[0].contains(picture));
     assert!(near[3].contains("data-length=\"0\"><pre class=\"diagram\">"), "{}", near[3]);
     assert_eq!(html("```mermaid\n\n```", &[]).len(), 3, "an empty one has no picture");
+}
+
+#[test]
+fn an_embedded_note_stands_in_place_of_its_line() {
+    let shown = [("![[Other]]", "<div class=\"note-embed\">Words</div>")];
+    let row = |text: &str, touched: &[Range<usize>]| page(text, touched, &shown).rows.swap_remove(1).html;
+    let html = row("a\n![[Other]]\nb", &[0..0]);
+    assert!(html.starts_with("<div class=\"block note-block rendered\"") && html.contains("Words"), "{html}");
+    assert!(html.contains("data-length=\"10\" data-at=\"3\""), "{html}");
+    // While the cursor is in it, and within a sentence, it is a link.
+    let edited = row("a\n![[Other]]\nb", &[5..5]);
+    assert_eq!(edited, "<div class=\"line\"><span class=\"link\">![[Other]]</span></div>");
+    let within = row("a\nsee ![[Other]]\nb", &[0..0]);
+    assert!(within.contains("<span class=\"hidden-sign\">![[</span>Other"), "{within}");
+    // So is a note that there is not.
+    let missing = page("![[Gone]]", &[], &[("![[Gone]]", "<p><a class=\"missing\">Gone</a></p>")]);
+    assert!(missing.rows[0].html.contains("class=\"link\"") && missing.missing.is_empty());
+}
+
+#[test]
+fn what_readers_do_not_see_is_faint() {
+    let away = &html("a %%b%% ^[c] ^d", &[0..0])[0];
+    assert!(away.contains("<span class=\"comment quiet\">%%b%%</span>"), "{away}");
+    assert!(away.contains("<span class=\"inline-note\"><span class=\"hidden-sign\">^[</span>c"), "{away}");
+    assert!(away.contains("<span class=\"block-name quiet\"> ^d</span>"), "{away}");
+}
+
+#[test]
+fn folded_lines_are_there_but_not_seen() {
+    let text = "# One\ntext\n\n> [!tip] t\n> u\n# Two\n";
+    let (note, mut folds) = (Note::of(text, true), Folds::default());
+    folds.fold(text, note.sections().iter(), &(0..0));
+    let rendered = HashMap::from([("> [!tip] t\n> u".to_owned(), "<p>box</p>".to_owned())]);
+    let view = View { touched: &[], marks: &[], rendered: &rendered, with_pictures: true, folds: &folds };
+    let rows = draw(text, &note, &view).rows;
+    assert_eq!(rows.iter().map(|row| row.is_away).collect::<Vec<_>>(), [false, true, true, true, false, false]);
+    assert!(rows[0].html.contains("aria-expanded=\"false\"") && rows[0].html.contains(" folded"));
+    assert!(rows[1].html.starts_with("<div class=\"line away\"") && rows[3].html.contains(" away\""));
+    assert!(!rows[4].html.contains("fold"), "there is nothing below it");
 }

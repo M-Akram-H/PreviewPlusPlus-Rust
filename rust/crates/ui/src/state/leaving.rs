@@ -37,6 +37,7 @@ impl App {
     /// Closes the window as soon as everything is saved. Asks if that does not happen.
     fn leave(self) {
         spawn_local(async move {
+            self.stop_recording().await;
             if let Some(reason) = self.wait_until_saved().await {
                 return self.ask(Question {
                     text: format!("{reason} Closing the window now loses that."),

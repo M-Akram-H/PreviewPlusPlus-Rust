@@ -1,4 +1,9 @@
-use super::{PictureDocument, info::InfoPill, text::PictureText};
+use super::{
+    PictureDocument,
+    crop::{CropBar, CropLayer},
+    info::InfoPill,
+    text::PictureText,
+};
 use crate::{
     api, browser,
     find::FindBar,
@@ -18,15 +23,18 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
     });
     let picture = PictureDocument::new(app, project, pane, path);
     app.register(pane, OpenDocument::Picture(picture));
-    // Counts up when the file changes, which makes the browser ask for it again.
-    let version = RwSignal::new(0_usize);
+    let version = picture.version;
     let is_broken = RwSignal::new(false);
     Effect::new(move || {
         if app.changed.with(|paths| path.with_untracked(|path| paths.contains(path))) {
             is_broken.set(false);
-            version.update(|version| *version += 1);
+            // What this view has saved itself is on the screen already.
+            if !picture.is_busy.get_value() {
+                picture.refresh();
+            }
         }
     });
+    picture.refresh();
     picture.keep_reading(version);
     picture.keep_finding();
     Effect::new(move || {
@@ -43,7 +51,7 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
             }
         });
     };
-    let source = move || path.with(|path| format!("{}&v={}", project.file_url(path), version.get()));
+    let source = move || picture.address(version.get());
     let image = NodeRef::<html::Img>::new();
     let loaded = move |_| {
         if let Some(image) = image.get_untracked() {
@@ -73,7 +81,7 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
         }
     };
     view! {
-        <div class="picture">
+        <div class="picture" class:cropping=picture.is_cropping>
             <FindBar find=picture.find step=move |by| picture.step_match(by) />
             <StageFrame stage=picture.stage go=Callback::new(move |place| picture.stage.go_to(place))>
                 <div
@@ -96,12 +104,15 @@ pub fn PictureView(pane: Uuid) -> impl IntoView {
                                     />
                                     <PictureText picture />
                                 </div>
+                                <Show when=move || picture.is_cropping.get()><CropLayer picture /></Show>
                             </div>
                         </OnStage>
                     </Show>
                 </div>
             </StageFrame>
-            <InfoPill picture version />
+            <Show when=move || picture.is_cropping.get() fallback=move || view! { <InfoPill picture version /> }>
+                <CropBar picture />
+            </Show>
         </div>
     }
     .into_any()

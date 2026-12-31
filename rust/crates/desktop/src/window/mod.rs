@@ -4,6 +4,7 @@ mod floating;
 mod frame;
 mod graphics;
 mod memory;
+mod microphone;
 pub mod page;
 mod pointer;
 mod printer;
@@ -105,6 +106,7 @@ pub fn run(
         graphics: graphics.clone(),
         #[cfg(target_os = "linux")]
         menu: appimage.clone().and_then(crate::appimage::Menu::of),
+        in_icon_menu: Default::default(),
     });
     let cache = dirs::cache_dir().unwrap_or_else(|| data.clone()).join(APP_ID);
     let install = Install::here(cache, appimage);

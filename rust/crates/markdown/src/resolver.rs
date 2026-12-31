@@ -3,10 +3,15 @@ use percent_encoding::percent_decode_str;
 
 /// Knows the workspace, so the renderer does not have to.
 pub trait Resolver {
-    /// `target` is as written, without its anchor. `wiki` links may name a note anywhere in the workspace.
-    fn resolve(&self, target: &str, wiki: bool) -> Option<String>;
-    /// Why a link leads nowhere, if nobody can write a note there.
-    fn problem(&self, _target: &str, _wiki: bool) -> Option<String> {
+    /// `target` is as written in the note `from`, without its anchor. `wiki` links may name a note anywhere in the
+    /// workspace.
+    fn resolve(&self, target: &str, wiki: bool, from: &str) -> Option<String>;
+    /// Why a link in the note `from` leads nowhere, if nobody can write a note there.
+    fn problem(&self, _target: &str, _wiki: bool, _from: &str) -> Option<String> {
+        None
+    }
+    /// The text of another note, to show it in this one.
+    fn note(&self, _path: &str) -> Option<String> {
         None
     }
     /// Address of a file's content.
@@ -32,10 +37,12 @@ pub fn split_anchor(target: &str, wiki: bool) -> (String, Option<String>) {
 pub(crate) fn link_target(resolver: &dyn Resolver, target: &str, wiki: bool, note: &str) -> LinkTarget {
     let (path, anchor) = split_anchor(target, wiki);
     let keep = |anchor: String| {
-        if Place::from_anchor(&anchor).is_some() { anchor } else { crate::syntax::slug(&anchor) }
+        // `^name` is a paragraph.
+        let is_known = anchor.starts_with('^') || Place::from_anchor(&anchor).is_some();
+        if is_known { anchor } else { crate::syntax::slug(crate::excerpt::last_part(&anchor)) }
     };
     let anchor = anchor.map(keep);
-    let path = if path.is_empty() { Some(note.to_owned()) } else { resolver.resolve(&path, wiki) };
+    let path = if path.is_empty() { Some(note.to_owned()) } else { resolver.resolve(&path, wiki, note) };
     LinkTarget { path, anchor }
 }
 

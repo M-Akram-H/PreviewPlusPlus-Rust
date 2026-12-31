@@ -14,10 +14,16 @@ function firstSeen(editor, top, isKept) {
   let [low, high] = [0, editor.children.length];
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (editor.children[middle].getBoundingClientRect().bottom <= top) low = middle + 1;
+    let seen = middle;
+    // What is folded away has no place. The heading above it has.
+    while (seen > low && editor.children[seen].classList.contains("away")) seen--;
+    if (editor.children[seen].getBoundingClientRect().bottom <= top) low = middle + 1;
     else high = middle;
   }
-  for (let index = low; index < editor.children.length; index++) if (isKept(index)) return editor.children[index];
+  for (let index = low; index < editor.children.length; index++) {
+    const row = editor.children[index];
+    if (isKept(index) && !row.classList.contains("away")) return row;
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 //! [`AnnotationShape`]s to PDF dictionaries.
 
-use super::{appearance, describe::describe, entries, id_of, picture, set_entries};
+use super::{appearance, carried, describe::describe, entries, id_of, picture, set_entries};
 use crate::{
     PdfError, Result,
     space::{PageSpace, reals},
@@ -34,7 +34,7 @@ pub fn add(document: &mut Document, spaces: &[PageSpace], entry: Entry<'_>) -> R
     place(document, spaces, entry, picture)
 }
 
-/// Draws an annotation anew, on the page where it is from now on.
+/// Draws an annotation anew, on the page where it is from now on. A text box that only moves stays as it was drawn.
 pub fn update(document: &mut Document, spaces: &[PageSpace], entry: Entry<'_>) -> Result<()> {
     let (old_page, old_id, position) = find(document, entry.id).ok_or(PdfError::NoSuchAnnotation)?;
     let mut list = entries(document, old_id);
@@ -47,12 +47,19 @@ pub fn update(document: &mut Document, spaces: &[PageSpace], entry: Entry<'_>) -
         AnnotationShape::Picture { png: Some(png), .. } => Some(picture::embed(document, png)?),
         _ => None,
     };
+    let carried = carried::to(document, spaces, old_page, &list[position], entry);
     if old_page != entry.page {
         list.remove(position);
         set_entries(document, old_id, list)?;
-        return place(document, spaces, entry, picture);
+        return match carried {
+            Some(dict) => put(document, entry.page, dict),
+            None => place(document, spaces, entry, picture),
+        };
     }
-    let dict = build(document, old_id, &spaces[old_page], entry, picture)?;
+    let dict = match carried {
+        Some(dict) => dict,
+        None => build(document, old_id, &spaces[old_page], entry, picture)?,
+    };
     match list[position].as_reference() {
         Ok(reference) => {
             document.set_object(reference, dict);
@@ -99,6 +106,11 @@ fn place(document: &mut Document, spaces: &[PageSpace], entry: Entry<'_>, pictur
     let space = spaces.get(entry.page).ok_or_else(missing)?;
     let page = document.page_iter().nth(entry.page).ok_or_else(missing)?;
     let dict = build(document, page, space, entry, picture)?;
+    put(document, entry.page, dict)
+}
+
+fn put(document: &mut Document, page: usize, dict: Dictionary) -> Result<()> {
+    let page = document.page_iter().nth(page).ok_or(PdfError::NoSuchPage(page))?;
     let reference = document.add_object(dict);
     let mut list = entries(document, page);
     list.push(reference.into());

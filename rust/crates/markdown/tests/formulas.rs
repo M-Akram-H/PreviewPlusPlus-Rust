@@ -6,7 +6,7 @@ use regex::Regex;
 struct NoFiles;
 
 impl Resolver for NoFiles {
-    fn resolve(&self, _: &str, _: bool) -> Option<String> {
+    fn resolve(&self, _: &str, _: bool, _: &str) -> Option<String> {
         None
     }
     fn file_url(&self, _: &str) -> String {

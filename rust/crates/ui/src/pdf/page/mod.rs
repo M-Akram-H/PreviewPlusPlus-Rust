@@ -2,11 +2,13 @@
 //!
 //! * `picture` comes from the server and has everything that is saved.
 //! * `drawings` adds what the picture lacks: new annotations, and those that are being changed.
+//! * `form` is for filling in forms.
 //! * `frames` shows what is selected, `crop` which part of a picture will be visible.
 //! * `words` marks selected and found words, `links` leads to other pages.
 
 mod crop;
 mod drawings;
+mod form;
 mod frames;
 mod links;
 mod picture;
@@ -20,6 +22,7 @@ use super::{
 };
 use crop::CropView;
 use drawings::{Boxes, Drawings, Highlights};
+use form::FormFields;
 use frames::Frames;
 use leptos::prelude::*;
 use links::PageLinks;
@@ -51,6 +54,7 @@ pub fn PageView(index: usize, viewer: Viewer) -> impl IntoView {
     view! {
         <div class="page" class:dark=move || viewer.has_dark_pages() style=position>
             <PagePicture index viewer lacking />
+            <FormFields index viewer scale />
             <svg class="page-overlay marker" viewBox=view_box>
                 <Highlights drawn viewer />
                 <MarkedWords index viewer />

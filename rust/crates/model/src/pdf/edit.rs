@@ -1,6 +1,6 @@
 //! Changes to a PDF, as the interface asks for them.
 
-use super::{AnnotationShape, InkColor, Rect};
+use super::{AnnotationShape, FieldValue, InkColor, Rect};
 use crate::document::FileVersion;
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +48,16 @@ pub enum PdfEdit {
         at: usize,
         style: PageStyle,
     },
+    /// Enters something into a form, or presses one of its buttons.
+    FillField {
+        id: String,
+        value: FieldValue,
+    },
+    /// Puts a bookmark on a page, or takes it away.
+    Bookmark {
+        page: usize,
+        is_on: bool,
+    },
     /// Copies pages of another PDF in the workspace.
     ImportPages {
         source: String,
@@ -67,6 +77,8 @@ impl PdfEdit {
                 | Self::UpdateAnnotation { .. }
                 | Self::RemoveAnnotations { .. }
                 | Self::Several { .. }
+                | Self::Bookmark { .. }
+                | Self::FillField { .. }
         )
     }
 

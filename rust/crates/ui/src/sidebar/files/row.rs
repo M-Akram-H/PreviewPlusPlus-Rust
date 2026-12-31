@@ -117,6 +117,9 @@ pub fn FileRow(entry: Entry, tree: Tree) -> impl IntoView {
             draggable=(!is_pod).to_string()
             on:dragstart=move |event| {
                 browser::carry(&event, &path.with_value(|path| app.link_in_note(path)));
+                if path.with_value(|path| !is_folder && app.pod_with(path).is_none()) {
+                    path.with_value(|path| browser::carry_path(&event, path));
+                }
                 if app.is_desktop()
                     && let Some(place) = untrack(|| app.current_workspace())
                 {

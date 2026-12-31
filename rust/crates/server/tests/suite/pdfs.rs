@@ -1,13 +1,14 @@
-use crate::support::TestApp;
+use crate::support::{Answer, TestApp};
 use axum::http::{StatusCode, header};
 use model::{
+    app::{ApiError, ErrorCode},
     ask::Excerpt,
     document::FileVersion,
     file::FileOperationResult,
     font::InstalledFont,
     pdf::{
-        Annotation, AnnotationShape, ExportRequest, InkColor, NewSignature, PageStyle, PdfEdit, PdfEditRequest,
-        PdfExport, PdfInfo, Rect, RedactionMark, SavedSignature, TextBoxStyle,
+        Annotation, AnnotationShape, ExportRequest, FieldKind, FieldValue, InkColor, NewSignature, PageStyle, PdfEdit,
+        PdfEditRequest, PdfExport, PdfInfo, Rect, RedactionMark, SavedSignature, TextBoxStyle,
     },
 };
 use serde_json::json;
@@ -166,4 +167,28 @@ async fn fonts_can_be_listed_and_loaded() {
         assert!(file.header(header::CONTENT_TYPE).starts_with("font/"));
         assert!(file.body.len() > 1_000);
     }
+}
+
+#[tokio::test]
+async fn a_form_with_a_password_is_unlocked_and_filled_in() {
+    let app = TestApp::start().await;
+    app.write("form.pdf", include_bytes!("../files/locked.pdf"));
+    let about = |what: &str| app.at(&format!("pdf/{what}?path=form.pdf"));
+    let info = async || app.get(&about("info")).await;
+    let is_locked = |answer: Answer| {
+        let error: ApiError = serde_json::from_slice(&answer.body).unwrap();
+        answer.status == StatusCode::LOCKED && error.code == ErrorCode::Locked
+    };
+    assert!(is_locked(info().await));
+    assert!(is_locked(app.post(&about("unlock"), &"guess").await));
+    assert_eq!(app.post(&about("unlock"), &"secret").await.status, StatusCode::OK);
+
+    let info: PdfInfo = info().await.json();
+    assert!(info.rights.is_protected && info.rights.can_fill);
+    let edit = PdfEdit::FillField { id: info.fields[0].id.clone(), value: FieldValue::Text("Ada".into()) };
+    let filled = app.post(&about("edit"), &PdfEditRequest { base: info.version, edit }).await.json::<PdfInfo>();
+    let FieldKind::Text { value, .. } = &filled.fields[0].kind else { panic!("{filled:?}") };
+    assert!(value == "Ada" && filled.can_undo);
+    // Its password still guards the file, also against the search.
+    assert!(!std::fs::read(app.absolute("form.pdf")).unwrap().windows(3).any(|part| part == b"Ada"));
 }

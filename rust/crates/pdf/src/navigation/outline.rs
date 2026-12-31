@@ -34,10 +34,17 @@ impl<'a> Reader<'a> {
                 return;
             }
             let Ok(entry) = self.document.get_dictionary(id) else { return };
-            if let (Some(title), Some(page)) = (self.title(entry), self.destinations.of(entry)) {
-                self.items.push(OutlineItem { title, page: page.page, level });
+            let (at, title) = (self.items.len(), self.title(entry));
+            let page = self.destinations.of(entry).map(|place| place.page);
+            if let (Some(title), Some(page)) = (&title, page) {
+                self.items.push(OutlineItem { title: title.clone(), page, level });
             }
             self.children_of(entry, level + 1);
+            // A heading that leads nowhere stands for the first thing below it.
+            if let (Some(title), None, Some(first)) = (title, page, self.items.get(at)) {
+                let page = first.page;
+                self.items.insert(at, OutlineItem { title, page, level });
+            }
             next = entry.get(b"Next").and_then(Object::as_reference).ok();
         }
     }

@@ -56,8 +56,12 @@ pub fn page(page: &Page<'_>, options: RenderOptions) -> PageImage {
 
 /// A page without paper, one pixel per point.
 pub fn transparent(page: &Page<'_>) -> PageImage {
+    without_paper(page, RenderOptions { scale: 1.0, dark: false })
+}
+
+pub fn without_paper(page: &Page<'_>, options: RenderOptions) -> PageImage {
     let (width, height) = page.render_dimensions();
-    let scale = (MAX_SIDE / width.max(height)).min(1.0);
+    let scale = options.scale.max(0.05).min(MAX_SIDE / width.max(height));
     let pixmap = hayro::render(
         page,
         &RenderCache::new(),
@@ -66,7 +70,11 @@ pub fn transparent(page: &Page<'_>) -> PageImage {
         &PixmapSettings { x_scale: scale, y_scale: scale, bg_color: TRANSPARENT },
     );
     let (width, height) = (pixmap.width().into(), pixmap.height().into());
-    PageImage { width, height, pixels: pixmap.take_rgba8(ImageAlphaType::Alpha) }
+    let mut image = PageImage { width, height, pixels: pixmap.take_rgba8(ImageAlphaType::Alpha) };
+    if options.dark {
+        dark::apply(&mut image, &[]);
+    }
+    image
 }
 
 impl PageImage {

@@ -17,7 +17,7 @@ use crate::{
 };
 use footer::Footer;
 use leptos::{html, prelude::*};
-use looking::{State, look};
+use looking::{FEWEST_LETTERS, State, look};
 use model::{citation::Source, document::DocumentKind, search::SearchHit};
 use row::Row;
 use std::{sync::Arc, time::Duration};
@@ -28,6 +28,8 @@ struct Panel {
     app: App,
     query: RwSignal<String>,
     kind: RwSignal<Option<DocumentKind>>,
+    /// Goes beyond the workspace, through all documents on this computer.
+    is_everywhere: RwSignal<bool>,
     hits: RwSignal<Vec<Arc<SearchHit>>>,
     state: RwSignal<State>,
     selected: RwSignal<usize>,
@@ -49,6 +51,11 @@ impl Panel {
             self.app.close_overlay();
             self.app.open_match(query, SearchHit::clone(&hit), in_new_tab);
         }
+    }
+
+    /// Whether the whole computer would be searched for next to nothing.
+    fn lacks_letters(self) -> bool {
+        self.is_everywhere.get() && self.query.with(|query| query.trim().chars().count() < FEWEST_LETTERS)
     }
 
     /// Copies a match as a quote that leads back to its file.
@@ -75,6 +82,7 @@ pub fn Search(start: String) -> impl IntoView {
         app,
         query: RwSignal::new(start),
         kind: RwSignal::new(None),
+        is_everywhere: RwSignal::new(false),
         hits: RwSignal::default(),
         state: RwSignal::new(State::Done),
         selected: RwSignal::new(0),
@@ -103,9 +111,23 @@ pub fn Search(start: String) -> impl IntoView {
             event.prevent_default();
         }
     });
-    let scope = Scope { glyph: Glyph::TextSearch, name: name.clone(), ..Scope::default() };
+    let own_name = name.clone();
+    let scope = Signal::derive(move || {
+        if panel.is_everywhere.get() {
+            let hint = "Click or press Backspace in the empty field to return to workspace search";
+            Scope { glyph: Glyph::Laptop, name: "Computer".to_owned(), is_everything: true, hint, ..Scope::default() }
+        } else {
+            let hint = "Click or press Backspace in the empty field to search this computer";
+            Scope { glyph: Glyph::TextSearch, name: own_name.clone(), hint, ..Scope::default() }
+        }
+    });
+    let placeholder = Signal::derive(move || {
+        let everywhere = panel.is_everywhere.get();
+        if everywhere { "Search text on this computer…" } else { "Search text in files (⌫ for Computer)…" }.to_owned()
+    });
     let empty = Signal::derive(move || match panel.state.get() {
         State::Invalid => "Invalid pattern. Turn off .* for a literal search.".to_owned(),
+        _ if panel.lacks_letters() => "Type at least two letters to search this computer.".to_owned(),
         _ if panel.query.with(String::is_empty) => {
             format!("Search file names and text in {name}, including scanned pages.")
         }
@@ -114,13 +136,14 @@ pub fn Search(start: String) -> impl IntoView {
     });
     let empty_glyph = Signal::derive(move || match panel.state.get() {
         State::Invalid => Glyph::Warning,
+        _ if panel.lacks_letters() => Glyph::Laptop,
         _ if panel.query.with(String::is_empty) => Glyph::TextSearch,
         _ => Glyph::Search,
     });
     view! {
         <PaletteFrame
-            scope=Signal::stored(scope)
-            placeholder=Signal::stored("Search text in files…".to_owned())
+            scope
+            placeholder
             query=panel.query
             step
             submit=move |has_ctrl| panel.open(panel.selected.get_untracked(), has_ctrl)
@@ -129,6 +152,7 @@ pub fn Search(start: String) -> impl IntoView {
                 <FindOptionsControls options=app.find_options />
             }
             footer=move || view! { <Footer panel /> }
+            widen=Some(Callback::new(move |()| panel.is_everywhere.update(|everywhere| *everywhere = !*everywhere)))
         >
             <Show when=move || { count.get() > 0 } fallback=move || view! { <PaletteEmpty text=empty glyph=empty_glyph /> }>
                 <ul class="palette-list matches" role="listbox" node_ref=list>

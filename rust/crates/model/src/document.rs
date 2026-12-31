@@ -39,9 +39,7 @@ impl DocumentKind {
 
     /// What a file is shown as. Files that nobody knows are probably text. `None` for those that are certainly not.
     pub fn opens_as(path: &str) -> Option<Self> {
-        let is_binary =
-            || extension_of(path).is_some_and(|extension| BINARY.contains(&extension.to_lowercase().as_str()));
-        Self::detect(path).or_else(|| (!is_binary()).then_some(Self::Code))
+        Self::detect(path).or_else(|| (!is_binary(path)).then_some(Self::Code))
     }
 
     /// Whether `name` is all a new file needs. `Lecture 2.5` and `Dr. Smith` still want an ending.
@@ -94,9 +92,14 @@ impl DocumentKind {
     }
 }
 
-fn extension_of(path: &str) -> Option<&str> {
+pub(crate) fn extension_of(path: &str) -> Option<&str> {
     let name = path.rsplit(['/', '\\']).next()?;
     name.rsplit_once('.').map(|(_, extension)| extension)
+}
+
+/// Whether a file is certainly no text.
+pub fn is_binary(path: &str) -> bool {
+    extension_of(path).is_some_and(|extension| BINARY.contains(&extension.to_lowercase().as_str()))
 }
 
 /// The endings of files that are no text, whatever program they belong to.
@@ -109,8 +112,8 @@ const BINARY: &[&str] = &[
     "7z", "br", "bz2", "cab", "deb", "dmg", "gz", "img", "iso", "lz4", "pkg", "rar", "rpm", "tar", "tgz",
     "vhdx", "vmdk", "whl", "xz", "zip", "zst",
     // Sound and video
-    "aac", "aiff", "avi", "flac", "flv", "m4a", "m4v", "mid", "midi", "mkv", "mov", "mp3", "mp4", "mpeg", "mpg",
-    "ogg", "opus", "wav", "webm", "wma", "wmv",
+    "aac", "aif", "aiff", "avi", "flac", "flv", "m4a", "m4v", "mid", "midi", "mkv", "mov", "mp3", "mp4", "mpeg", "mpg",
+    "oga", "ogg", "ogv", "opus", "wav", "webm", "wma", "wmv",
     // Documents of other programs
     "accdb", "azw", "azw3", "djvu", "doc", "docx", "dotx", "key", "mdb", "mobi", "numbers", "odg", "odp",
     "ods", "odt", "one", "pages", "ppt", "pptx", "rtfd", "xls", "xlsb", "xlsm", "xlsx",

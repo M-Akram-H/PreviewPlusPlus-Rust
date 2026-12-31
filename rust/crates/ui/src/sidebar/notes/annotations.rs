@@ -1,13 +1,14 @@
 use super::{COPY, SpaceEmpty, SpaceHeader, card::Card};
 use crate::{
+    browser,
     pdf::Viewer,
     steering::use_rows,
-    widgets::{Glyph, IconButton},
+    widgets::{Glyph, Icon, IconButton, Menu, MenuItem, MenuLine, PopupAt},
 };
-use leptos::prelude::*;
+use leptos::{ev, prelude::*};
 use model::{
     citation::Source,
-    pdf::{Annotation, AnnotationShape, PageLink, PageLinkTarget, Rect},
+    pdf::{Annotation, AnnotationShape, OutlineItem, PageLink, PageLinkTarget, Rect},
     search::Place,
     settings::Listed,
 };
@@ -51,7 +52,33 @@ impl Entry {
     }
 }
 
-/// Everything that was marked, in reading order.
+#[component]
+fn BookmarkCard(viewer: Viewer, bookmark: OutlineItem) -> impl IntoView {
+    let menu = PopupAt::new(None);
+    let page = bookmark.page;
+    let context_menu = move |event: ev::MouseEvent| {
+        event.prevent_default();
+        menu.set(Some(browser::pointer(&event)));
+    };
+    view! {
+        <button type="button" class="card" on:click=move |_| viewer.go_to(page) on:contextmenu=context_menu>
+            <span class="card-head">
+                <span class="card-dot" style:background="var(--label)"></span>
+                <Icon glyph=Glyph::BookmarkFilled />
+                "Bookmark"
+                <span class="count">{format!("p.{}", page + 1)}</span>
+            </span>
+            <span class="card-text">{bookmark.title}</span>
+        </button>
+        <Menu at=menu>
+            <MenuItem label=format!("Jump to Page {}", page + 1) press=move |()| viewer.go_to(page) />
+            <MenuLine />
+            <MenuItem label="Remove Bookmark" danger=true press=move |()| viewer.toggle_bookmark(page) />
+        </Menu>
+    }
+}
+
+/// The bookmarks, and everything that was marked in reading order.
 #[component]
 pub fn Annotations(viewer: Viewer) -> impl IntoView {
     let entries = Memo::new(move |_| {
@@ -65,6 +92,16 @@ pub fn Annotations(viewer: Viewer) -> impl IntoView {
         });
         entries
     });
+    let bookmarks = Memo::new(move |_| {
+        let is_listed = viewer.app.settings.with(|settings| settings.views.listed.bookmarks);
+        let info = viewer.document.info;
+        if is_listed {
+            info.with(|info| info.iter().flat_map(|info| info.bookmarks.clone()).collect())
+        } else {
+            Vec::new()
+        }
+    });
+    let count = move || entries.with(Vec::len) + bookmarks.with(Vec::len);
     let has_words = Memo::new(move |_| entries.with(|entries| entries.iter().any(|entry| entry.words().is_some())));
     let copy_all = move |_| {
         let file = viewer.app.cited(&viewer.document.path.get_untracked());
@@ -75,7 +112,7 @@ pub fn Annotations(viewer: Viewer) -> impl IntoView {
     let list = NodeRef::new();
     use_rows(viewer.app, list);
     view! {
-        <SpaceHeader title="Highlights & Notes" count=Signal::derive(move || Some(entries.with(Vec::len)))>
+        <SpaceHeader title="Highlights & Notes" count=Signal::derive(move || Some(count()))>
             <Show when=move || has_words.get()>
                 <IconButton
                     glyph=Glyph::Copy
@@ -88,16 +125,17 @@ pub fn Annotations(viewer: Viewer) -> impl IntoView {
         </SpaceHeader>
         <div class="space-line"></div>
         <Show
-            when=move || entries.with(|entries| !entries.is_empty())
+            when=move || { count() > 0 }
             fallback=|| view! {
                 <SpaceEmpty
                     glyph=Glyph::Brain
                     title="No Highlights or Notes"
-                    text="Highlights, underlines, sticky notes, text boxes, and ink strokes in this PDF will appear here."
+                    text="Bookmarks, highlights, underlines, sticky notes, text boxes, and ink strokes in this PDF will appear here."
                 />
             }
         >
             <div class="space-scroll cards" node_ref=list>
+                {move || bookmarks.get().into_iter().map(|bookmark| view! { <BookmarkCard viewer bookmark /> }).collect_view()}
                 {move || entries.get().into_iter().map(|entry| view! { <Card entry viewer /> }).collect_view()}
             </div>
         </Show>

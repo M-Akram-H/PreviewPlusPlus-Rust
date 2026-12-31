@@ -5,6 +5,7 @@ use super::{Documents, in_parallel::in_parallel};
 use crate::{error::Result, projects::Project};
 use epub::EpubFile;
 use model::{
+    book::MarkKind,
     document::DocumentKind,
     file::file_name,
     highlights::{Highlight, HighlightPart, HighlightedFile},
@@ -116,7 +117,7 @@ fn in_pdf(
         let file = PdfFile::open(Arc::new(fs::read(path).ok()?)).ok()?;
         let highlights = file.highlights().ok()?;
         // Asking for it takes a while, and only matters if there is something to copy.
-        Some(MarkedPdf { can_copy: highlights.is_empty() || file.allows_copying(), highlights })
+        Some(MarkedPdf { can_copy: highlights.is_empty() || file.rights().can_copy, highlights })
     };
     let known = known.or_else(|| documents.marked.get(path, read)).ok_or(Missing::Unreadable)?;
     known.as_ref().as_ref().map(|pdf| (pdf.can_copy, pdf.highlights.clone())).ok_or(Missing::Unreadable)
@@ -143,7 +144,9 @@ fn in_book(documents: &Documents, store: &Store, path: &Path) -> std::result::Re
         color: mark.color,
         mark: Some(mark.id),
     };
-    Ok(marks.iter().map(highlight).collect())
+    // Bookmarks first, as in a PDF.
+    let (bookmarks, others) = marks.iter().partition::<Vec<_>, _>(|mark| mark.kind == MarkKind::Bookmark);
+    Ok(bookmarks.into_iter().chain(others).map(highlight).collect())
 }
 
 #[cfg(test)]

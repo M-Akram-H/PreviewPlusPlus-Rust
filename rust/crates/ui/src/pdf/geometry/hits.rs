@@ -38,7 +38,8 @@ mod tests {
     fn figure(figure: Figure, width: f64, height: f64) -> Annotation {
         let end = Point { x: 100.0 + width, y: 100.0 + height };
         let shape = AnnotationShape::Figure { figure, start: Point { x: 100.0, y: 100.0 }, end, width: 2.0 };
-        Annotation { id: String::new(), page: 0, bounds: shape.bounds(), color: InkColor::Blue, shape }
+        let (id, bounds) = (String::new(), shape.bounds());
+        Annotation { id, page: 0, bounds, color: InkColor::Blue, shape, is_foreign: false }
     }
 
     #[test]

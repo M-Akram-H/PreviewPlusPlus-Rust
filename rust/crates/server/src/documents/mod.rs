@@ -9,6 +9,7 @@ mod history;
 mod in_parallel;
 mod pdf_cache;
 mod pdf_editing;
+mod picture_editing;
 mod recognized;
 mod recognizing;
 mod search;
@@ -18,7 +19,7 @@ mod without;
 pub use excerpt::excerpt;
 pub use highlights::highlights;
 pub use history::Direction;
-pub use search::search;
+pub use search::{search, search_computer};
 
 use file_cache::FileCache;
 use foreign::Foreign;
@@ -26,6 +27,7 @@ use highlights::MarkedPdf;
 use history::Histories;
 use pdf_cache::PdfCache;
 use recognized::Recognized;
+use search::Everywhere;
 use sections::KnownText;
 use std::{path::PathBuf, sync::Mutex};
 use without::Reduced;
@@ -40,6 +42,7 @@ pub struct Documents {
     chapters: FileCache<Vec<Option<String>>>,
     foreign: Foreign,
     histories: Mutex<Histories>,
+    everywhere: Everywhere,
     pub recognized: Recognized,
 }
 
@@ -53,6 +56,7 @@ impl Documents {
             chapters: FileCache::new(|names| names.iter().flatten().map(|name| name.len() + 40).sum::<usize>() + 40),
             foreign: Foreign::default(),
             histories: Mutex::default(),
+            everywhere: Everywhere::default(),
             recognized: Recognized::new(recognized),
         }
     }

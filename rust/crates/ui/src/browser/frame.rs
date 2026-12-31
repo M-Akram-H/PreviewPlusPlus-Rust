@@ -77,6 +77,8 @@ pub fn tell_window(word: &str) -> bool {
 pub struct PrintOrder<'a> {
     /// The width and height of a sheet in points. Without them, the printer's own paper is used.
     pub paper: Option<(f64, f64)>,
+    /// What stays free around the text on the printer's own paper, in points.
+    pub margin: Option<f64>,
     pub title: &'a str,
 }
 

@@ -102,6 +102,11 @@ impl TextBoxStyle {
         self.is_dashed &= width > 0.0;
     }
 
+    /// Whether two styles are the same, up to the noise of storing them.
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.is_like(other) && (self.border <= 0.0 || self.border_color.is_like(other.border_color, 0.001))
+    }
+
     /// Whether two styles look the same.
     pub fn is_like(&self, other: &Self) -> bool {
         let is_near = |a: f64, b: f64| (a - b).abs() < 0.01;

@@ -2,7 +2,7 @@
 
 use super::{
     super::new_workspace::{ColorChoice, FolderBrowser},
-    form::Section,
+    form::{Section, Toggle},
 };
 use crate::{api, state::use_app};
 use leptos::{ev, prelude::*, task::spawn_local};
@@ -49,6 +49,8 @@ pub fn WorkspaceEditor(id: Uuid, delete: Callback<()>) -> impl IntoView {
         app.close_overlay();
         app.open_place_in_window(id);
     };
+    // An AppImage has no icon in the system until it is put into the menu.
+    let has_icon = untrack(|| app.is_desktop() && app.capabilities.with(|now| now.in_menu != Some(false)));
     view! {
         <Section title="Identity">
             <form class="form-row" on:submit=save>
@@ -64,6 +66,13 @@ pub fn WorkspaceEditor(id: Uuid, delete: Callback<()>) -> impl IntoView {
             </form>
             {move || problem.get().map(|problem| view! { <p class="form-caption problem">{problem}</p> })}
             <div class="form-row"><span>"Color"</span><ColorChoice color /></div>
+            {has_icon.then(|| view! {
+                <Toggle
+                    label="Show in the App Icon's Right-Click Menu"
+                    get=move |s| s.icon_workspaces.contains(&id)
+                    set=move |s, on| s.show_in_icon_menu(id, on)
+                />
+            })}
         </Section>
         <FolderSection id />
         <div class="form-buttons">

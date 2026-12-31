@@ -1,0 +1,55 @@
+/* Folds in notes: the arrow beside a heading, and what is left of a folded part. */
+
+:is(.editor, .note-page) > .away {
+  display: none;
+}
+
+.note-page > :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+}
+
+.fold {
+  position: absolute;
+  top: 0;
+  left: -20px;
+  width: 20px;
+  height: 1.25em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+  user-select: none;
+}
+
+.fold::before {
+  position: absolute;
+  top: calc(50% - 6px);
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  background: var(--quiet);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6L8 10.5L12.5 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  content: "";
+}
+
+.fold[aria-expanded="false"]::before {
+  transform: rotate(-90deg);
+}
+
+:is(.line, h1, h2, h3, h4, h5, h6):hover > .fold,
+.fold[aria-expanded="false"] {
+  opacity: 1;
+}
+
+.folded::after {
+  color: var(--quiet);
+  content: "…";
+  font-weight: 400;
+  margin-inline-start: 6px;
+}
+
+/* Nothing hovers over a screen that is touched. */
+@media (hover: none) {
+  .fold {
+    opacity: 0.6;
+  }
+}

@@ -12,6 +12,7 @@ mod moving;
 mod notes;
 mod pdfs;
 mod pods;
+mod recording;
 mod relinking;
 mod searching;
 mod support;

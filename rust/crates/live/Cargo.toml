@@ -10,4 +10,5 @@ publish.workspace = true
 [dependencies]
 highlight.workspace = true
 mermaid.workspace = true
+model.workspace = true
 pulldown-cmark.workspace = true

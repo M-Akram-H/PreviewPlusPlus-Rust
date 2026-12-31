@@ -83,7 +83,7 @@ struct Spot {
 
 impl Viewer {
     pub fn pointer_down(self, event: ev::PointerEvent) {
-        let is_control = closest(event.target(), "a, button, textarea, input, .floating").is_some();
+        let is_control = closest(event.target(), "a, button, textarea, input, select, .floating").is_some();
         if event.button() != 0 || is_control {
             return;
         }

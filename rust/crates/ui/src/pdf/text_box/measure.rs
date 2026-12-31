@@ -15,6 +15,15 @@ impl Viewer {
         copy.remove();
         (height - ends).ceil() + ends
     }
+
+    /// How long the longest line is if none of them breaks, in points.
+    pub(super) fn longest_line(self, style: &TextBoxStyle, text: &str) -> f64 {
+        let css = format!("{} width: max-content; white-space: pre; visibility: hidden;", self.text_css(style, 1.0));
+        let Some(copy) = document().body().and_then(|body| lay_out(&body, text, &css)) else { return 0.0 };
+        let width = copy.get_bounding_client_rect().width();
+        copy.remove();
+        width - 2.0 * TEXT_BOX_INSET.0
+    }
 }
 
 /// The number of the letter at a point of the window, for a text that looks like `css` inside `parent`.

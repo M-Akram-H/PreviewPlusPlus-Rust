@@ -43,7 +43,7 @@ impl App {
     pub fn copy_highlights(self, shown: &[Shown], ids: Option<&HashSet<String>>) {
         let (mut quotes, mut left_out) = (Vec::new(), 0);
         for file in shown {
-            let chosen = file.entries().filter(|entry| ids.is_none_or(|ids| ids.contains(&entry.id)));
+            let chosen = file.meant(ids);
             let listed = &file.file.file;
             if !listed.can_copy {
                 left_out += chosen.count();

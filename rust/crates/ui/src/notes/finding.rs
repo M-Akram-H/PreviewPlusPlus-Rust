@@ -45,12 +45,17 @@ impl Editor {
                     Err(error) => return self.document.app.report(error),
                 };
                 find.total.set(Some(matches.len()));
-                let first = self.first_match(&matches);
+                // What was selected is on the screen already.
+                let selected = self.starts_at.try_update_value(Option::take).flatten();
+                let first = match selected {
+                    Some(start) => matches.iter().position(|found| found.start >= start).unwrap_or(0),
+                    None => self.first_match(&matches),
+                };
                 // A match may be gone after a change.
                 let last = matches.len().saturating_sub(1);
                 find.current.update(|current| *current = if is_new { first } else { (*current).min(last) });
                 self.matches.set(matches);
-                if is_new {
+                if is_new && selected.is_none() {
                     self.show_match(first);
                 }
             });

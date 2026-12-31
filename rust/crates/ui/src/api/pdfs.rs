@@ -14,6 +14,10 @@ impl Project {
         get(&self.about("pdf/info", path)).await
     }
 
+    pub async fn unlock_pdf(self, path: &str, password: &str) -> Result<()> {
+        post(&self.about("pdf/unlock", path), &password).await
+    }
+
     pub async fn pdf_text(self, path: &str, page: usize) -> Result<Vec<TextLine>> {
         get(&format!("{}&page={page}", self.about("pdf/text", path))).await
     }
@@ -74,6 +78,12 @@ impl Project {
         let without =
             if missing.is_empty() { String::new() } else { format!("&without={}", encode(&missing.join("\n"))) };
         format!("{address}&page={page}&scale={scale}&dark={dark}&version={}{without}", version.0)
+    }
+
+    /// What the page shows for an annotation, without what is around it.
+    pub fn look_url(self, path: &str, id: &str, scale: f64, dark: bool, version: &FileVersion) -> String {
+        let address = self.about("pdf/look", path);
+        format!("{address}&id={}&scale={scale}&dark={dark}&version={}", encode(id), version.0)
     }
 
     /// The whole picture of an annotation that is one.

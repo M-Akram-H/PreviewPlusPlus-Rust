@@ -257,6 +257,53 @@
   box-shadow: var(--leaf-shadow);
 }
 
+.rendered .media {
+  display: block;
+  margin: 0.45em 0;
+}
+
+.rendered :is(audio, video) {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  border-radius: 8px;
+}
+
+.rendered audio {
+  height: 48px;
+}
+
+.rendered video {
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+/* A part of another note. */
+.rendered .note-embed {
+  margin: 1.1em 0;
+  padding: 1px 0 1px 16px;
+  border-inline-start: 2px solid var(--accent);
+}
+
+.rendered .note-embed-title {
+  display: block;
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rendered .note-embed > :last-child {
+  margin-bottom: 0;
+}
+
+/* While a note is written, others in it take up only so much room. */
+.editor .note-block > .note-embed {
+  max-height: 640px;
+  overflow: hidden;
+}
+
 .rendered .math-display {
   display: block;
   overflow: auto;
@@ -317,4 +364,14 @@
 .rendered .footnotes {
   color: var(--quiet);
   font-size: 0.9em;
+}
+
+/* The number stands in front of the words, not above them. */
+.rendered .footnote-definition > sup + p {
+  display: inline;
+  margin-inline-start: 0.3em;
+}
+
+.rendered .footnote-definition + .footnote-definition {
+  margin-top: 0.5em;
 }

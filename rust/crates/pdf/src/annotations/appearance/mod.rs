@@ -1,8 +1,8 @@
 //! Draws annotations, so they look the same in every program.
 
-mod canvas;
+pub(crate) mod canvas;
 mod font;
-mod text_box;
+pub(crate) mod text_box;
 
 pub use text_box::height as text_height;
 

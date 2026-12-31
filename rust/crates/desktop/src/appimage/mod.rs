@@ -20,11 +20,17 @@ const FIRST: &str = "AppRun";
 /// "Open With", would believe that it is meant.
 const ABOUT_IT: [&str; 4] = ["APPIMAGE", "APPDIR", "ARGV0", "OWD"];
 /// These lead to parts that the system has for its own libraries. They do not fit to the ones in here.
-const ABOUT_OTHERS: [&str; 6] = [
+const ABOUT_OTHERS: [&str; 12] = [
     "GDK_PIXBUF_MODULEDIR",
     "GDK_PIXBUF_MODULE_FILE",
     "GIO_EXTRA_MODULES",
     "GIO_MODULE_DIR",
+    "GST_PLUGIN_PATH",
+    "GST_PLUGIN_PATH_1_0",
+    "GST_PLUGIN_SCANNER",
+    "GST_PLUGIN_SCANNER_1_0",
+    "GST_PLUGIN_SYSTEM_PATH",
+    "GST_PLUGIN_SYSTEM_PATH_1_0",
     "GTK_IM_MODULE_FILE",
     "GTK_PATH",
 ];

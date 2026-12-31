@@ -1,11 +1,11 @@
 //! "Markdown"
 
-use super::form::{Caption, Pick, Section, Slide, Toggle};
+use super::form::{Caption, Pick, Section, Slide, Toggle, Words};
 use crate::state::use_app;
 use leptos::prelude::*;
 use model::{
     session::ContentWidth,
-    settings::{AttachmentFolder, LineNumbers, LinkFormat, NoteFont, NoteSettings},
+    settings::{AttachmentFolder, DAILY_FORMAT, LineNumbers, LinkFormat, NoteFont, NoteSettings},
 };
 
 #[component]
@@ -13,6 +13,7 @@ pub fn Markdown() -> impl IntoView {
     view! {
         <EditorSettings />
         <AttachmentSettings />
+        <DailySettings />
         <Section title="Rendering & Privacy">
             <Pick
                 label="Content width"
@@ -81,6 +82,41 @@ fn EditorSettings() -> impl IntoView {
     }
 }
 
+/// The note of a day, and notes to make others from.
+#[component]
+fn DailySettings() -> impl IntoView {
+    view! {
+        <Section title="Daily Notes & Templates">
+            <Words
+                label="Daily note name"
+                hint="YYYY, MM and DD stand for the date. A slash makes a folder, as in YYYY/MM/YYYY-MM-DD."
+                placeholder=DAILY_FORMAT
+                get=|s| s.notes.daily_format.clone()
+                set=|s, format| s.notes.daily_format = format
+            />
+            <Words
+                label="Daily notes folder"
+                placeholder="Workspace folder"
+                get=|s| s.notes.daily_folder.clone()
+                set=|s, folder| s.notes.daily_folder = folder
+            />
+            <Words
+                label="Templates folder"
+                placeholder="Templates"
+                get=|s| s.notes.templates_folder.clone()
+                set=|s, folder| s.notes.templates_folder = folder
+            />
+            <Words
+                label="Daily note template"
+                hint="The name of a note in the templates folder. {{title}}, {{date}} and {{time}} are filled in."
+                placeholder="None"
+                get=|s| s.notes.daily_template.clone()
+                set=|s, name| s.notes.daily_template = name
+            />
+        </Section>
+    }
+}
+
 /// Where files go that are pasted or dropped into a note.
 #[component]
 fn AttachmentSettings() -> impl IntoView {
@@ -103,17 +139,7 @@ fn AttachmentSettings() -> impl IntoView {
                 set=|s, folder| s.notes.attachment_folder = folder
             />
             <Show when=is_custom>
-                <label class="form-row">
-                    <span>"Folder name"</span>
-                    <input
-                        type="text"
-                        prop:value=move || app.settings.with(|settings| settings.notes.custom_folder.clone())
-                        on:change=move |event| {
-                            let name = event_target_value(&event);
-                            app.change_settings(|settings| settings.notes.custom_folder = name);
-                        }
-                    />
-                </label>
+                <Words label="Folder name" get=|s| s.notes.custom_folder.clone() set=|s, name| s.notes.custom_folder = name />
             </Show>
             <Pick
                 label="Link format"

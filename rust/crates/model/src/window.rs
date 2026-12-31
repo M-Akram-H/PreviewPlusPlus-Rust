@@ -113,6 +113,11 @@ impl Wish {
             value("newWindow").is_some_and(|(_, value)| value == "1" || value.eq_ignore_ascii_case("true"));
         Some(Self::Place { id: value("id")?.1.parse().ok()?, new_window })
     }
+
+    /// The link that leads to a workspace.
+    pub fn link_to(workspace: Uuid) -> String {
+        format!("{LINK_SCHEME}://open-workspace?id={workspace}")
+    }
 }
 
 /// The macOS app listens to the same links.
@@ -152,7 +157,7 @@ mod tests {
     fn links_lead_to_workspaces_and_groups() {
         let id = Uuid::new_v4();
         let link = |rest: &str| Wish::from_link(&format!("previewplusplus:{rest}"));
-        assert_eq!(link(&format!("//open-workspace?id={id}")), Some(Wish::Place { id, new_window: false }));
+        assert_eq!(Wish::from_link(&Wish::link_to(id)), Some(Wish::Place { id, new_window: false }));
         assert_eq!(link(&format!("///group/?newWindow=true&id={id}")), Some(Wish::Place { id, new_window: true }));
         for wrong in ["//open-workspace", "//open-workspace?id=7", "//delete?id="] {
             assert_eq!(link(wrong), None, "{wrong}");

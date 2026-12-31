@@ -21,6 +21,7 @@ impl Command {
         match self {
             Self::Undo => viewer.undo(),
             Self::Redo => document.redo(),
+            Self::Save => viewer.save(),
             Self::Find => viewer.find.open(),
             Self::FindNext => viewer.step_match(1),
             Self::FindPrevious => viewer.step_match(-1),
@@ -33,6 +34,7 @@ impl Command {
             Self::PreviousViewMode => layout(current.step(-1)),
             Self::NextViewMode => layout(current.step(1)),
             Self::ViewMode(wanted) => layout(wanted),
+            Self::GoToPage => viewer.is_choosing_page.set(true),
             Self::PreviousPage => viewer.step_page(-1),
             Self::NextPage => viewer.step_page(1),
             Self::RotateLeft => document.edit(PdfEdit::RotatePages { pages: vec![page], degrees: -90 }),
@@ -44,6 +46,7 @@ impl Command {
             Self::ImportSignature => viewer.import_signature(),
             Self::RotatePictureLeft => viewer.change_picture(PictureChange::TurnLeft),
             Self::RotatePictureRight => viewer.change_picture(PictureChange::TurnRight),
+            Self::ToggleBookmark => viewer.toggle_bookmark(page),
             Self::ExportPdf => viewer.export(PdfExport::Copy),
             Self::ExportFlattened => viewer.export(PdfExport::Flattened),
             Self::ExportRedacted => viewer.export_redacted(),

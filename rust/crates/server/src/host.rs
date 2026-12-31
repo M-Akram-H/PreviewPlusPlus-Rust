@@ -7,6 +7,13 @@ use std::{
 };
 use uuid::Uuid;
 
+/// A workspace in the menu of the app's icon.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuickPlace {
+    pub id: Uuid,
+    pub name: String,
+}
+
 /// Things only a desktop can do. Methods may block until the user answers.
 pub trait Host: Send + Sync {
     /// Whether the other methods do anything. Copying files works everywhere.
@@ -45,6 +52,8 @@ pub trait Host: Send + Sync {
     /// Whether the app is in the system's menu. `None` if it was installed, because then it always is.
     fn is_in_menu(&self) -> Option<bool>;
     fn put_in_menu(&self, is_wanted: bool) -> io::Result<()>;
+    /// Puts these workspaces, and no others, into the menu that opens with a right click on the app's icon.
+    fn show_in_icon_menu(&self, places: Vec<QuickPlace>);
     /// Whether the processor has to draw the windows.
     fn draws_slowly(&self) -> bool;
 }
@@ -95,6 +104,7 @@ impl Host for NoHost {
     fn put_in_menu(&self, _: bool) -> io::Result<()> {
         Ok(())
     }
+    fn show_in_icon_menu(&self, _: Vec<QuickPlace>) {}
     fn draws_slowly(&self) -> bool {
         false
     }

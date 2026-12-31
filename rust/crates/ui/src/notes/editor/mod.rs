@@ -15,6 +15,7 @@
 mod blocks;
 mod clipboard;
 mod code;
+mod folding;
 mod gutter;
 mod history;
 mod keyboard;
@@ -45,7 +46,7 @@ use blocks::Blocks;
 use gutter::Gutter;
 use history::{History, Rewrite};
 use leptos::{html, prelude::*};
-use live::Note;
+use live::{Folds, Note};
 use model::settings::NoteSettings;
 use page::Shown;
 use pointer::Press;
@@ -67,6 +68,8 @@ pub struct Editor {
     pub find: Find,
     /// Where the words are that were searched for.
     pub matches: RwSignal<Vec<Range<usize>>>,
+    /// Where the next search begins, if something was selected for it.
+    pub(super) starts_at: StoredValue<Option<usize>>,
     selected: StoredValue<Selected>,
     /// What the browser says about the selection after it was put on the page.
     written: StoredValue<Option<Selected>>,
@@ -80,6 +83,7 @@ pub struct Editor {
     pub armed: RwSignal<Option<Format>>,
     /// The text, read as Markdown.
     note: Memo<Arc<Note>>,
+    pub folds: RwSignal<Folds>,
     /// What is being dragged out of the text.
     dragged: StoredValue<Option<Range<usize>>>,
     /// While the browser puts a letter together, such as `´` and `e`.
@@ -122,6 +126,7 @@ impl Editor {
             vim: VimKeys::new(),
             find: Find::new(document.app),
             matches: RwSignal::new(Vec::new()),
+            starts_at: StoredValue::new(None),
             selected: StoredValue::default(),
             written: StoredValue::new(None),
             shown: StoredValue::default(),
@@ -132,6 +137,7 @@ impl Editor {
             embeds: Embeds::new(),
             armed: RwSignal::new(None),
             note: Self::keep_note(document),
+            folds: RwSignal::default(),
             dragged: StoredValue::new(None),
             is_composing: StoredValue::new(false),
             scrolls: RwSignal::new(0),
@@ -165,10 +171,24 @@ impl Editor {
 
     /// Ticks a task or takes the tick away, also in a note that is only being read.
     pub fn toggle_task(self, line: usize) {
-        let change = self.document.text.with_untracked(|text| editing::toggle_task(text, line));
-        if let Some(change) = change {
-            self.make(Change { selection: self.selection(), ..change }, false);
-        }
+        self.change_here(|text| editing::toggle_task(text, line));
+    }
+
+    /// Changes something away from the cursor, which stays where it is, also in a note that is only being read.
+    /// Returns whether there was something to change.
+    pub fn change_here(self, make: impl FnOnce(&str) -> Option<Change>) -> bool {
+        let Some(change) = self.document.text.with_untracked(|text| make(text)) else { return false };
+        // More letters move what is selected behind them.
+        let added = change.text.len() - change.range.len();
+        let moved = |position: usize| if position > change.range.start { position + added } else { position };
+        let selection = self.selection();
+        self.make(Change { selection: moved(selection.start)..moved(selection.end), ..change }, false);
+        true
+    }
+
+    /// Whether what is written at a position is code.
+    pub fn is_in_code(self, position: usize) -> bool {
+        self.note.with_untracked(|note| note.is_code(position))
     }
 
     fn make(self, change: Change, is_typed: bool) {

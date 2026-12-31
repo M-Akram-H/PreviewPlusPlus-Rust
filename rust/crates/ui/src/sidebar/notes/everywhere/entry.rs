@@ -101,6 +101,7 @@ fn where_it_is(place: Place) -> String {
 /// The colour of a highlight. In a book, lines have that of the text.
 fn dot(highlight: &Highlight) -> String {
     match highlight.kind {
+        HighlightKind::Bookmark => book::dot(model::book::MarkKind::Bookmark, highlight.color),
         HighlightKind::Underline if highlight.mark.is_some() => {
             book::dot(model::book::MarkKind::Underline, highlight.color)
         }
@@ -113,6 +114,7 @@ fn dot(highlight: &Highlight) -> String {
 
 const fn glyph(kind: HighlightKind) -> Glyph {
     match kind {
+        HighlightKind::Bookmark => Glyph::BookmarkFilled,
         HighlightKind::Highlight => Glyph::Highlight,
         HighlightKind::Underline => Glyph::Underline,
         HighlightKind::Strikethrough => Glyph::Strike,

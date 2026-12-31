@@ -7,17 +7,22 @@
 //! * `parse` finds the parts of a note. That is only needed when the text changes.
 //! * `draw` turns them into HTML, one element per line, for wherever the cursor is.
 //! * `properties` reads the block at the top of a note.
+//! * `folding` knows what is folded away below headings.
+//! * `excerpt` finds the paragraphs that links can lead to.
 //!
 //! No I/O: the UI runs this as WebAssembly on every keystroke.
 //!
 //! Swift: MarkdownSyntaxHighlighter.swift, MarkdownEditorCoordinator+Live.swift
 
 mod draw;
+pub mod excerpt;
+mod folding;
 mod parse;
 pub mod properties;
 
 pub use draw::{Page, Row, View, draw, plain};
-pub use parse::Note;
+pub use folding::{Folds, Section};
+pub use parse::{Note, tag};
 
 use pulldown_cmark::Options;
 

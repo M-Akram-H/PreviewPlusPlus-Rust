@@ -10,8 +10,8 @@ use std::fmt::Write;
 const HIDDEN: i64 = 1 << 1 | 1 << 5;
 
 pub fn export(file: &PdfFile) -> Result<Vec<u8>> {
-    if file.is_encrypted() {
-        return Err(PdfError::Encrypted);
+    if !file.rights().can_annotate {
+        return Err(PdfError::ReadOnly);
     }
     let mut document = file.document()?;
     // Gives every page resources of its own, which are about to grow.

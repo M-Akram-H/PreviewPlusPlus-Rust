@@ -7,7 +7,7 @@
 //! A place is a line and how much of it is above the top: 7.5 is the middle of line 7. What is less than zero is above
 //! the text, where the title is: -1 is the very beginning.
 
-use super::{document::NoteDocument, editor::Editor};
+use super::{document::NoteDocument, editor::Editor, offsets::start_of_line};
 use crate::browser::style_value;
 use leptos::prelude::*;
 use model::session::MarkdownMode;
@@ -59,6 +59,15 @@ pub fn scroller_of(editor: Editor) -> Option<Element> {
 /// How far below the upper edge a block begins if it is brought to the top, because of what floats there.
 pub(super) fn margin_of(block: &Element) -> f64 {
     style_value(block, "scroll-margin-top").trim_end_matches("px").parse().unwrap_or(0.0)
+}
+
+/// Where in the text a block begins that something on the rendered page is in.
+pub(super) fn line_at(editor: Editor, element: &Element) -> Option<usize> {
+    let block = element.closest("[data-block]").ok()??;
+    let blocks = editor.page.get_untracked()?.query_selector_all("[data-block]").ok()?;
+    let index = (0..blocks.length()).find(|index| blocks.item(*index).is_some_and(|known| known == *block))?;
+    let (line, _) = editor.document.rendered.with_untracked(|note| note.blocks.get(index as usize).copied())?;
+    Some(editor.document.text.with_untracked(|text| start_of_line(text, line)))
 }
 
 fn marks(document: NoteDocument, page: &HtmlElement, scroller: &Element) -> Vec<Mark> {

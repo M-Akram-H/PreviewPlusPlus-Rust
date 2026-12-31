@@ -2979,9 +2979,11 @@ name = "links"
 version = "0.7.1"
 dependencies = [
  "library",
+ "live",
  "markdown",
  "model",
  "percent-encoding",
+ "regex",
  "tempfile",
  "unicode-normalization",
 ]
@@ -3010,6 +3012,7 @@ version = "0.7.1"
 dependencies = [
  "highlight",
  "mermaid",
+ "model",
  "pulldown-cmark",
 ]
 
@@ -3878,6 +3881,7 @@ name = "pictures"
 version = "0.7.1"
 dependencies = [
  "image",
+ "model",
  "tempfile",
  "thiserror 2.0.21",
  "windows",
@@ -5762,6 +5766,7 @@ name = "ui"
 version = "0.7.1"
 dependencies = [
  "console_error_panic_hook",
+ "find",
  "futures-util",
  "gloo-net 0.8.0",
  "graph",

@@ -32,6 +32,7 @@ impl Command {
                 Self::ZoomIn => book.zoom_by(Some(Zoom::STEP)),
                 Self::ZoomOut => book.zoom_by(Some(-Zoom::STEP)),
                 Self::ActualSize | Self::FitWidth => book.zoom_by(None),
+                Self::Print => book.print(),
                 Self::PreviousPage => book.step(-1),
                 Self::NextPage => book.step(1),
                 _ => {}
@@ -47,6 +48,10 @@ impl Command {
                 Self::FitHeight | Self::FitHeightAlias => picture.set_zoom(Zoom::FitPage),
                 Self::RotateLeft => picture.turn(-1),
                 Self::RotateRight => picture.turn(1),
+                Self::CropPicture => picture.switch_cropping(),
+                Self::Save => picture.save(None),
+                Self::Undo => picture.undo(),
+                Self::Redo => picture.redo(),
                 Self::Print => print::print_picture(picture),
                 _ => {}
             },

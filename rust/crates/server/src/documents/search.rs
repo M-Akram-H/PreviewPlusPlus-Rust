@@ -1,11 +1,14 @@
-//! Searching inside every document of a workspace (Swift: WorkspaceContentSearch.swift).
+//! Searching inside every document of a workspace, or of the whole computer
+//! (Swift: WorkspaceContentSearch.swift).
 
+mod computer;
 mod matches;
 
 use super::{Documents, in_parallel::in_parallel, recognizing::text_of};
 use crate::{error::Result, projects::Project};
+pub use computer::{Everywhere, search_computer};
 use find::Pattern;
-use library::read_words;
+use library::{Folder, read_words};
 use matches::Source;
 use model::{
     document::DocumentKind,
@@ -28,12 +31,25 @@ pub fn search(
     pattern: &Pattern,
     request: &SearchRequest,
 ) -> Result<SearchResults> {
+    match &request.stage {
+        SearchStage::Scan(scan) => search_scan(documents, project, pattern, scan),
+        _ => Ok(search_files(documents, &project.folder, project.documents()?, pattern, request)),
+    }
+}
+
+/// The same for files that need not belong together. Their scans are left to the caller.
+fn search_files(
+    documents: &Documents,
+    folder: &Folder,
+    mut files: Vec<(String, DocumentKind)>,
+    pattern: &Pattern,
+    request: &SearchRequest,
+) -> SearchResults {
     let wanted = match &request.stage {
-        SearchStage::Scan(scan) => return search_scan(documents, project, pattern, scan),
+        SearchStage::Scan(_) => return SearchResults::default(),
         SearchStage::Names => request.kind,
         SearchStage::Texts(kind) => Some(*kind),
     };
-    let mut files = project.documents()?;
     files.retain(|(_, known)| wanted.is_none_or(|wanted| *known == wanted));
     files.sort_by(|(a, _), (b, _)| natural_order(file_name(a), file_name(b)).then_with(|| natural_order(a, b)));
     let started = Instant::now();
@@ -44,7 +60,7 @@ pub fn search(
             let hits = matches::in_name(pattern, path, *kind).into_iter().collect();
             SearchResults { hits, ..SearchResults::default() }
         } else {
-            search_file(documents, project, pattern, path, *kind)
+            search_file(documents, folder, pattern, path, *kind)
         };
         count.fetch_add(found.hits.len(), atomic::Ordering::Relaxed);
         found
@@ -56,13 +72,13 @@ pub fn search(
         results.scans.extend(scans);
     }
     results.hits.truncate(MOST_HITS);
-    Ok(results)
+    results
 }
 
 /// Files that cannot be read simply have no hits.
 fn search_file(
     documents: &Documents,
-    project: &Project,
+    folder: &Folder,
     pattern: &Pattern,
     path: &str,
     kind: DocumentKind,
@@ -70,11 +86,11 @@ fn search_file(
     let mut results = SearchResults::default();
     let source = |place, chapter, can_copy| Source { path, kind, place, chapter, can_copy };
     if kind.is_editable_text() {
-        let text = read_words(&project.folder, path).unwrap_or_default();
+        let text = read_words(folder, path).unwrap_or_default();
         results.hits = matches::in_text(pattern, &text, &source(None, None, true));
         return results;
     }
-    let read = documents.sections(project, path, kind);
+    let read = documents.sections(folder, path, kind);
     for (index, section) in read.sections().enumerate() {
         match section {
             Some(text) => {
@@ -98,7 +114,7 @@ fn search_scan(documents: &Documents, project: &Project, pattern: &Pattern, scan
     let Some(kind) = DocumentKind::detect(&scan.path) else { return Ok(SearchResults::default()) };
     let text = text_of(&documents.recognize(project, &scan.path, scan.page)?);
     let place = (kind == DocumentKind::Pdf).then_some(Place::Page(scan.page));
-    let can_copy = kind != DocumentKind::Pdf || documents.pdf(project, &scan.path)?.file.allows_copying();
+    let can_copy = kind != DocumentKind::Pdf || documents.pdf(project, &scan.path)?.file.rights().can_copy;
     let source = Source { path: &scan.path, kind, place, chapter: None, can_copy };
     let hits: Vec<SearchHit> = matches::in_text(pattern, &text, &source);
     Ok(SearchResults { hits, ..SearchResults::default() })

@@ -1,11 +1,36 @@
-//! Undo and redo for PDFs, as whole earlier versions of the file.
+//! Undo and redo for PDFs and pictures, as whole earlier versions of the file.
 
-use model::document::FileVersion;
+use super::Documents;
+use crate::{
+    error::{AppError, Result},
+    projects::Project,
+};
+use model::{app::ErrorCode, document::FileVersion};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, PoisonError},
 };
+
+impl Documents {
+    /// Puts an earlier or later content back into a file, which has the content `left` until now.
+    pub(super) fn step_file(
+        &self,
+        project: &Project,
+        path: &str,
+        left: Snapshot,
+        base: &FileVersion,
+        direction: Direction,
+    ) -> Result<FileVersion> {
+        let real = project.folder.existing(path)?;
+        let histories = || self.histories.lock().unwrap_or_else(PoisonError::into_inner);
+        let target = histories().peek(&real, base, direction);
+        let target = target.ok_or_else(|| AppError::new(ErrorCode::Invalid, "There is nothing to undo or redo."))?;
+        let version = library::replace(&project.folder, path, base, &target)?;
+        histories().step(&real, left, version.clone(), direction);
+        Ok(version)
+    }
+}
 
 const MAX_STEPS: usize = 100;
 /// Across all files. The oldest steps of the longest history go first.

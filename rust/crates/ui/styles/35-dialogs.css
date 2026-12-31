@@ -658,7 +658,19 @@
 }
 
 .match-head strong {
+  display: flex;
   flex: 1;
+  min-width: 0;
+}
+
+.match-head strong > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.match-folder {
+  flex: 0 1000 auto;
 }
 
 .match-snippet {

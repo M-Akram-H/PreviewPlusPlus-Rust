@@ -9,7 +9,7 @@ mod lines;
 mod table;
 mod words;
 
-use crate::{Note, parse::Kind};
+use crate::{Folds, Note, parse::Kind};
 use highlight::{Mark, Span, to_html_lines};
 use std::{collections::HashMap, ops::Range};
 use words::Item;
@@ -23,6 +23,7 @@ pub struct View<'a> {
     pub rendered: &'a HashMap<String, String>,
     /// Whether pictures and embedded documents are shown below their source.
     pub with_pictures: bool,
+    pub folds: &'a Folds,
 }
 
 /// An element on the page: a line of the text, or something that stands for several.
@@ -36,6 +37,8 @@ pub struct Row {
     pub signs: usize,
     /// Whether it shows something in place of its source.
     pub is_block: bool,
+    /// Whether it is folded away, so that nobody sees it.
+    pub is_away: bool,
     pub html: String,
 }
 
@@ -108,7 +111,7 @@ pub fn plain(text: &str, spans: &[Span], marks: &[Mark]) -> Page {
         let range = start..start + source.len();
         start = range.end + 1;
         let html = format!("<div class=\"line\">{html}{}</div>", words::end_of(source));
-        Row { range, line, signs: 0, is_block: false, html }
+        Row { range, line, signs: 0, is_block: false, is_away: false, html }
     });
     Page { rows: rows.collect(), missing: Vec::new() }
 }
@@ -119,10 +122,15 @@ impl Sheet<'_> {
         let mut blocks = std::mem::take(&mut self.blocks).into_iter().peekable();
         let mut rows = Vec::with_capacity(self.note.lines.len());
         let mut line = 0;
+        let hidden = self.view.folds.hidden(self.note.sections());
         while line < self.note.lines.len() {
+            let start = self.note.lines[line];
+            let is_away = hidden[..hidden.partition_point(|range| range.start <= start)]
+                .last()
+                .is_some_and(|range| start < range.end);
             let row = match blocks.next_if(|block| block.lines.start == line) {
-                Some(block) => self.block_row(&block),
-                None => self.line_row(line),
+                Some(block) => self.block_row(&block, is_away),
+                None => self.line_row(line, is_away),
             };
             line = self.note.line_at(row.range.end) + 1;
             while blocks.next_if(|block| block.lines.start < line).is_some() {}
@@ -131,23 +139,25 @@ impl Sheet<'_> {
         Page { rows, missing: self.missing }
     }
 
-    fn block_row(&self, block: &Block) -> Row {
+    fn block_row(&self, block: &Block, is_away: bool) -> Row {
         let range = self.line(block.lines.start).start..self.line(block.lines.end - 1).end;
         let units = |range| words::units(&self.text[range]);
         let html = format!(
-            "<div class=\"block {}\" contenteditable=\"false\" data-length=\"{}\" data-at=\"{}\">{}</div>",
+            "<div class=\"block {}{}\" contenteditable=\"false\" data-length=\"{}\" data-at=\"{}\">{}</div>",
             block.class,
+            if is_away { " away" } else { "" },
             units(range.clone()),
             units(range.start..block.target.clamp(range.start, range.end)),
             block.html
         );
-        Row { range, line: block.lines.start, signs: 0, is_block: true, html }
+        Row { range, line: block.lines.start, signs: 0, is_block: true, is_away, html }
     }
 
-    fn line_row(&mut self, line: usize) -> Row {
+    fn line_row(&mut self, line: usize, is_away: bool) -> Row {
         let range = self.line(line);
         let source = &self.text[range.clone()];
-        let look = std::mem::take(&mut self.looks[line]);
+        let mut look = std::mem::take(&mut self.looks[line]);
+        look.classes.extend(is_away.then_some("away"));
         let words = words::to_html(source, std::mem::take(&mut self.items[line]), true);
         let class = std::iter::once("line").chain(look.classes).collect::<Vec<_>>().join(" ");
         let html = format!(
@@ -157,7 +167,7 @@ impl Sheet<'_> {
             words::end_of(source),
             look.after,
         );
-        Row { range, line, signs: look.signs, is_block: false, html }
+        Row { range, line, signs: look.signs, is_block: false, is_away, html }
     }
 
     /// A line of the text, without its line break.
@@ -194,7 +204,8 @@ impl Sheet<'_> {
 /// The words of a cell or a similar place where nothing is ever edited.
 fn words_only(text: &str) -> String {
     let note = Note::of_words(text);
-    let view = View { touched: &[], marks: &[], rendered: &HashMap::new(), with_pictures: false };
+    let (rendered, folds) = (HashMap::new(), Folds::default());
+    let view = View { touched: &[], marks: &[], rendered: &rendered, with_pictures: false, folds: &folds };
     let mut sheet = Sheet {
         text,
         note: &note,

@@ -26,6 +26,18 @@ pub fn create_folder(folder: &Folder, parent: &str, name: &str) -> Result<String
     create_folder(folder, &join(parent, outer), name)
 }
 
+/// Like [`create_file`], but "a/b/c" creates the folders on the way as well.
+pub fn create_nested(folder: &Folder, parent: &str, name: &str, extension: &str, bytes: &[u8]) -> Result<String> {
+    let Some((outer, name)) = name.split_once('/') else {
+        return create_file(folder, parent, name, extension, bytes);
+    };
+    let path = folder.existing(parent)?.join(check_name(outer)?);
+    if !path.exists() {
+        fs::create_dir(&path)?;
+    }
+    create_nested(folder, &join(parent, outer), name, extension, bytes)
+}
+
 /// Adds `extension` unless the name already ends in it.
 pub fn create_file(folder: &Folder, parent: &str, name: &str, extension: &str, bytes: &[u8]) -> Result<String> {
     let name = check_name(name)?;
@@ -185,6 +197,16 @@ mod tests {
             assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
         }
         drop(temp);
+    }
+
+    #[test]
+    fn a_file_brings_its_folders_along() {
+        let (temp, folder) = setup();
+        let create = |name: &str| create_nested(&folder, "", name, "md", b"text");
+        assert_eq!(create("Journal/2026/03.05.md").unwrap(), "Journal/2026/03.05.md");
+        assert_eq!(create("Journal/2026/03.06").unwrap(), "Journal/2026/03.06.md");
+        assert_eq!(fs::read(temp.path().join("Journal/2026/03.06.md")).unwrap(), b"text");
+        assert!(create("../x").is_err() && create("Journal/../../x").is_err());
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! Parts within a line.
 
 use super::{Kind, Part, Reader};
+use model::embed::Embed;
 use pulldown_cmark::{Event, LinkType, Tag};
 use std::ops::Range;
 
@@ -32,6 +33,22 @@ impl Reader<'_> {
 
     pub(super) fn close(&mut self) {
         self.open.pop();
+    }
+
+    /// `![[Note]]` or `![label](chart.png)`
+    pub(super) fn embed(&mut self, link: LinkType, target: &str, range: Range<usize>) {
+        let is_wikilink = matches!(link, LinkType::WikiLink { .. });
+        let path = target.split('#').next().unwrap_or_default();
+        let is_outside = target.contains("://") || target.starts_with("data:");
+        let kind = match Embed::of(path, is_wikilink) {
+            // Whoever embeds a file that is no picture by the sign for pictures means a picture that has no ending.
+            Embed::Note | Embed::Link if !is_outside && (is_wikilink || !path.is_empty()) => Kind::Embed {
+                label: label(link, &self.text[range.start + 1..range.end], range.start + 1),
+                target: target.to_owned(),
+            },
+            _ => Kind::Picture,
+        };
+        self.parts.push(Part::new(range, kind));
     }
 
     /// Something that has nothing inside.
@@ -79,8 +96,14 @@ fn label(kind: LinkType, source: &str, start: usize) -> Range<usize> {
     let end = source.len();
     let label = match kind {
         LinkType::WikiLink { .. } => {
-            let from = source.find('|').filter(|pipe| pipe + 3 < end).map_or(2, |pipe| pipe + 1);
-            from..end.saturating_sub(2)
+            let end = end.saturating_sub(2);
+            match (source.find('|').filter(|pipe| pipe + 1 < end), source.find("#^")) {
+                (Some(pipe), _) => pipe + 1..end,
+                // `Note#^name` names a block that nobody has to read about.
+                (None, Some(2)) => 3..end,
+                (None, Some(name)) => 2..name,
+                (None, None) => 2..end,
+            }
         }
         LinkType::Autolink | LinkType::Email => 1..end - 1,
         _ => 1..closing_bracket(source).unwrap_or(end),
@@ -109,7 +132,7 @@ fn closing_bracket(source: &str) -> Option<usize> {
 pub fn find(text: &str, parts: &mut Vec<Part>) {
     let is_taken = |part: &&Part| {
         part.is_solid()
-            || matches!(part.kind, Kind::Link { .. } | Kind::Picture | Kind::Html | Kind::Callout)
+            || matches!(part.kind, Kind::Link { .. } | Kind::Picture | Kind::Embed { .. } | Kind::Html | Kind::Callout)
             || matches!(part.kind, Kind::Styled { class: "code", .. })
     };
     let mut taken: Vec<Range<usize>> = parts.iter().filter(is_taken).map(|part| part.range.clone()).collect();
@@ -153,10 +176,25 @@ fn marked(text: &str) -> Option<usize> {
     Some(if end > 0 && inner[end..].starts_with("==") { end + 4 } else { 2 })
 }
 
-fn tag(text: &str) -> Option<usize> {
-    let name = &text[1..];
-    let length = name.find(|char: char| !(char.is_alphanumeric() || "_/-".contains(char))).unwrap_or(name.len());
-    name.starts_with(char::is_alphabetic).then_some(1 + length)
+/// The length of the `#tag` that `text` begins with.
+///
+/// Swift: tagPattern in WorkspaceLinkParser.swift
+pub fn tag(text: &str) -> Option<usize> {
+    let name = text.strip_prefix('#')?;
+    let is_part = |char: char| char.is_alphanumeric() || "_/-".contains(char) || is_accent(char);
+    let name = &name[..name.find(|char| !is_part(char)).unwrap_or(name.len())];
+    let is_number = |char: char| char.is_numeric() || "_/-".contains(char);
+    let has_letter = name.trim_start_matches(is_number).starts_with(char::is_alphabetic);
+    // `#0a0a0a` is a colour.
+    let is_colour = name.starts_with(|char: char| char.is_ascii_digit())
+        && matches!(name.len(), 3 | 4 | 6 | 8)
+        && name.chars().all(|char| char.is_ascii_hexdigit());
+    (has_letter && !is_colour).then_some(1 + name.len())
+}
+
+/// Letters of some languages, and those that some computers store in two pieces, have their accents on their own.
+fn is_accent(char: char) -> bool {
+    matches!(char, '\u{300}'..='\u{36f}' | '\u{900}'..='\u{903}' | '\u{93a}'..='\u{94f}' | '\u{e31}'..='\u{e4e}')
 }
 
 #[cfg(test)]
@@ -203,6 +241,48 @@ mod tests {
     fn tags_and_marks_stay_out_of_code_and_links() {
         assert_eq!(parts("#ring/a x#y `#b` [#c](d) `==e==`").iter().filter(|part| part.1 == Kind::Tag).count(), 1);
         assert_eq!(parts("a == b = c").len(), 0);
+    }
+
+    #[test]
+    fn tags_may_begin_with_a_number_but_colours_are_none() {
+        for text in ["#2024/exam", "#3d", "#übung", "#_a", "#a-1/b", "#u\u{308}ben", "#abc"] {
+            assert_eq!(tag(&format!("{text}, x")), Some(text.len()), "{text}");
+        }
+        for text in ["#0a0a0a", "#123", "#1f1", "#00ff00aa", "#", "# a", "#-", "#2024-10"] {
+            assert_eq!(tag(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn embedded_files_are_pictures_or_links() {
+        let embed = |label, target: &str| (label, target.to_owned());
+        let found = |text: &str| {
+            let found = Note::of(text, true).parts.into_iter().next().map(|part| part.kind);
+            match found {
+                Some(Kind::Embed { label, target }) => Some((text[label].to_owned(), target)),
+                _ => None,
+            }
+        };
+        let expected = |label: &str, target| Some(embed(label.to_owned(), target));
+        assert_eq!(found("![[Note#Part]]"), expected("Note#Part", "Note#Part"));
+        assert_eq!(found("![[Note#^a|this]]"), expected("this", "Note#^a"));
+        assert_eq!(found("![[Letter.docx]]"), expected("Letter.docx", "Letter.docx"));
+        assert_eq!(found("![see](a/Note.md)"), expected("see", "a/Note.md"));
+        for text in ["![[a.png]]", "![[b.pdf#page=2]]", "![[c.mp3]]", "![](d.mp4)", "![x](https://e.org/f)"] {
+            assert_eq!(parts(text), [(text, Kind::Picture)]);
+        }
+    }
+
+    #[test]
+    fn links_to_blocks_hide_the_name() {
+        let label = |text: &str| {
+            let part = Note::of(text, true).parts.swap_remove(0);
+            if let Kind::Link { label, .. } = part.kind { text[label].to_owned() } else { panic!("no link: {text}") }
+        };
+        assert_eq!(label("[[Note#^a1]]"), "Note");
+        assert_eq!(label("[[#^a1]]"), "^a1");
+        assert_eq!(label("[[Note#^a1|here]]"), "here");
+        assert_eq!(label("[[#Part]]"), "#Part");
     }
 
     #[test]

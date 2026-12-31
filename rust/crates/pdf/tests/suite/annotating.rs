@@ -198,3 +198,95 @@ fn text_in_boxes_becomes_real_text() {
         assert_eq!(style.font, font);
     }
 }
+
+/// A text box as other programs leave it: the entries say one thing, and the page shows another.
+fn foreign_box(rotation: i64) -> pdf::PdfFile {
+    let file = plain(&[""]);
+    let mut document = lopdf::Document::load_mem(file.bytes()).unwrap();
+    let page = document.page_iter().next().unwrap();
+    let font =
+        document.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "ABCDEF+Times-Bold" });
+    let drawing = "0.9 1 0.9 rg 0 0 120 40 re f q 2 0 0 2 0 0 cm 1 0 0 rg BT /Tx 9 Tf 1 0 0 1 2 6 Tm (Hello) Tj ET Q";
+    let form = dictionary! {
+        "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 120.into(), 40.into()],
+        "Resources" => dictionary! { "Font" => dictionary! { "Tx" => font } },
+    };
+    let drawing = document.add_object(lopdf::Stream::new(form, drawing.as_bytes().to_vec()));
+    let annotation = document.add_object(dictionary! {
+        "Type" => "Annot", "Subtype" => "FreeText", "Contents" => lopdf::Object::string_literal("Hello"),
+        "Rect" => vec![100.into(), 400.into(), 220.into(), 440.into()],
+        "DA" => lopdf::Object::string_literal("/Helv 12 Tf 0 g"),
+        "AP" => dictionary! { "N" => drawing },
+        "T" => lopdf::Object::string_literal("Someone"),
+    });
+    let page = document.get_dictionary_mut(page).unwrap();
+    page.set("Annots", vec![annotation.into()]);
+    page.set("Rotate", rotation);
+    let mut bytes = Vec::new();
+    document.save_to(&mut bytes).unwrap();
+    crate::support::open(bytes)
+}
+
+#[test]
+fn boxes_of_other_programs_look_as_they_are_drawn() {
+    let found = foreign_box(0).annotations().unwrap().remove(0);
+    let AnnotationShape::TextBox { style, .. } = &found.shape else { panic!() };
+    assert_eq!((style.font.as_str(), style.size, style.color), ("Times-Bold", 18.0, Rgba::rgb(1.0, 0.0, 0.0)));
+    assert!(found.is_foreign);
+
+    // What this app draws is known from its entries.
+    let rect = Rect { x: 40.0, y: 40.0, width: 80.0, height: 30.0 };
+    let shape = AnnotationShape::TextBox { rect, text: "Ours".into(), style: fancy_style() };
+    assert!(!edited(&plain(&[""]), add(0, InkColor::Black, shape)).annotations().unwrap()[0].is_foreign);
+}
+
+#[test]
+fn a_moved_box_keeps_its_look() {
+    for rotation in [0, 90] {
+        let file = foreign_box(rotation);
+        let before = file.annotations().unwrap().remove(0);
+        let corner = |bounds: Rect| (bounds.x + 3.0, bounds.y + 3.0);
+        let paper = {
+            let (x, y) = corner(before.bounds);
+            color_at(&file, 0, x, y)
+        };
+        assert!(paper[1] > paper[0] + 10, "the box has green paper: {paper:?}");
+
+        let moved = edited(&file, update(&before.id, 0, before.shape.moved(30.0, 50.0)));
+        let after = moved.annotations().unwrap().remove(0);
+        assert!(after.is_foreign);
+        assert_eq!(after.id, before.id);
+        assert_close(after.bounds.x, before.bounds.x + 30.0);
+        assert_close(after.bounds.y, before.bounds.y + 50.0);
+        let (x, y) = corner(after.bounds);
+        assert_eq!(color_at(&moved, 0, x, y), paper);
+        let (x, y) = corner(before.bounds);
+        assert_eq!(color_at(&moved, 0, x, y), [255; 3]);
+
+        // Other words are drawn anew, in the same letters.
+        let AnnotationShape::TextBox { rect, style, .. } = after.shape else { panic!() };
+        let shape = AnnotationShape::TextBox { rect, text: "Goodbye".into(), style: style.clone() };
+        let written = edited(&moved, update(&after.id, 0, shape)).annotations().unwrap().remove(0);
+        assert!(!written.is_foreign);
+        assert!(matches!(written.shape, AnnotationShape::TextBox { style: now, .. } if now.is_same(&style)));
+    }
+}
+
+#[test]
+fn the_look_of_a_box_has_no_paper() {
+    let file = foreign_box(0);
+    let id = file.annotations().unwrap().remove(0).id;
+    let light = file.annotation_look(&id, pdf::RenderOptions { scale: 2.0, dark: false }).unwrap();
+    assert_eq!((light.width, light.height), (240, 80));
+    assert_eq!(light.pixels[..4], [230, 255, 230, 255]);
+    let dark = file.annotation_look(&id, pdf::RenderOptions { scale: 1.0, dark: true }).unwrap();
+    assert!(dark.pixels[..3].iter().all(|part| *part < 100), "{:?}", &dark.pixels[..4]);
+
+    let rect = Rect { x: 40.0, y: 40.0, width: 80.0, height: 30.0 };
+    let shape = AnnotationShape::TextBox { rect, text: "Ours".into(), style: TextBoxStyle::default() };
+    let file = edited(&plain(&["Page"]), add(0, InkColor::Black, shape));
+    let id = file.annotations().unwrap().remove(0).id;
+    let look = file.annotation_look(&id, pdf::RenderOptions { scale: 1.0, dark: false }).unwrap();
+    assert_eq!(look.pixels[3], 0, "there is nothing in the corner");
+    assert!(look.pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] > 200), "there are words");
+}

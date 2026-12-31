@@ -55,6 +55,21 @@ impl Viewer {
         self.layout.with(|layout| layout.visible(self.staying(layout).1, height))
     }
 
+    /// Goes to a page by its number, or by the name it has in the document, such as "iv". Returns whether there is one
+    /// (Swift: goToPDFPage(named:) in WorkspaceSessionController+Navigation.swift).
+    pub fn go_to_named(self, name: &str) -> bool {
+        let name = name.trim();
+        let found = self
+            .document
+            .info
+            .with_untracked(|info| info.as_ref().and_then(|info| page_named(name, info.pages.len(), &info.labels)));
+        match found {
+            Some(page) => self.go_to(page),
+            None => self.app.tell(format!("There is no page “{name}”.")),
+        }
+        found.is_some()
+    }
+
     pub(super) fn follow_jumps(self) {
         Effect::new(move || {
             // Without pages there is nowhere to go yet.
@@ -161,5 +176,27 @@ impl Viewer {
             PageLinkTarget::Page { page, .. } => self.go_to(*page),
             PageLinkTarget::Url(address) => browser::open_externally(address),
         }
+    }
+}
+
+/// Pages are counted from one. A number always means that.
+fn page_named(name: &str, count: usize, labels: &[String]) -> Option<usize> {
+    match name.parse::<usize>() {
+        Ok(number) => number.checked_sub(1).filter(|page| *page < count),
+        Err(_) => labels.iter().position(|label| label.to_lowercase() == name.to_lowercase()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Swift: PDFNavigationTests.testGoToPageByNumberOrLabel
+    #[test]
+    fn pages_have_numbers_and_names() {
+        let labels = ["i", "ii", "1", "A-1"].map(str::to_owned);
+        let page = |name| page_named(name, 4, &labels);
+        assert_eq!([page("1"), page("4"), page("II"), page("a-1")], [Some(0), Some(3), Some(1), Some(3)]);
+        assert_eq!([page("0"), page("5"), page("iii"), page(""), page("-1")], [None; 5]);
     }
 }

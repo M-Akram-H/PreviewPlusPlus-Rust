@@ -28,6 +28,7 @@ impl PdfDocument {
 
     /// The picture of a page has arrived, with everything saved so far in it.
     pub fn page_drawn(self, page: usize) {
+        self.entries_drawn(page);
         let is_done = |annotation: &Option<Annotation>| annotation.as_ref().is_none_or(|now| now.page == page);
         if self.changes.with_untracked(|changes| changes.iter().any(|c| c.is_saved && is_done(&c.now))) {
             self.changes.update(|changes| changes.retain(|change| !change.is_saved || !is_done(&change.now)));
@@ -40,6 +41,20 @@ impl PdfDocument {
         added.or_else(|| {
             let version = self.info.with(|info| info.as_ref().map(|info| info.version.clone()))?;
             Some(self.path.with(|path| self.project.picture_url(path, id, &version)))
+        })
+    }
+
+    /// The look of a text box of another program that is the same as in the file, except for its place.
+    pub fn look_address(self, id: &str, scale: f64, is_dark: bool) -> Option<String> {
+        let version = self.info.with(|info| info.as_ref().map(|info| info.version.clone()))?;
+        Some(self.path.with(|path| self.project.look_url(path, id, scale, is_dark, &version)))
+    }
+
+    /// Whether another program drew this text box and nothing but its place has changed.
+    pub fn keeps_look(self, id: &str, shape: &AnnotationShape) -> bool {
+        self.saved.with(|saved| {
+            let mut foreign = saved.iter().filter(|known| known.is_foreign);
+            foreign.any(|known| known.id == id && known.shape.is_moved_box(shape))
         })
     }
 

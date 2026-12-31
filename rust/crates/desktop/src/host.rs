@@ -3,16 +3,16 @@
 #[cfg(target_os = "linux")]
 use crate::appimage::Menu;
 use crate::{
-    files,
+    files, icon_menu,
     window::{Graphics, Request},
 };
 use model::{document::DocumentKind, file::OtherApp, floating::FloatingSize, window::Start};
 use rfd::FileDialog;
-use server::{Host, Under};
+use server::{Host, QuickPlace, Under};
 use std::{
     io,
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{Mutex, PoisonError, mpsc},
     time::Duration,
 };
 use tao::event_loop::EventLoopProxy;
@@ -30,6 +30,8 @@ pub struct Desktop {
     /// Only for an AppImage.
     #[cfg(target_os = "linux")]
     pub menu: Option<Menu>,
+    /// What the menu of the icon shows, once it is known.
+    pub in_icon_menu: Mutex<Option<Vec<QuickPlace>>>,
 }
 
 impl Desktop {
@@ -136,6 +138,24 @@ impl Host for Desktop {
             return if is_wanted { menu.add() } else { menu.remove() };
         }
         Ok(())
+    }
+
+    fn show_in_icon_menu(&self, places: Vec<QuickPlace>) {
+        let mut shown = self.in_icon_menu.lock().unwrap_or_else(PoisonError::into_inner);
+        if shown.as_ref() == Some(&places) {
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        let done = match &self.menu {
+            Some(menu) => menu.show(&places),
+            None => icon_menu::show(&places),
+        };
+        #[cfg(not(target_os = "linux"))]
+        let done = icon_menu::show(&places);
+        if let Err(error) = done {
+            tracing::warn!("The menu of the app's icon stays as it was: {error}");
+        }
+        *shown = Some(places);
     }
 
     fn draws_slowly(&self) -> bool {

@@ -1,6 +1,6 @@
 use crate::failure::Unsupported;
 use library::Folder;
-use model::document::DocumentKind;
+use model::{book::MarkKind, document::DocumentKind};
 use pdf::PdfFile;
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
@@ -36,7 +36,8 @@ fn in_book(folder: &Folder, name: &str) -> anyhow::Result<Vec<Value>> {
     let Some(data) = storage::data_folder() else { return Ok(Vec::new()) };
     let Some(store) = Store::read_only(&storage::database(&data))? else { return Ok(Vec::new()) };
     let marks = store.book_marks(&library::path_text(folder.existing(name)?))?;
-    let listed = marks.iter().map(|mark| {
+    // A PDF's bookmarks are not among its annotations either.
+    let listed = marks.iter().filter(|mark| mark.kind != MarkKind::Bookmark).map(|mark| {
         let mut listed = json!({
             // Counted like the chapters in links, so from one.
             "chapter": mark.chapter + 1,

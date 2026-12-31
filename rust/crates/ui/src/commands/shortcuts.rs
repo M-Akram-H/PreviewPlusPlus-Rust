@@ -29,8 +29,8 @@ impl Command {
             Self::NewSoloWindow => Keys::ctrl_shift("n"),
             Self::NewDocument => Keys::ctrl_alt("n"),
             Self::NewGroup => Keys::alt_shift("g"),
-            Self::OpenFile => Keys::ctrl("o"),
-            Self::OpenWorkspace => Keys::ctrl_shift("o"),
+            Self::OpenFile => Keys::ctrl_shift("o"),
+            Self::OpenWorkspace => Keys::ctrl_alt("o"),
             Self::QuickOpen => Keys::ctrl("t"),
             Self::ReopenClosed => Keys::ctrl_shift("t"),
             Self::Save => Keys::ctrl("s"),
@@ -40,7 +40,8 @@ impl Command {
             Self::Undo => Keys::ctrl("z"),
             Self::Redo => Keys::ctrl_shift("z"),
             Self::Find => Keys::ctrl("f"),
-            Self::FindInWorkspace => Keys::ctrl_shift("f"),
+            Self::FindAndReplace => Keys::ctrl_alt("f"),
+            Self::FindInWorkspace => Keys::ctrl("o"),
             Self::FindNext => Keys::ctrl("g"),
             Self::FindPrevious => Keys::ctrl_shift("g"),
             Self::ToggleFocusMode => Keys::alt_shift("b"),
@@ -82,6 +83,8 @@ impl Command {
             Self::SwitchTabBack => Keys::ctrl_shift("Tab"),
             Self::MoveTabLeft => Keys::ctrl_shift("PageUp"),
             Self::MoveTabRight => Keys::ctrl_shift("PageDown"),
+            // Ctrl+G is taken by the next match.
+            Self::GoToPage => Keys::alt("g"),
             Self::PreviousPage => Keys::ctrl("ArrowUp"),
             Self::NextPage => Keys::ctrl("ArrowDown"),
             Self::RotateLeft => Keys::ctrl("l"),
@@ -105,12 +108,15 @@ impl Command {
             },
             Self::RotatePictureLeft => Keys::ctrl_alt("l"),
             Self::RotatePictureRight => Keys::ctrl_alt("r"),
+            Self::ToggleBookmark => Keys::BOOKMARK,
             Self::AddPage(PageStyle::Ruled) => Keys::ctrl_alt("2"),
             Self::AddPage(PageStyle::Grid) => Keys::ctrl_alt("3"),
             Self::SlideInPages => Keys::ctrl_alt("s"),
             Self::MergePdf => Keys::ctrl_alt("m"),
             Self::DeletePage => Keys::ctrl_alt("Backspace"),
             Self::ToggleReadOnly => Keys::ctrl_shift("p"),
+            Self::PresentSlides => Keys::ctrl_alt("p"),
+            Self::RecordAudio => Keys::alt_shift("r"),
             Self::AutoFormat => Keys::ctrl_alt("f").with_shift(),
             Self::Bold => Keys::ctrl_shift("b"),
             Self::Italic => Keys::ctrl("i"),
@@ -138,6 +144,7 @@ impl Command {
             | Self::SignOut
             | Self::ActualSize
             | Self::ViewMode(_)
+            | Self::CropPicture
             | Self::DisarmTool
             | Self::Ask(_)
             | Self::Thumbnails
@@ -149,6 +156,11 @@ impl Command {
             | Self::AddPage(PageStyle::Blank)
             | Self::CodeBlock
             | Self::InsertLink
+            | Self::DailyNote
+            | Self::MoveToNewNote
+            | Self::ToggleFold
+            | Self::FoldAll
+            | Self::UnfoldAll
             | Self::ShowFonts
             | Self::TextColor
             | Self::FormulaLibrary

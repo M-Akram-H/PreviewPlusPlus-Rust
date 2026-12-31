@@ -1,19 +1,34 @@
-//! Searches folders that belong to no workspace for files with a certain name.
+//! Searches folders that belong to no workspace for files with a certain name, or lists all files
+//! there, to look for words in them.
 //!
 //! Swift: searchFiles in FileSystemService+Search.swift, MacSpotlightSearchRunner in
-//! QuickOpenAddressBar.swift. macOS keeps a list of all files. Not every other system does.
+//! QuickOpenAddressBar.swift, MacContentSearch in WorkspaceContentSearch.swift. macOS keeps a list of all files. Not every other system does.
 
 use crate::path_text;
 use model::{
     document::DocumentKind,
     quick_open::{FoundFile, ON_COMPUTER, best_matches},
 };
-use std::{collections::HashSet, ffi::OsStr, fs, path::PathBuf};
+use std::{
+    collections::HashSet,
+    ffi::OsStr,
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// How many folders below each other are looked through.
 const MAX_DEPTH: usize = 4;
 /// Where the search in one folder ends. Otherwise a huge one would hold up all others.
 const MAX_ENTRIES: usize = 20_000;
+/// The same while looking for words. That goes deeper, for it takes its time anyway.
+const MAX_DEPTH_OF_WORDS: usize = 8;
+const MAX_ENTRIES_OF_WORDS: usize = 60_000;
+/// How many files are searched for words.
+const MAX_FILES: usize = 10_000;
+/// Larger ones are logs and data, not something people wrote.
+const LARGEST_TEXT: u64 = 5_000_000;
+/// Reading more than that of one file takes too long.
+const LARGEST_FILE: u64 = 200_000_000;
 /// What programs make for themselves.
 const SKIPPED: [&str; 15] = [
     "AppData",
@@ -35,7 +50,7 @@ const SKIPPED: [&str; 15] = [
 
 /// Folders in which people have their documents: those three first, then the others in their
 /// home, except for those in `skipped`.
-pub fn places_in(home: &std::path::Path, first: Vec<PathBuf>, skipped: &[PathBuf]) -> Vec<PathBuf> {
+pub fn places_in(home: &Path, first: Vec<PathBuf>, skipped: &[PathBuf]) -> Vec<PathBuf> {
     let entries = fs::read_dir(home).into_iter().flatten().flatten();
     let mut others: Vec<PathBuf> =
         entries.filter(|entry| !is_skipped(&entry.file_name())).map(|entry| entry.path()).collect();
@@ -69,9 +84,26 @@ pub fn search_places(places: &[PathBuf], query: &str, kinds: &[DocumentKind]) ->
     best_matches(&files, query, ON_COMPUTER, false)
 }
 
+/// All documents in `places` that can be searched for words, one place after the other.
+pub fn files_in(places: &[PathBuf], kinds: &[DocumentKind]) -> Vec<(String, DocumentKind)> {
+    let mut files = Vec::new();
+    for place in places {
+        let mut left = MAX_ENTRIES_OF_WORDS;
+        let mut found = |file: FoundFile| {
+            let size = fs::metadata(&file.path).map_or(u64::MAX, |file| file.len());
+            if size <= if file.kind.is_editable_text() { LARGEST_TEXT } else { LARGEST_FILE } {
+                files.push((file.path, file.kind));
+            }
+            files.len() < MAX_FILES
+        };
+        collect(place, MAX_DEPTH_OF_WORDS, &mut left, &mut found, kinds);
+    }
+    files
+}
+
 /// Returns whether to go on.
 fn collect(
-    folder: &std::path::Path,
+    folder: &Path,
     depth: usize,
     left: &mut usize,
     found: &mut impl FnMut(FoundFile) -> bool,
@@ -142,5 +174,19 @@ mod tests {
         let locations: Vec<_> = found.iter().map(|file| file.location.as_str()).collect();
         assert_eq!(locations, ["d/Thesis plan.md", "Documents/Thesis.pdf"]);
         assert_eq!(search_places(&places, "", &kinds[..1]).len(), 1);
+    }
+
+    #[test]
+    fn the_search_for_words_goes_deeper_and_leaves_out_huge_texts() {
+        let home = tempfile::tempdir().unwrap();
+        let deep = home.path().join("a/b/c/d/e/f");
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("Note.md"), "").unwrap();
+        fs::File::create(home.path().join("Data.json")).unwrap().set_len(LARGEST_TEXT + 1).unwrap();
+        fs::File::create(home.path().join("Book.pdf")).unwrap().set_len(LARGEST_TEXT + 1).unwrap();
+        let files =
+            files_in(&[home.path().to_owned()], &[DocumentKind::Pdf, DocumentKind::Markdown, DocumentKind::Json]);
+        let names: Vec<_> = files.iter().map(|(path, _)| model::file::file_name(path)).collect();
+        assert_eq!(names, ["Book.pdf", "Note.md"]);
     }
 }

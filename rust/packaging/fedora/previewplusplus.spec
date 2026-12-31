@@ -18,6 +18,10 @@ Recommends:     tesseract
 Recommends:     tesseract-langpack-eng
 # Reads HEIC pictures. Those of phones also need libheif-freeworld from RPM Fusion.
 Recommends:     libheif-tools
+# Play sound and videos in notes, and record.
+Recommends:     gstreamer1-plugins-base
+Recommends:     gstreamer1-plugins-good
+Recommends:     gstreamer1-plugin-openh264
 # Asks for the password when the app updates itself.
 Recommends:     polkit
 

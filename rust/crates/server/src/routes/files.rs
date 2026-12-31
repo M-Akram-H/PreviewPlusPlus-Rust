@@ -11,11 +11,14 @@ use axum::{
     body::Bytes,
     extract::{Path, Query, State},
 };
-use library::{Folder, create_file, create_folder, duplicate, movable, move_to, rename, with_extension, write_new};
+use library::{
+    Folder, create_file, create_folder, create_nested, duplicate, movable, move_to, rename, with_extension, write_new,
+};
 use model::{
     app::ErrorCode,
     ask::Excerpt,
     document::{DocumentKind, StatusTag, tagged_name},
+    embed::is_attachment,
     event::ServerEvent,
     file::{FileNode, FileOperation, FileOperationResult, file_name},
     highlights::HighlightPart,
@@ -43,6 +46,7 @@ pub async fn operate(
             FileOperation::CreateFolder { .. }
             | FileOperation::CreateFile { .. }
             | FileOperation::CreateNote { .. }
+            | FileOperation::WriteNote { .. }
             | FileOperation::CreatePdf { .. } => Some(create(folder, operation)?),
             FileOperation::Duplicate { path } => Some(duplicate(folder, &path)?),
             FileOperation::Rename { path, name } => {
@@ -87,6 +91,7 @@ fn follow(app: &App, project: &Project, from: &std::path::Path, to: &str) -> Res
     app.store.follow_move(&from, &to)?;
     app.projects.close_all();
     app.floating_moved(&from, &to)?;
+    app.recording_moved(&from, &to);
     // The windows show the new name right away. The links may take a moment longer.
     app.announce(ServerEvent::FileMoved { from: from.clone(), to: to.clone() });
     Ok(app.relink(&from, &to))
@@ -113,6 +118,9 @@ fn create(folder: &Folder, operation: FileOperation) -> Result<String> {
     let path = match operation {
         FileOperation::CreateFolder { parent, name } => create_folder(folder, &parent, &name)?,
         FileOperation::CreateNote { parent, name } => create_file(folder, &parent, &name, "md", b"")?,
+        FileOperation::WriteNote { parent, name, text } => {
+            create_nested(folder, &parent, &name, "md", text.as_bytes())?
+        }
         FileOperation::CreatePdf { parent, name, style } => {
             create_file(folder, &parent, &name, "pdf", &pdf::create::blank(style)?)?
         }
@@ -144,8 +152,8 @@ pub async fn upload(
     Query(upload): Query<Upload>,
     body: Bytes,
 ) -> Result<Json<FileOperationResult>> {
-    if DocumentKind::opens_as(&upload.name).is_none() {
-        // It would take up space without ever being shown.
+    if DocumentKind::opens_as(&upload.name).is_none() && !is_attachment(&upload.name) {
+        // It would take up space without any use.
         let message = format!("“{}” is not a kind of file the app can show.", upload.name);
         return Err(AppError::new(ErrorCode::Unsupported, message));
     }

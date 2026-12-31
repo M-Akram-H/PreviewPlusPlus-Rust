@@ -63,7 +63,7 @@ pub fn style(look: &BookLook, zoom: f64, inset: f64, is_dark: bool) -> String {
     if palette.is_dimmed {
         css += DIMMED;
     }
-    css
+    css + PAPER
 }
 
 /// The page's scroll bar, made to look and sit like the ones of the other documents: slim, with no track, and
@@ -132,6 +132,28 @@ const MARKS: &str = "
     }
     img, svg, video { max-width: 100% !important; height: auto !important; }
     table { max-width: 100% !important; }
+";
+
+/// Black on white, without what the window needs around a page.
+const PAPER: &str = "
+    @page { margin: 56pt; }
+    @media print {
+        :root {
+            color-scheme: light;
+            --pp-background: #ffffff;
+            --pp-text: #000000;
+            --pp-link: #000000;
+        }
+        html, body {
+            height: auto !important;
+            max-width: none !important;
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        p, li, blockquote { opacity: 1 !important; }
+        mark.pp-mark { print-color-adjust: exact; }
+    }
 ";
 
 const BOLD: &str = "

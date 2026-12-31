@@ -1,10 +1,12 @@
 use super::super::Command;
 use crate::{
     notes::{Editor, Format, RichFormat, RichPanelKind},
+    print,
     state::Overlay,
 };
 use leptos::prelude::untrack;
 use model::{
+    document::DocumentKind,
     session::{ContentWidth, MarkdownMode},
     settings::NoteSettings,
 };
@@ -26,9 +28,10 @@ impl Command {
         match self {
             Self::Undo => editor.undo(),
             Self::Redo => editor.redo(),
-            Self::Save => document.save(),
+            Self::Save => document.save_and_tell(),
             Self::SaveAs => document.save_as(),
-            Self::Find => editor.find.open(),
+            Self::Find => editor.open_find(),
+            Self::FindAndReplace => editor.open_replace(),
             Self::FindNext => editor.step_match(1),
             Self::FindPrevious => editor.step_match(-1),
             Self::ZoomIn => resize(TEXT_STEP),
@@ -61,7 +64,13 @@ impl Command {
             Self::Checklist => editor.checklist(),
             Self::InsertTable => editor.table(),
             Self::InsertLink => editor.link(),
-            Self::Print => app.show_overlay(Overlay::Print),
+            Self::MoveToNewNote => editor.move_to_new_note(),
+            Self::ToggleFold => editor.toggle_fold_here(),
+            Self::FoldAll => editor.fold_all(),
+            Self::UnfoldAll => editor.unfold_all(),
+            Self::PresentSlides => app.show_overlay(Overlay::Slides),
+            Self::Print if document.kind == DocumentKind::Markdown => app.show_overlay(Overlay::Print),
+            Self::Print => print::print_text(editor),
             _ => {}
         }
     }

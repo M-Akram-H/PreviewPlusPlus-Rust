@@ -1,18 +1,20 @@
 //! Annotations, stored as standard PDF annotations so every other program shows them too.
 
-mod appearance;
+pub(crate) mod appearance;
+mod carried;
 mod describe;
 pub mod flatten;
 mod picture;
 mod read;
 mod text_style;
+mod visible;
 mod write;
 
 pub use picture::decode as decode_picture;
 pub use read::read_all;
 pub use write::{Entry, add, remove, update};
 
-use crate::{PageImage, PdfError, Result};
+use crate::{PageImage, PdfError, RenderOptions, Result, space::PageSpace};
 use lopdf::{Dictionary, Document, Object, ObjectId};
 
 /// The whole picture of a picture annotation, as it was before it was turned and cropped.
@@ -22,6 +24,14 @@ pub fn whole_picture(document: Document, id: &str) -> Result<PageImage> {
     let dict = document.dereference(&list[position])?.1.as_dict()?;
     let image = picture::image_of(&document, dict).ok_or(PdfError::BadPicture)?;
     picture::render(document, image)
+}
+
+/// What the page shows for an annotation, without what is around it.
+pub fn look(document: Document, spaces: &[PageSpace], id: &str, options: RenderOptions) -> Result<PageImage> {
+    let (index, page, position) = write::find(&document, id).ok_or(PdfError::NoSuchAnnotation)?;
+    let turn = spaces.get(index).ok_or(PdfError::NoSuchPage(index))?.turn();
+    let entry = entries(&document, page).swap_remove(position);
+    carried::render(document, turn, entry, options)
 }
 
 /// A page's annotation list: references, or dictionaries stored in place.

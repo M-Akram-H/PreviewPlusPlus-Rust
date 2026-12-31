@@ -10,7 +10,8 @@ use model::{session::SidebarPanel, settings::Listed};
 
 type Kind = (&'static str, fn(&mut Listed) -> &mut bool);
 
-const LISTED: [Kind; 6] = [
+const LISTED: [Kind; 7] = [
+    ("Bookmarks", |listed| &mut listed.bookmarks),
     ("Highlights and Text Markup", |listed| &mut listed.highlights),
     ("Sticky Notes", |listed| &mut listed.notes),
     ("Text Boxes", |listed| &mut listed.text_boxes),

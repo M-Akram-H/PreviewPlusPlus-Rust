@@ -77,6 +77,62 @@
   font-size: 10px;
 }
 
+/* The bar below the picture stays clear of it. */
+.picture.cropping > .stage-frame {
+  margin-bottom: 64px;
+}
+
+.floating-bar.crop-bar {
+  top: auto;
+  bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.crop-bar span {
+  color: var(--muted);
+}
+
+/* Reaches a little over the edges of the picture, which could not be caught otherwise. */
+.picture-frame {
+  position: relative;
+}
+
+.picture-crop {
+  position: absolute;
+  inset: -12px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picture-crop svg {
+  position: absolute;
+  inset: 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.picture-crop .shade {
+  fill: rgb(0 0 0 / 50%);
+}
+
+.picture-crop :is(.edge, .line) {
+  fill: none;
+  stroke: rgb(0 0 0 / 50%);
+  stroke-width: 3px;
+}
+
+.picture-crop .line {
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+.picture-crop circle {
+  fill: #ffffff;
+  stroke: rgb(0 0 0 / 40%);
+}
+
 .picture-broken {
   display: grid;
   gap: 6px;

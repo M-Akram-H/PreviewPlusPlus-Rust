@@ -12,6 +12,9 @@ use wry::WebView;
 pub struct Order {
     /// The width and height of a sheet in points. Without them, the printer's own paper is used.
     pub paper: Option<(f64, f64)>,
+    /// What stays free around the text on the printer's own paper, in points.
+    #[serde(default)]
+    pub margin: Option<f64>,
     /// What a file is called that is printed instead of paper.
     pub title: String,
 }
@@ -30,6 +33,8 @@ pub fn print(page: &WebView, window: &Window, order: &Order, done: impl Fn() + C
         settings.set_paper_size(&setup.paper_size());
         settings.set_orientation(setup.orientation());
         printing.set_page_setup(&setup);
+    } else if let Some(margin) = order.margin {
+        printing.set_page_setup(&with_margin(gtk::PageSetup::new(), margin));
     }
     printing.set_print_settings(&settings);
     let finished = done.clone();
@@ -60,10 +65,15 @@ fn sheet((width, height): (f64, f64)) -> gtk::PageSetup {
     let setup = PageSetup::new();
     setup.set_paper_size(&paper);
     setup.set_orientation(if width > height { PageOrientation::Landscape } else { PageOrientation::Portrait });
-    setup.set_top_margin(0.0, Unit::Points);
-    setup.set_bottom_margin(0.0, Unit::Points);
-    setup.set_left_margin(0.0, Unit::Points);
-    setup.set_right_margin(0.0, Unit::Points);
+    with_margin(setup, 0.0)
+}
+
+#[cfg(target_os = "linux")]
+fn with_margin(setup: gtk::PageSetup, margin: f64) -> gtk::PageSetup {
+    setup.set_top_margin(margin, gtk::Unit::Points);
+    setup.set_bottom_margin(margin, gtk::Unit::Points);
+    setup.set_left_margin(margin, gtk::Unit::Points);
+    setup.set_right_margin(margin, gtk::Unit::Points);
     setup
 }
 

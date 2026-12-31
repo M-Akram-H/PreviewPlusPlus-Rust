@@ -22,6 +22,7 @@ impl Store {
             ("listed_files", "path"),
             ("pods", "folder"),
             ("recents", "path"),
+            ("opened_files", "path"),
             ("book_states", "path"),
             ("book_marks", "path"),
         ] {

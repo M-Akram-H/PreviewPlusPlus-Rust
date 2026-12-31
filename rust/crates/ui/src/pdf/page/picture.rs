@@ -28,16 +28,26 @@ pub fn PagePicture(index: usize, viewer: Viewer, lacking: RwSignal<Vec<String>>)
         }
     };
     // Whatever is selected is likely to move soon. The picture without it is there by then.
-    let ahead = StoredValue::new_local(None::<web_sys::HtmlImageElement>);
+    let ahead = StoredValue::new_local(Vec::<web_sys::HtmlImageElement>::new());
     Effect::new(move || {
         let selected = viewer.selected_annotations().into_iter();
-        let movable: Vec<_> = selected.filter(|a| a.page == index && viewer.can_move(a)).map(|a| a.id).collect();
-        let address = if movable.is_empty() { None } else { address(&movable) };
-        ahead.set_value(address.and_then(|address| {
-            let picture = web_sys::HtmlImageElement::new().ok()?;
-            picture.set_src(&address);
-            Some(picture)
-        }));
+        let movable: Vec<_> = selected.filter(|a| a.page == index && viewer.can_move(a)).collect();
+        // So is the look of what another program drew.
+        let mut addresses: Vec<_> =
+            movable.iter().filter(|a| a.is_foreign).filter_map(|a| viewer.look_address(&a.id)).collect();
+        if !movable.is_empty() {
+            addresses.extend(address(&movable.into_iter().map(|a| a.id).collect::<Vec<_>>()));
+        }
+        ahead.set_value(
+            addresses
+                .iter()
+                .filter_map(|address| {
+                    let picture = web_sys::HtmlImageElement::new().ok()?;
+                    picture.set_src(address);
+                    Some(picture)
+                })
+                .collect(),
+        );
     });
     view! {
         <img

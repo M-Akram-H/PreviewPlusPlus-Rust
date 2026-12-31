@@ -1,6 +1,6 @@
 //! PDF dictionaries to [`Annotation`]s.
 
-use super::{all_numbers, entries, id_of, numbers, picture, text_style};
+use super::{all_numbers, entries, id_of, numbers, picture, text_style, visible::Visible};
 use crate::{Result, space::PageSpace};
 use lopdf::{Dictionary, Document, Object, decode_text_string};
 use model::pdf::{Annotation, AnnotationShape, Figure, InkColor, MarkupStyle, Point, Rect, TextBoxStyle};
@@ -12,11 +12,19 @@ pub fn read_all(document: &Document, spaces: &[PageSpace]) -> Result<Vec<Annotat
             let Ok((_, Object::Dictionary(dict))) = document.dereference(entry) else { continue };
             let reader = Reader { document, dict, space };
             if let Some((bounds, color, shape)) = reader.read() {
-                found.push(Annotation { id: id_of(document, entry, page, position), page, bounds, color, shape });
+                let is_foreign = matches!(shape, AnnotationShape::TextBox { .. }) && reader.is_foreign();
+                let id = id_of(document, entry, page, position);
+                found.push(Annotation { id, page, bounds, color, shape, is_foreign });
             }
         }
     }
     Ok(found)
+}
+
+/// The text box that an annotation is, as this app shows it.
+pub fn text_box(document: &Document, dict: &Dictionary, space: &PageSpace) -> Option<AnnotationShape> {
+    let (_, _, shape) = Reader { document, dict, space }.read()?;
+    matches!(shape, AnnotationShape::TextBox { .. }).then_some(shape)
 }
 
 struct Reader<'a> {
@@ -37,7 +45,10 @@ impl Reader<'_> {
             b"StrikeOut" => self.markup(MarkupStyle::Strikethrough),
             b"Text" => Some(AnnotationShape::Note { at: Point { x: bounds.x, y: bounds.y }, text: self.contents() }),
             b"FreeText" => {
-                let style = text_style::read(self.document, self.dict);
+                let mut style = text_style::read(self.document, self.dict);
+                if let Some(visible) = Visible::of(self.document, self.dict) {
+                    visible.adopt_into(&mut style);
+                }
                 Some(AnnotationShape::TextBox { rect: bounds, text: self.contents(), style })
             }
             b"Ink" => self.ink(),
@@ -61,6 +72,11 @@ impl Reader<'_> {
             _ => self.color(),
         };
         Some((bounds, color, shape))
+    }
+
+    /// Whether another program drew the words.
+    fn is_foreign(&self) -> bool {
+        Visible::of(self.document, self.dict).is_some()
     }
 
     fn contents(&self) -> String {

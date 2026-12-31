@@ -123,7 +123,7 @@ fn a_highlight_on_a_picture_has_no_words_of_its_own() {
 fn files_that_forbid_copying_can_be_read() {
     let file = protected(&mark(&plain(&["Do not copy"]), MarkupStyle::Highlight, InkColor::Yellow, &["not copy"]));
     assert_eq!(excerpts(&file), ["not copy"]);
-    assert!(!file.allows_copying());
+    assert!(!file.rights().can_copy);
 }
 
 fn protected(file: &PdfFile) -> PdfFile {

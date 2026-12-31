@@ -45,7 +45,7 @@ pub fn ToolRow(
         <button
             type="button"
             class="tool-row"
-            class:active=move || matches!(command, Command::Arm(_) | Command::Bold | Command::Italic | Command::InlineCode | Command::FormulaLibrary | Command::DiagramLibrary) && command.is_on(app)
+            class:active=move || matches!(command, Command::Arm(_) | Command::Bold | Command::Italic | Command::InlineCode | Command::FormulaLibrary | Command::DiagramLibrary | Command::CropPicture) && command.is_on(app)
             title=help
             disabled=move || !command.is_available(app)
             on:click=run

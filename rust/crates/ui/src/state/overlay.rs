@@ -48,6 +48,8 @@ pub enum Overlay {
     },
     /// Options and preview for printing the note that has the focus.
     Print,
+    /// The note in front, one slide at a time.
+    Slides,
     /// Draws a signature, or reads one from a picture, then hands it over.
     Signature(Answer<NewSignature>),
     Question(Question),

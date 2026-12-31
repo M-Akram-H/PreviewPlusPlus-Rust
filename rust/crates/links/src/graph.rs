@@ -3,7 +3,7 @@
 use crate::Index;
 use markdown::split_anchor;
 use model::{
-    document::DocumentKind,
+    document::{DocumentKind, is_binary},
     file::file_stem,
     link::{Graph, GraphNode},
 };
@@ -32,7 +32,8 @@ impl Index {
                     missing.extend(missing_note(&link.target, link.wiki).map(|name| (from, name)));
                     continue;
                 };
-                let to = position[target.as_str()];
+                // It may be a file for another app.
+                let Some(&to) = position.get(target.as_str()) else { continue };
                 if from != to {
                     edges.insert((from.min(to), from.max(to)));
                 }
@@ -42,9 +43,10 @@ impl Index {
     }
 }
 
-/// The note that somebody still has to write. A picture that is gone is none.
+/// The note that somebody still has to write. A picture or a recording that is gone is none.
 fn missing_note(target: &str, wiki: bool) -> Option<String> {
     let (name, _) = split_anchor(target, wiki);
     let name = name.trim();
-    (!name.is_empty() && DocumentKind::detect(name) != Some(DocumentKind::Image)).then(|| name.to_owned())
+    let is_file = DocumentKind::detect(name) == Some(DocumentKind::Image) || is_binary(name);
+    (!name.is_empty() && !is_file).then(|| name.to_owned())
 }

@@ -74,6 +74,18 @@ impl BookDocument {
         kind_of(self.tool.get()?)
     }
 
+    /// Puts a bookmark on the paragraph that was clicked with the right button, or takes it away.
+    pub(super) fn toggle_bookmark(self, known: Option<Uuid>) {
+        if let Some(id) = known {
+            self.delete_mark(id);
+            return self.app.tell("Removed the bookmark");
+        }
+        if let Some(passage) = self.page.with_value(|page| page.as_ref()?.clicked_paragraph()) {
+            self.mark(MarkKind::Bookmark, passage);
+            self.app.tell("Added a bookmark");
+        }
+    }
+
     pub(super) fn mark(self, kind: MarkKind, Passage { start, end, quote }: Passage) {
         let mark = BookMark {
             id: Uuid::new_v4(),
@@ -82,7 +94,7 @@ impl BookDocument {
             end,
             quote,
             kind,
-            color: self.app.ink_color.get_untracked(),
+            color: if kind.has_color() { self.app.ink_color.get_untracked() } else { InkColor::Yellow },
             note: None,
             created: js_sys::Date::now() as i64,
         };
@@ -216,6 +228,7 @@ pub const fn glyph(kind: MarkKind) -> Glyph {
         MarkKind::Underline => Glyph::Underline,
         MarkKind::Strikethrough => Glyph::Strike,
         MarkKind::Note => Glyph::NoteText,
+        MarkKind::Bookmark => Glyph::BookmarkFilled,
     }
 }
 

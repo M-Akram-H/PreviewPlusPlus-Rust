@@ -1,7 +1,7 @@
 //! How notes look and where their files go (Swift: MarkdownStyle.swift, AppSettings.swift).
 
 use crate::{
-    file::{file_name, file_stem, join, parent_of},
+    file::{file_stem, join, parent_of},
     pod::Pod,
     session::ContentWidth,
 };
@@ -32,6 +32,13 @@ pub struct NoteSettings {
     pub attachment_folder: AttachmentFolder,
     pub custom_folder: String,
     pub link_format: LinkFormat,
+    /// Where the note of a day goes. Empty for the workspace's own folder.
+    pub daily_folder: String,
+    /// What it is called, in the letters that Obsidian uses. A slash makes a folder.
+    pub daily_format: String,
+    /// The name of a note in the templates folder. Empty for none.
+    pub daily_template: String,
+    pub templates_folder: String,
     pub content_width: ContentWidth,
     pub render_html: bool,
     /// Shows what a note looks like while it is written.
@@ -61,19 +68,6 @@ impl NoteSettings {
     pub const SIZES: (u8, u8) = (12, 24);
     pub const WIDTHS: (u16, u16) = (480, 1100);
 
-    /// The link that shows `file` in the note at `note`.
-    /// In a Pod nothing is found by its name alone, so links there always say where the file is.
-    pub fn attachment_link(&self, note: &str, file: &str, pod: Option<&Pod>) -> String {
-        match pod.map_or(self.link_format, |_| LinkFormat::Markdown) {
-            LinkFormat::Wikilink => format!("![[{}]]", file_name(file)),
-            LinkFormat::Markdown => {
-                let path = relative(parent_of(note), file);
-                let path = if path.contains(' ') { format!("<{path}>") } else { path };
-                format!("![{}]({path})", file_stem(file).replace(']', "\\]"))
-            }
-        }
-    }
-
     pub fn attachments_of(&self, note: &str, pod: Option<&Pod>) -> String {
         self.attachment_folder.of(note, pod, &self.custom_folder)
     }
@@ -100,6 +94,10 @@ impl Default for NoteSettings {
             attachment_folder: AttachmentFolder::Root,
             custom_folder: DEFAULT_FOLDER.into(),
             link_format: LinkFormat::Wikilink,
+            daily_folder: String::new(),
+            daily_format: DAILY_FORMAT.into(),
+            daily_template: String::new(),
+            templates_folder: "Templates".into(),
             content_width: ContentWidth::Readable,
             render_html: true,
             live_preview: true,
@@ -113,6 +111,8 @@ impl Default for NoteSettings {
 }
 
 const DEFAULT_FOLDER: &str = "attachments";
+/// A day, as it sorts well.
+pub const DAILY_FORMAT: &str = "YYYY-MM-DD";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -223,15 +223,6 @@ impl LinkFormat {
     }
 }
 
-/// The way from a folder to a file, with `..` where it leads upwards.
-fn relative(folder: &str, file: &str) -> String {
-    let parts = |path: &'_ str| path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect::<Vec<_>>();
-    let (base, target) = (parts(folder), parts(file));
-    let shared = base.iter().zip(&target).take_while(|(a, b)| a == b).count();
-    let up = std::iter::repeat_n("..", base.len() - shared);
-    up.chain(target[shared..].iter().map(String::as_str)).collect::<Vec<_>>().join("/")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,19 +244,5 @@ mod tests {
         assert_eq!(folder(AttachmentFolder::Root), "/books/attachments");
         assert_eq!(folder(AttachmentFolder::Custom), "/books/Pictures");
         assert_eq!(folder(AttachmentFolder::DocumentAssets), "/books/Week 1/Rings.assets");
-    }
-
-    #[test]
-    fn links_come_in_two_formats() {
-        let mut settings = NoteSettings::default();
-        assert_eq!(settings.attachment_link("a/n.md", "a/n.assets/x.png", None), "![[x.png]]");
-        let pod = Pod { name: "A".into(), folder: "/a".into() };
-        assert_eq!(settings.attachment_link("/a/n.md", "/a/n.assets/x.png", Some(&pod)), "![x](n.assets/x.png)");
-        settings.link_format = LinkFormat::Markdown;
-        assert_eq!(settings.attachment_link("a/n.md", "a/n.assets/x.png", None), "![x](n.assets/x.png)");
-        assert_eq!(
-            settings.attachment_link("a/b/n.md", "attachments/x y.png", None),
-            "![x y](<../../attachments/x y.png>)"
-        );
     }
 }

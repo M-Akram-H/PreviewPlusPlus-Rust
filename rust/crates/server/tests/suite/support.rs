@@ -15,7 +15,7 @@ use model::{
     workspace::Workspace,
 };
 use serde::{Serialize, de::DeserializeOwned};
-use server::{Access, App, Config, Host, Under};
+use server::{Access, App, Config, Host, QuickPlace, Under};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -189,6 +189,8 @@ pub struct Desktop {
     pub revealed: Mutex<Vec<PathBuf>>,
     pub opened_with: Mutex<Vec<(PathBuf, String)>>,
     pub copied: Mutex<Vec<PathBuf>>,
+    /// The names in the menu of the app's icon.
+    pub in_icon_menu: Mutex<Vec<String>>,
 }
 
 impl Host for Desktop {
@@ -250,6 +252,9 @@ impl Host for Desktop {
     fn put_in_menu(&self, is_wanted: bool) -> std::io::Result<()> {
         self.is_in_menu.store(is_wanted, Ordering::Relaxed);
         Ok(())
+    }
+    fn show_in_icon_menu(&self, places: Vec<QuickPlace>) {
+        *self.in_icon_menu.lock().unwrap() = places.into_iter().map(|place| place.name).collect();
     }
     fn draws_slowly(&self) -> bool {
         true

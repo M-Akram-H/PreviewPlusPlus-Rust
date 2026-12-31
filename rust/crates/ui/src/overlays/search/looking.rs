@@ -1,8 +1,8 @@
 //! Asks for the names first, then for the text of one kind of file after the other, and at last
-//! for the scans, whose text has to be recognised.
+//! for the scans, whose text has to be recognised. On the whole computer, those are left out.
 
 use super::Panel;
-use crate::browser::Debounce;
+use crate::{api, browser::Debounce};
 use leptos::{prelude::*, task::spawn_local};
 use model::{
     app::ErrorCode,
@@ -20,18 +20,23 @@ pub enum State {
 }
 
 /// What is looked for.
-type Wanted = (String, FindOptions, Option<DocumentKind>);
+type Wanted = (String, FindOptions, Option<DocumentKind>, bool);
+
+/// How many letters a search on the whole computer needs. A single one is in every file.
+pub const FEWEST_LETTERS: usize = 2;
 
 /// Starts again whenever something else is wanted.
 pub fn look(panel: Panel) {
-    let wanted = Memo::new(move |_| (panel.query.get(), panel.app.find_options.get(), panel.kind.get()));
+    let wanted = Memo::new(move |_| {
+        (panel.query.get(), panel.app.find_options.get(), panel.kind.get(), panel.is_everywhere.get())
+    });
     let debounce = Debounce::new(180);
     Effect::new(move || {
         let now = wanted.get();
         panel.hits.set(Vec::new());
         panel.selected.set(0);
         panel.copied.set(None);
-        if now.0.is_empty() {
+        if now.0.is_empty() || panel.lacks_letters() {
             debounce.cancel();
             return panel.state.set(State::Done);
         }
@@ -41,16 +46,22 @@ pub fn look(panel: Panel) {
 }
 
 async fn search(panel: Panel, wanted: Memo<Wanted>, now: Wanted) {
-    let Some(project) = panel.app.project() else { return };
+    let (query, options, kind, is_everywhere) = now.clone();
+    let project = panel.app.project();
+    if project.is_none() && !is_everywhere {
+        return panel.state.set(State::Done);
+    }
     panel.app.save_all_notes().await;
-    let (query, options, kind) = now.clone();
     let mut stages = VecDeque::from(SearchStage::all(kind));
     let mut scans: Vec<Scan> = Vec::new();
     let mut from = 0;
     while let Some(stage) = stages.pop_front() {
         let is_scan = matches!(stage, SearchStage::Scan(_));
         let request = SearchRequest { query: query.clone(), options, kind, stage, from };
-        let result = project.search(&request).await;
+        let result = match project.filter(|_| !is_everywhere) {
+            Some(project) => project.search(&request).await,
+            None => api::search_words(&request).await,
+        };
         // Only the answer to the latest question counts, and only while the panel is open.
         if wanted.try_with_untracked(|wanted| *wanted == now) != Some(true) {
             return;

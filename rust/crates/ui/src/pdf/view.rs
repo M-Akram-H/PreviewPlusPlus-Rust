@@ -4,6 +4,7 @@ use super::{
     context_menu::{PageContextMenu, PageMenu},
     document::PdfDocument,
     follower::Follower,
+    locked::LockedPdf,
     page::PageView,
     page_pill::PagePill,
     redaction::RedactionBar,
@@ -20,7 +21,7 @@ use crate::{
     widgets::{Glyph, OnStage, StageFrame, Unavailable},
 };
 use leptos::{ev, prelude::*};
-use model::file::file_name;
+use model::{app::ErrorCode, file::file_name};
 use uuid::Uuid;
 
 /// Clicks in here belong to whoever is writing on a page, or end the writing themselves.
@@ -75,12 +76,16 @@ pub fn PdfView(pane: Uuid) -> impl IntoView {
             <div class="pdf-canvas">
             <FindBar find=viewer.find step=move |by| viewer.step_match(by) />
             {move || document.problem.get().map(|problem| {
+                if problem.code == ErrorCode::Locked {
+                    return view! { <LockedPdf document /> }.into_any();
+                }
                 let title = format!("Could Not Open {}", document.path.with(|path| file_name(path).to_owned()));
                 view! {
-                    <Unavailable glyph=Glyph::Warning title text=problem>
+                    <Unavailable glyph=Glyph::Warning title text=problem.message>
                         <button type="button" on:click=move |_| document.refresh()>"Try Again"</button>
                     </Unavailable>
                 }
+                .into_any()
             })}
             <StageFrame stage=viewer.stage go=Callback::new(move |place| viewer.scroll_to(place))>
                 <div

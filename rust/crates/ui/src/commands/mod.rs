@@ -45,6 +45,8 @@ pub enum Command {
     NewSoloWindow,
     NewDocument,
     NewNote,
+    /// Opens the note of this day, or makes it.
+    DailyNote,
     OpenFile,
     OpenWorkspace,
     /// Copies files from anywhere into the workspace.
@@ -69,6 +71,8 @@ pub enum Command {
     Undo,
     Redo,
     Find,
+    /// The same, with a second row to replace what is found.
+    FindAndReplace,
     FindInWorkspace,
     FindNext,
     FindPrevious,
@@ -113,10 +117,13 @@ pub enum Command {
     SwitchTabBack,
     MoveTabLeft,
     MoveTabRight,
+    /// The number of the page becomes a field for another one.
+    GoToPage,
     PreviousPage,
     NextPage,
     RotateLeft,
     RotateRight,
+    CropPicture,
     Tag(StatusTag),
     DisarmTool,
     /// Asks a chat site about the document.
@@ -127,6 +134,7 @@ pub enum Command {
     ImportSignature,
     RotatePictureLeft,
     RotatePictureRight,
+    ToggleBookmark,
     ExportFlattened,
     ExportRedacted,
     RecognizeText,
@@ -146,6 +154,13 @@ pub enum Command {
     Checklist,
     InsertTable,
     InsertLink,
+    MoveToNewNote,
+    /// The heading above the cursor.
+    ToggleFold,
+    FoldAll,
+    PresentSlides,
+    RecordAudio,
+    UnfoldAll,
     FormulaLibrary,
     DiagramLibrary,
     // Rich text

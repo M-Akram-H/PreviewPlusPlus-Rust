@@ -50,9 +50,13 @@ pub fn read_tree_in(folder: &Folder, directory: &Path, tags: &HashMap<String, St
 
 /// Every document in the workspace.
 pub fn file_paths(folder: &Folder) -> Result<Vec<(String, DocumentKind)>> {
+    Ok(all_paths(folder)?.into_iter().filter_map(|(path, kind)| Some((path, kind?))).collect())
+}
+
+/// Every file in the workspace. Those without a kind are none that the app can open.
+pub fn all_paths(folder: &Folder) -> Result<Vec<(String, Option<DocumentKind>)>> {
     let tree = read_tree(folder, &HashMap::new())?;
-    let files = tree.iter().flat_map(FileNode::files);
-    Ok(files.filter_map(|node| Some((node.path.clone(), node.kind()?))).collect())
+    Ok(tree.iter().flat_map(FileNode::all_files).map(|node| (node.path.clone(), node.kind())).collect())
 }
 
 fn children(folder: &Folder, directory: &Path, tags: &HashMap<String, StatusTag>, depth: usize) -> Vec<FileNode> {

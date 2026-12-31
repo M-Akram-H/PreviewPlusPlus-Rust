@@ -138,7 +138,7 @@ mod tests {
         assert_eq!(Wish::understand("fullscreen"), Some(Wish::FullScreen));
         assert_eq!(Wish::understand("resize n"), Some(Wish::Stretch));
         assert_eq!(Wish::understand("resize s"), None);
-        let order = Order { paper: Some((612.0, 792.0)), title: "Long".into() };
+        let order = Order { paper: Some((612.0, 792.0)), margin: None, title: "Long".into() };
         assert_eq!(Wish::understand(r#"print {"paper":[612.0,792.0],"title":"Long"}"#), Some(Wish::Print(order)));
         assert_eq!(Wish::understand("print me"), None);
     }

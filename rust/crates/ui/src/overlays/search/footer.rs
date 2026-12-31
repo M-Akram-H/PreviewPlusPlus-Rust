@@ -42,6 +42,14 @@ pub fn Footer(panel: Panel) -> impl IntoView {
     view! {
         <Show when=move || { count.get() > 0 }>{hint("↑↓", "Select")}</Show>
         {hint("↩", "Open")}
+        <button
+            type="button"
+            class="palette-hint"
+            on:click=move |_| panel.is_everywhere.update(|everywhere| *everywhere = !*everywhere)
+        >
+            <Keycaps keys=vec!["⌫".to_owned()] />
+            {move || if panel.is_everywhere.get() { "Workspace" } else { "Search Computer" }}
+        </button>
         <Show when=move || { count.get() > 0 }>{hint("Ctrl ↩", "New Tab")}</Show>
         <Show when=move || can_copy.get()>{copy()}</Show>
         <span class="palette-total">{total}</span>

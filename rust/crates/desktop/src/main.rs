@@ -9,6 +9,7 @@
 //! * `floating` is the program behind a window that stays above all others.
 //! * `handover` passes documents to the app when it is already running.
 //! * `host` offers file dialogs, and all of this to the server.
+//! * `icon_menu` puts workspaces into the right-click menu of the app's icon.
 //! * `restart` starts the app again after an update.
 //! * `wishes` understands the command line.
 //! * `window` shows the interface.
@@ -23,6 +24,7 @@ mod files;
 mod floating;
 mod handover;
 mod host;
+mod icon_menu;
 mod restart;
 mod window;
 mod wishes;

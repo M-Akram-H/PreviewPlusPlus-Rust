@@ -7,6 +7,8 @@ use leptos::{prelude::*, task::spawn_local};
 use model::{markdown::RenderRequest, pdf::PdfEmbed};
 use std::collections::{HashMap, HashSet};
 
+/// How another note begins.
+const NOTE: &str = "class=\"note-embed\"";
 /// So many are kept, also some that are gone from the text and may come back with undo.
 const MAX_KEPT: usize = 400;
 
@@ -27,7 +29,14 @@ impl Blocks {
             document.app.tree.track();
             document.app.settings_saved.track();
             if before.is_some() {
-                pause.run(move || blocks.renew());
+                pause.run(move || blocks.renew(|_| true));
+            }
+        });
+        Effect::new(move |before: Option<()>| {
+            // Other notes that are shown in this one have new words now.
+            let has_changed = document.app.changed.with(|paths| !paths.is_empty());
+            if before.is_some() && has_changed {
+                blocks.renew(|html| html.contains(NOTE));
             }
         });
         blocks
@@ -42,12 +51,14 @@ impl Blocks {
         }
     }
 
-    fn renew(self) {
-        self.asked.get_value().into_iter().for_each(|source| self.fetch(source));
+    fn renew(self, is_wanted: impl Fn(&str) -> bool) {
+        let is_wanted =
+            |source: &String| self.known.with_untracked(|known| known.get(source).is_none_or(|html| is_wanted(html)));
+        self.asked.get_value().into_iter().filter(is_wanted).for_each(|source| self.fetch(source));
     }
 
     fn fetch(self, source: String) {
-        let request = RenderRequest { path: self.document.path.get_untracked(), text: source.clone() };
+        let request = RenderRequest { path: self.document.path.get_untracked(), text: source.clone(), is_block: true };
         spawn_local(async move {
             // Without an answer the source stays, which is good enough. The note itself reports problems.
             let Ok(rendered) = self.document.project.render(&request).await else {

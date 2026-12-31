@@ -19,6 +19,7 @@ impl Command {
     pub fn is_available(self, app: App) -> bool {
         let document = app.focused_document();
         let pdf = |test: fn(Viewer) -> bool| matches!(document, Some(OpenDocument::Pdf(viewer)) if test(viewer));
+        let may_change_pages = || pdf(|viewer| viewer.document.rights().can_change_pages);
         let info = |test: fn(&PdfInfo) -> bool| {
             app.focused_pdf().is_some_and(|viewer| viewer.document.info.with(|info| info.as_ref().is_some_and(test)))
         };
@@ -52,6 +53,7 @@ impl Command {
             Self::QuickOpen => true,
             Self::ImportFiles | Self::ImportFolder => app.can_import(),
             Self::FindInWorkspace => app.workspace.get().is_some(),
+            Self::DailyNote => app.keeps_notes(),
             Self::PictureInPicture => app.focused_path().is_some_and(|path| app.can_float(&path)),
             Self::GraphView => app.current_group().is_none() && app.home().is_some(),
             Self::ExitGroup => app.current_group().is_some(),
@@ -73,16 +75,22 @@ impl Command {
             Self::Redo => match document {
                 Some(OpenDocument::Note(note)) => note.document.is_writable() && note.can_step().1,
                 Some(OpenDocument::Book(book)) => book.can_redo(),
+                Some(OpenDocument::Picture(picture)) => {
+                    picture.state.with(|state| state.as_ref().is_some_and(|state| state.can_redo))
+                }
                 _ => info(|info| info.can_redo),
             },
             Self::Save => match document {
                 Some(OpenDocument::Note(note)) => !note.is_rich() || note.document.is_writable(),
+                Some(OpenDocument::Pdf(viewer)) => viewer.document.can_be_saved(),
+                Some(OpenDocument::Picture(picture)) => picture.can_change() && picture.is_turned(),
                 _ => false,
             },
             Self::SaveAs | Self::Underline | Self::ShowFonts | Self::TextColor => can_write_rich(),
             Self::Find | Self::FindNext | Self::FindPrevious => {
                 document.is_some_and(|document| document.find().is_some())
             }
+            Self::FindAndReplace => app.focused_note().is_some_and(Editor::can_replace),
             Self::ZoomIn | Self::ZoomOut | Self::ActualSize => match document {
                 Some(OpenDocument::Note(note)) => {
                     matches!(note.document.kind, DocumentKind::Markdown | DocumentKind::Code)
@@ -105,13 +113,10 @@ impl Command {
                 matches!(document, Some(OpenDocument::Pdf(_) | OpenDocument::Book(_)))
             }
             Self::RotateLeft | Self::RotateRight => {
-                matches!(document, Some(OpenDocument::Picture(_))) || pdf(|viewer| !viewer.document.is_read_only())
+                matches!(document, Some(OpenDocument::Picture(_))) || may_change_pages()
             }
-            Self::Print => match document {
-                Some(OpenDocument::Pdf(_) | OpenDocument::Picture(_)) => true,
-                Some(OpenDocument::Note(note)) => note.document.kind == DocumentKind::Markdown,
-                _ => false,
-            },
+            Self::CropPicture => matches!(document, Some(OpenDocument::Picture(picture)) if picture.can_change()),
+            Self::Print => document.is_some(),
             Self::Ask(_) => document.is_some() && self.is_offered(app),
             Self::DisarmTool => match document {
                 Some(OpenDocument::Book(book)) => book.tool.with(Option::is_some),
@@ -123,22 +128,24 @@ impl Command {
                 matches!(document, Some(OpenDocument::Book(_))) || pdf(|viewer| viewer.selection.with(Option::is_some))
             }
             Self::RecognizeText => app.capabilities.with(|capabilities| capabilities.ocr) && pdf(|_| true),
-            Self::Arm(_) | Self::ImportSignature | Self::AddPage(_) | Self::SlideInPages | Self::MergePdf => {
-                pdf(|viewer| !viewer.document.is_read_only())
-            }
-            Self::Thumbnails => pdf(|_| true),
+            Self::Arm(_) | Self::ImportSignature => pdf(|viewer| !viewer.document.is_read_only()),
+            Self::AddPage(_) | Self::SlideInPages | Self::MergePdf => may_change_pages(),
+            Self::Thumbnails | Self::GoToPage => pdf(|_| true),
+            Self::ToggleBookmark => pdf(|viewer| !viewer.document.is_read_only()),
             Self::RotatePictureLeft | Self::RotatePictureRight => {
                 pdf(|viewer| !viewer.document.is_read_only() && viewer.selected_picture().is_some())
             }
             Self::ExportPdf | Self::ExportFlattened | Self::ConvertToMarkdown => pdf(|_| true),
             Self::ExportRedacted => pdf(|viewer| viewer.marks.with(|marks| !marks.is_empty())),
-            Self::DeletePage => pdf(|viewer| !viewer.document.is_read_only() && viewer.document.page_count() > 1),
-            Self::ToggleReadOnly | Self::ContentWidth => {
+            Self::DeletePage => may_change_pages() && pdf(|viewer| viewer.document.page_count() > 1),
+            Self::RecordAudio if app.recorder.is_running() => true,
+            Self::ToggleReadOnly | Self::ContentWidth | Self::PresentSlides | Self::RecordAudio => {
                 session(|session| session.focused().is_some_and(|pane| pane.kind == DocumentKind::Markdown))
             }
             Self::AutoFormat => {
                 can_write() || app.focused_note().is_some_and(|note| note.document.kind == DocumentKind::Json)
             }
+            Self::ToggleFold | Self::FoldAll | Self::UnfoldAll => app.focused_note().is_some_and(Editor::can_fold),
             Self::Bold | Self::Italic if is_rich(app) => can_write_rich(),
             Self::Bold
             | Self::Italic
@@ -148,6 +155,7 @@ impl Command {
             | Self::Checklist
             | Self::InsertTable
             | Self::InsertLink
+            | Self::MoveToNewNote
             | Self::FormulaLibrary
             | Self::DiagramLibrary => can_write(),
         }
@@ -185,6 +193,9 @@ impl Command {
             Self::DockTerminal(placement) => app.terminal_placement() == placement,
             Self::Space(space) => app.space() == Some(space) && app.is_island_open(Side::Left),
             Self::PictureInPicture => app.focused_path().is_some_and(|path| app.is_afloat(&path)),
+            Self::CropPicture => {
+                matches!(app.focused_document(), Some(OpenDocument::Picture(picture)) if picture.is_cropping.get())
+            }
             Self::DarkPages => pane(&|pane| pane.kind == DocumentKind::Pdf && app.has_dark_pages(&pane.view)),
             Self::ViewMode(layout) => pane(&|pane| pane.kind == DocumentKind::Pdf && pane.view.pdf_layout == layout),
             Self::ContentWidth => pane(&|pane| pane.view.content_width == ContentWidth::FullWidth),
@@ -227,7 +238,10 @@ impl App {
             }
             Some(OpenDocument::Note(note)) => note.document.is_writable() && note.can_step().0,
             Some(OpenDocument::Book(book)) => book.can_undo(),
-            _ => false,
+            Some(OpenDocument::Picture(picture)) => {
+                picture.state.with(|state| state.as_ref().is_some_and(|state| state.can_undo))
+            }
+            None => false,
         }
     }
 

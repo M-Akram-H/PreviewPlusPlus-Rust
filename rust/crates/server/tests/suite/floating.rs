@@ -70,5 +70,6 @@ async fn only_floating_pages_may_be_part_of_another() {
     let (page, floating) = (policy("/".into()).await, policy(format!("/?floating={}", Uuid::nil())).await);
     if !page.is_empty() {
         assert!(page.contains("frame-ancestors 'none'") && floating.contains("frame-ancestors 'self'"));
+        assert!(page.contains("media-src 'self'"), "sound and video in notes");
     }
 }

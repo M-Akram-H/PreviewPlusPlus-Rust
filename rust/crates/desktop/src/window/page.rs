@@ -3,6 +3,7 @@
 use super::graphics::Graphics;
 #[cfg(target_os = "linux")]
 use super::graphics::TRIAL;
+use super::microphone::allow_microphone;
 use serde::Serialize;
 use std::path::PathBuf;
 use tao::window::Window;
@@ -47,8 +48,9 @@ pub fn builder<'a>(
 /// Fills the window with the page, drawn by the graphics card or by the processor.
 pub fn put(builder: WebViewBuilder<'_>, window: &Window, address: &str, uses_card: bool) -> anyhow::Result<WebView> {
     let page = build(builder, window)?;
-    // WebKit has to know before it begins. A page that is loading already would stay black.
+    // WebKit has to know both before it begins. A page that is loading already would stay black, and deaf.
     draw_with_card(&page, uses_card);
+    allow_microphone(&page);
     page.load_url(address)?;
     Ok(page)
 }

@@ -3,10 +3,15 @@
 //! PDFs and notes share it, so that a search means the same in both
 //! (Swift: DocumentSearch.swift).
 
+mod relaxed;
+mod template;
+
+pub use relaxed::fold;
+
 use model::search::FindOptions;
-use regex::{Regex, RegexBuilder};
+use regex::{Captures, Regex, RegexBuilder};
+use relaxed::Relaxed;
 use std::ops::Range;
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// Something to look for.
 #[derive(Clone, Debug)]
@@ -41,6 +46,11 @@ impl Pattern {
         }
     }
 
+    /// Exactly these words. In a regular expression their signs mean nothing else.
+    pub fn plain(words: &str, options: FindOptions) -> String {
+        if options.regex { regex::escape(words) } else { words.to_owned() }
+    }
+
     /// Where it is, in bytes.
     pub fn ranges(&self, text: &str, limit: usize) -> Vec<Range<usize>> {
         let find = |text: &str| -> Vec<Range<usize>> {
@@ -54,28 +64,29 @@ impl Pattern {
         if !self.options.relaxed {
             return find(text);
         }
-        let skips_spaces = !self.options.regex && !self.options.whole_word;
-        let mut folded = String::with_capacity(text.len());
-        // For every byte of the folded text, the letter it came from.
-        let mut origins: Vec<(usize, usize)> = Vec::with_capacity(text.len());
-        let mut previous = 0..0;
-        for (start, char) in text.char_indices() {
-            let end = start + char.len_utf8();
-            // An accent of its own belongs to the letter before it.
-            if is_combining_mark(char) {
-                let (from, to) = (previous.start, previous.end);
-                origins[from..to].iter_mut().for_each(|origin| origin.1 = end);
-                continue;
-            }
-            if skips_spaces && char.is_whitespace() {
-                continue;
-            }
-            let from = folded.len();
-            folded.extend(char.nfd().filter(|part| !is_combining_mark(*part)));
-            origins.resize(folded.len(), (start, end));
-            previous = from..folded.len();
+        let relaxed = self.relax(text);
+        find(&relaxed.text).into_iter().map(|range| relaxed.origin(range)).collect()
+    }
+
+    /// Every match, with the text that takes its place. In a regular expression, `$1` stands for its first group.
+    pub fn replacements(&self, text: &str, template: &str) -> Vec<(Range<usize>, String)> {
+        if !self.options.regex {
+            return self.ranges(text, usize::MAX).into_iter().map(|range| (range, template.to_owned())).collect();
         }
-        find(&folded).into_iter().map(|range| origins[range.start].0..origins[range.end - 1].1).collect()
+        let relaxed = self.options.relaxed.then(|| self.relax(text));
+        let place = |range: Range<usize>| relaxed.as_ref().map_or(range.clone(), |relaxed| relaxed.origin(range));
+        let replace = |found: Captures| {
+            let whole = found.get(0).map(|whole| whole.range()).filter(|range| !range.is_empty())?;
+            // The groups are read from the text as it is written, so accents survive.
+            let group = |number| Some(&text[place(found.get(number)?.range())]);
+            Some((place(whole), template::fill(template, found.len(), group)))
+        };
+        let searched = relaxed.as_ref().map_or(text, |relaxed| &relaxed.text);
+        self.regex.captures_iter(searched).filter_map(replace).collect()
+    }
+
+    fn relax(&self, text: &str) -> Relaxed {
+        Relaxed::new(text, !self.options.regex && !self.options.whole_word)
     }
 }
 
@@ -91,11 +102,6 @@ pub fn count_words(words: &str, text: &str, part: Range<usize>) -> usize {
         from = at + step;
     }
     count
-}
-
-/// Without accents.
-fn fold(text: &str) -> String {
-    text.nfd().filter(|char| !is_combining_mark(*char)).collect()
 }
 
 #[cfg(test)]
@@ -123,6 +129,38 @@ mod tests {
         let options = FindOptions { whole_word: true, match_case: true, regex: true, relaxed: false };
         assert_eq!(found(r"sample\d+", options, "sample12 sample123a Sample2 sample9"), ["sample12", "sample9"]);
         assert!(Pattern::new("[", options).is_err());
+    }
+
+    fn replaced(query: &str, options: FindOptions, template: &str, text: &str) -> String {
+        let pattern = Pattern::new(query, options).unwrap().unwrap();
+        let mut text = text.to_owned();
+        for (range, new) in pattern.replacements(&text.clone(), template).into_iter().rev() {
+            text.replace_range(range, &new);
+        }
+        text
+    }
+
+    /// Swift: DocumentSearchTests.testReplacementsFillInGroups, testRelaxedReplacementsKeepTheTextAsWritten
+    #[test]
+    fn matches_are_replaced() {
+        let plain = FindOptions::default();
+        assert_eq!(replaced("cat", plain, "$1 dog", "Cat, cat"), "$1 dog, $1 dog", "only an expression has groups");
+        let regex = FindOptions { regex: true, ..plain };
+        assert_eq!(replaced(r"(\w+)@(\w+)", regex, "$2 at $1", "me@home you@work"), "home at me work at you");
+        assert_eq!(replaced(r"(a)|b", regex, "[$1]", "ab"), "[a][]");
+        let relaxed = FindOptions { relaxed: true, ..regex };
+        assert_eq!(replaced(r"(cafe) (creme)", relaxed, "$2, $1", "Un Café crème."), "Un crème, Café.");
+        assert_eq!(
+            replaced("cafe creme", FindOptions { regex: false, ..relaxed }, "Tee", "Un Café  crème."),
+            "Un Tee."
+        );
+    }
+
+    #[test]
+    fn words_can_be_looked_for_as_they_are() {
+        let regex = FindOptions { regex: true, ..FindOptions::default() };
+        assert_eq!(found(&Pattern::plain("a+(b)", regex), regex, "aab a+(b)"), ["a+(b)"]);
+        assert_eq!(Pattern::plain("a+(b)", FindOptions::default()), "a+(b)");
     }
 
     /// Swift: PreviewEPUBTests.testRevealRequestCountsMatchesThatOverlap

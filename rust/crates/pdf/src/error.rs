@@ -6,8 +6,16 @@ pub enum PdfError {
     Unreadable,
     #[error("This PDF is protected with a password.")]
     Locked,
-    #[error("This PDF is encrypted. Saving it would remove its encryption.")]
-    Encrypted,
+    #[error("Incorrect password. Try again.")]
+    WrongPassword,
+    #[error("This PDF is read-only or locked.")]
+    ReadOnly,
+    #[error("This PDF doesn’t allow changes to its pages.")]
+    FixedPages,
+    #[error("A password-protected PDF can’t be redacted.")]
+    Protected,
+    #[error("That field is no longer in the form.")]
+    NoSuchField,
     #[error("The PDF has no page {}.", .0 + 1)]
     NoSuchPage(usize),
     #[error("A PDF needs at least one page.")]

@@ -1,9 +1,8 @@
 //! The words of every page of a PDF, chapter of a book, or of a picture.
 
 use super::{Documents, recognizing::text_of};
-use crate::projects::Project;
 use epub::EpubFile;
-use library::{read_bytes, version_of};
+use library::{Folder, read_bytes, version_of};
 use model::document::{DocumentKind, FileVersion};
 use pdf::PdfFile;
 use std::{
@@ -43,9 +42,9 @@ impl KnownText {
 }
 
 impl Documents {
-    pub fn sections(&self, project: &Project, path: &str, kind: DocumentKind) -> Arc<KnownText> {
-        let Ok(real) = project.folder.existing(path) else { return Arc::default() };
-        let known = self.texts.get(&real, || read(project, path, &real, kind).unwrap_or_default()).unwrap_or_default();
+    pub fn sections(&self, folder: &Folder, path: &str, kind: DocumentKind) -> Arc<KnownText> {
+        let Ok(real) = folder.existing(path) else { return Arc::default() };
+        let known = self.texts.get(&real, || read(folder, path, &real, kind).unwrap_or_default()).unwrap_or_default();
         // Scans may have been recognised since the file was read.
         for (page, text) in known.sections.iter().enumerate().filter(|(_, text)| text.get().is_none()) {
             if let Some(lines) = self.recognized.load(&known.version, page) {
@@ -56,12 +55,12 @@ impl Documents {
     }
 
     /// The same without telling scans from empty pages.
-    pub(super) fn texts(&self, project: &Project, path: &str, kind: DocumentKind) -> Vec<String> {
-        self.sections(project, path, kind).sections().map(|text| text.unwrap_or_default().to_owned()).collect()
+    pub(super) fn texts(&self, folder: &Folder, path: &str, kind: DocumentKind) -> Vec<String> {
+        self.sections(folder, path, kind).sections().map(|text| text.unwrap_or_default().to_owned()).collect()
     }
 }
 
-fn read(project: &Project, path: &str, real: &Path, kind: DocumentKind) -> Option<KnownText> {
+fn read(folder: &Folder, path: &str, real: &Path, kind: DocumentKind) -> Option<KnownText> {
     if kind == DocumentKind::Epub {
         let mut book = EpubFile::open(real).ok()?;
         let texts = (0..book.book.chapters.len()).map(|chapter| book.chapter_text(chapter).unwrap_or_default().into());
@@ -69,7 +68,7 @@ fn read(project: &Project, path: &str, real: &Path, kind: DocumentKind) -> Optio
         let names = book.book.chapters.into_iter().map(|chapter| chapter.name).collect();
         return Some(KnownText { sections, names, can_copy: true, ..KnownText::default() });
     }
-    let bytes = read_bytes(&project.folder, path).ok()?;
+    let bytes = read_bytes(folder, path).ok()?;
     let version = version_of(&bytes);
     if kind == DocumentKind::Image {
         return Some(KnownText { sections: vec![OnceLock::new()], can_copy: true, version, ..KnownText::default() });
@@ -80,5 +79,5 @@ fn read(project: &Project, path: &str, real: &Path, kind: DocumentKind) -> Optio
         if text.trim().is_empty() { OnceLock::new() } else { text.into() }
     };
     let sections = (0..file.page_count()).map(page).collect();
-    Some(KnownText { sections, can_copy: file.allows_copying(), version, ..KnownText::default() })
+    Some(KnownText { sections, can_copy: file.rights().can_copy, version, ..KnownText::default() })
 }

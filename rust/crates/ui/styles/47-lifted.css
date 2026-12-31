@@ -93,22 +93,22 @@
 }
 
 .lifted-edge:is(.n, .s) {
-  right: 10px;
-  left: 10px;
-  height: 5px;
+  right: 16px;
+  left: 16px;
+  height: 6px;
   cursor: ns-resize;
 }
 
 .lifted-edge:is(.e, .w) {
-  top: 10px;
-  bottom: 10px;
-  width: 5px;
+  top: 16px;
+  bottom: 16px;
+  width: 6px;
   cursor: ew-resize;
 }
 
 .lifted-edge:is(.ne, .se, .sw, .nw) {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 .lifted-edge:is(.n, .ne, .nw) {

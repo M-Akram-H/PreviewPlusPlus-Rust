@@ -3,7 +3,7 @@
 //! The window does not wait for the server: it shows what it has asked for, and leaves out what the
 //! picture of the page still shows but is no longer true.
 
-use model::pdf::{Annotation, AnnotationShape, PdfEdit};
+use model::pdf::{Annotation, AnnotationShape, FieldValue, PdfEdit};
 
 /// The latest change to one annotation.
 #[derive(Clone, PartialEq)]
@@ -23,7 +23,8 @@ pub fn changes_of(edit: &PdfEdit, job: u64) -> Vec<Change> {
     let all = edit.parts().iter().flat_map(|part| match part {
         PdfEdit::AddAnnotation { id, page, color, shape } | PdfEdit::UpdateAnnotation { id, page, color, shape } => {
             let (bounds, shape) = (shape.bounds(), without_picture(shape));
-            vec![change(id, Some(Annotation { id: id.clone(), page: *page, bounds, color: *color, shape }))]
+            let (id_now, page, color) = (id.clone(), *page, *color);
+            vec![change(id, Some(Annotation { id: id_now, page, bounds, color, shape, is_foreign: false }))]
         }
         PdfEdit::RemoveAnnotations { ids } => ids.iter().map(|id| change(id, None)).collect(),
         _ => Vec::new(),
@@ -60,10 +61,13 @@ pub fn apply(known: &[Annotation], changes: &[Change]) -> Vec<Annotation> {
     all
 }
 
-/// Whether `later` can take the place of `earlier`, because both only change the same annotation.
+/// Whether `later` can take the place of `earlier`, because both only change the same annotation or field.
 pub fn is_repeated(earlier: &PdfEdit, later: &PdfEdit) -> bool {
     match (earlier, later) {
         (PdfEdit::UpdateAnnotation { id, .. }, PdfEdit::UpdateAnnotation { id: other, .. }) => id == other,
+        (PdfEdit::FillField { id, value: FieldValue::Text(_) }, PdfEdit::FillField { id: other, value }) => {
+            id == other && matches!(value, FieldValue::Text(_))
+        }
         _ => false,
     }
 }
@@ -83,8 +87,8 @@ mod tests {
 
     #[test]
     fn the_latest_change_counts_until_the_file_has_it() {
-        let known =
-            Annotation { id: "a".into(), page: 0, bounds: note(1.0).bounds(), color: InkColor::Blue, shape: note(1.0) };
+        let (bounds, shape) = (note(1.0).bounds(), note(1.0));
+        let known = Annotation { id: "a".into(), page: 0, bounds, color: InkColor::Blue, shape, is_foreign: false };
         let mut changes = Vec::new();
         merge(&mut changes, changes_of(&moved("a", 5.0), 1));
         merge(&mut changes, changes_of(&moved("a", 9.0), 2));

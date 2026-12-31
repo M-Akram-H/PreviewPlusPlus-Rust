@@ -16,6 +16,9 @@ pub struct Annotation {
     pub bounds: Rect,
     pub color: InkColor,
     pub shape: AnnotationShape,
+    /// A text box that another program drew, in a way of its own.
+    #[serde(default)]
+    pub is_foreign: bool,
 }
 
 /// What an annotation is and everything needed to draw it again.
@@ -137,6 +140,22 @@ impl AnnotationShape {
             Self::Markup { .. } | Self::Other { .. } => {}
         }
         moved
+    }
+
+    /// Whether this is the same text box as another one, only in another place.
+    pub fn is_moved_box(&self, other: &Self) -> bool {
+        let (
+            Self::TextBox { rect, text, style },
+            Self::TextBox { rect: other_rect, text: other_text, style: other_style },
+        ) = (self, other)
+        else {
+            return false;
+        };
+        let is_near = |a: f64, b: f64| (a - b).abs() < 0.01;
+        is_near(rect.width, other_rect.width)
+            && is_near(rect.height, other_rect.height)
+            && text == other_text
+            && style.is_same(other_style)
     }
 
     /// The area it covers on the page.

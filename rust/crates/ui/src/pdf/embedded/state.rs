@@ -153,10 +153,10 @@ impl Embedded {
                     }
                 }
                 Err(error) => {
-                    let problem = if error.code == ErrorCode::NotFound {
-                        format!("PDF not found: {path}")
-                    } else {
-                        error.message
+                    let problem = match error.code {
+                        ErrorCode::NotFound => format!("PDF not found: {path}"),
+                        ErrorCode::Locked => "Locked PDF".to_owned(),
+                        _ => error.message,
                     };
                     self.info.try_set(None);
                     self.problem.try_set(Some(problem));

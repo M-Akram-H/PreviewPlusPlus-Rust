@@ -25,6 +25,8 @@ use uuid::Uuid;
 
 /// More matches than anyone goes through.
 const MAX_MATCHES: usize = 5_000;
+/// Notes with more bytes than this are not shown in other notes.
+const MAX_SHOWN_NOTE: u64 = 2_000_000;
 
 pub async fn read(State(app): Shared, Path(id): Path<Uuid>, Query(at): Query<At>) -> Result<Json<TextFile>> {
     in_project(app, id, move |_, project| Ok(Json(library::read_text(&project.folder, &at.path)?))).await
@@ -73,35 +75,68 @@ pub async fn render(
     Json(note): Json<RenderRequest>,
 ) -> Result<Json<RenderedNote>> {
     in_project(app, id, move |app, project| {
-        let settings = app.store.settings()?.notes;
-        let style = RenderStyle {
-            remote_images: settings.remote_images,
-            strict_breaks: settings.strict_breaks,
-            html: settings.render_html,
-            is_alone: false,
-            marks_blocks: true,
-        };
+        let style = RenderStyle { is_block: note.is_block, ..style(app)? };
         project.with_index(|index| {
-            let resolver = NoteResolver { project, index, note: &note.path };
+            let resolver = NoteResolver { project, index, note: &note };
             Json(markdown::render(&note.text, &note.path, &resolver, style))
         })
     })
     .await
 }
 
+/// The HTML of every slide of a note.
+pub async fn slides(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Json(note): Json<RenderRequest>,
+) -> Result<Json<Vec<String>>> {
+    in_project(app, id, move |app, project| {
+        let style = style(app)?;
+        project.with_index(|index| {
+            let resolver = NoteResolver { project, index, note: &note };
+            let html = |slide: &String| markdown::render(slide, &note.path, &resolver, style).html;
+            Json(markdown::slides(&note.text).iter().map(html).collect())
+        })
+    })
+    .await
+}
+
+/// As the user wants notes to look.
+fn style(app: &crate::App) -> Result<RenderStyle> {
+    let settings = app.store.settings()?.notes;
+    Ok(RenderStyle {
+        remote_images: settings.remote_images,
+        strict_breaks: settings.strict_breaks,
+        html: settings.render_html,
+        is_alone: false,
+        marks_blocks: true,
+        is_block: false,
+    })
+}
+
 struct NoteResolver<'a> {
     project: &'a Project,
     index: &'a Index,
-    note: &'a str,
+    note: &'a RenderRequest,
 }
 
 impl Resolver for NoteResolver<'_> {
-    fn resolve(&self, target: &str, wiki: bool) -> Option<String> {
-        self.project.find(self.index, target, wiki, self.note)
+    fn resolve(&self, target: &str, wiki: bool, from: &str) -> Option<String> {
+        self.project.find(self.index, target, wiki, from)
     }
 
-    fn problem(&self, target: &str, wiki: bool) -> Option<String> {
-        self.project.problem(target, wiki, self.note)
+    fn problem(&self, target: &str, wiki: bool, from: &str) -> Option<String> {
+        self.project.problem(target, wiki, from)
+    }
+
+    fn note(&self, path: &str) -> Option<String> {
+        if path == self.note.path && !self.note.is_block {
+            // The editor may be ahead of the file.
+            return Some(self.note.text.clone());
+        }
+        let real = self.project.folder.existing(path).ok()?;
+        let is_small = std::fs::metadata(real).is_ok_and(|file| file.len() <= MAX_SHOWN_NOTE);
+        if is_small { library::read_text(&self.project.folder, path).ok().map(|file| file.text) } else { None }
     }
 
     fn file_url(&self, path: &str) -> String {

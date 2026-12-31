@@ -11,6 +11,8 @@ pub enum MarkKind {
     Underline,
     Strikethrough,
     Note,
+    /// The start of a paragraph to come back to. Nothing is drawn on the page.
+    Bookmark,
 }
 
 impl MarkKind {
@@ -20,6 +22,7 @@ impl MarkKind {
             Self::Underline => "Underline",
             Self::Strikethrough => "Strikethrough",
             Self::Note => "Note",
+            Self::Bookmark => "Bookmark",
         }
     }
 

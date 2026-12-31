@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RenderRequest {
+    /// Whether `text` is only a part of the note, as the editor shows it among the words.
+    #[serde(default)]
+    pub is_block: bool,
     /// The note being rendered, so relative links and pictures resolve.
     pub path: String,
     pub text: String,

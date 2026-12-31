@@ -94,6 +94,8 @@ pub struct Viewer {
     /// Whether a redacted copy is being written.
     pub is_redacting: RwSignal<bool>,
 
+    /// Whether the number of the page is a field to type another one in.
+    pub is_choosing_page: RwSignal<bool>,
     pub find: Find,
     /// Where the words are that were searched for.
     pub matches: RwSignal<Vec<PageMatch>>,
@@ -161,6 +163,7 @@ impl Viewer {
             marks: RwSignal::new(marks),
             mark_draft: RwSignal::new(None),
             is_redacting: RwSignal::new(false),
+            is_choosing_page: RwSignal::new(false),
             find: Find::new(app),
             matches: RwSignal::new(Vec::new()),
             goal: StoredValue::new(None),
@@ -186,7 +189,7 @@ impl Viewer {
                 let reason = format!("There are marked areas in “{name}” that have not been removed yet.");
                 return Some((Stake::Decision, reason));
             }
-            let is_writing = self.editing.with(Option::is_some);
+            let is_writing = self.editing.with(Option::is_some) || self.document.is_typing();
             is_writing.then(|| (Stake::Words, format!("You are still writing in “{name}”.")))
         });
     }

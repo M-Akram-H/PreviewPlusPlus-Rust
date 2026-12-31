@@ -44,13 +44,18 @@ pub fn Row(panel: Panel, index: usize) -> impl IntoView {
 }
 
 /// The path, which begins with the name of the Pod if the file is in one. If the name was found, the match stands out
-/// in it.
+/// in it. When there is little room, the folder is cut and not the name.
 fn title(app: App, hit: &SearchHit) -> AnyView {
-    let path = untrack(|| app.current_workspace()).map_or_else(|| hit.path.clone(), |place| place.shown(&hit.path));
-    match path.strip_suffix(&hit.snippet).filter(|_| hit.is_name) {
-        Some(folder) => view! { {folder.to_owned()} {highlighted(&hit.snippet, &hit.highlight)} }.into_any(),
-        None => path.into_any(),
-    }
+    // What was found on the computer may be part of the workspace.
+    let path = untrack(|| app.current_workspace())
+        .map_or_else(|| hit.path.clone(), |place| place.shown(&place.local(&hit.path)));
+    let (folder, name) = path.split_at(path.rfind('/').map_or(0, |slash| slash + 1));
+    let name = if hit.is_name && name == hit.snippet {
+        highlighted(name, &hit.highlight).into_any()
+    } else {
+        name.to_owned().into_any()
+    };
+    view! { <span class="match-folder">{folder.to_owned()}</span> <span>{name}</span> }.into_any()
 }
 
 fn place(hit: &SearchHit) -> String {

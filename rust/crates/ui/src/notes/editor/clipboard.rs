@@ -4,11 +4,11 @@
 
 use super::Editor;
 use crate::{
-    browser::files_of,
-    notes::{code::with_break, editing::Change, rich},
+    browser::{carried_path, files_of},
+    notes::{attachments::attached, code::with_break, editing::Change, rich},
 };
-use leptos::{ev, prelude::*};
-use model::{document::DocumentKind, pod::Pod};
+use leptos::{ev, prelude::*, task::spawn_local};
+use model::{document::DocumentKind, embed::Embed, pod::Pod};
 use rtf::Runs;
 use std::ops::Range;
 
@@ -51,7 +51,7 @@ impl Editor {
             let pod = self.pod();
             let into = |note: &String| self.settings(|settings| settings.pasted_into(note, pod.as_ref()));
             let folder = self.document.path.with_untracked(into);
-            return self.insert_files(files, folder);
+            return self.document.app.upload(folder, files, move |paths| self.link_files(paths));
         }
         let text = data.get_data("text/plain").unwrap_or_default().replace("\r\n", "\n").replace('\r', "\n");
         if self.is_rich() && self.paste_rich(&data, &text) {
@@ -116,7 +116,12 @@ impl Editor {
             let pod = self.pod();
             let into = |note: &String| self.settings(|settings| settings.attachments_of(note, pod.as_ref()));
             let folder = self.document.path.with_untracked(into);
-            return self.insert_files(files, folder);
+            return self.document.app.bring_to_note(folder, files, move |paths| self.link_files(paths));
+        }
+        if let Some(path) = carried_path(event).filter(|_| self.document.kind == DocumentKind::Markdown) {
+            event.stop_propagation();
+            self.select(at..at);
+            return self.link_files(vec![path]);
         }
         let text = data.get_data("text/plain").unwrap_or_default();
         if text.is_empty() {
@@ -143,20 +148,25 @@ impl Editor {
         self.completion.close();
     }
 
-    /// Puts files into the workspace and shows them in the note.
     /// The Pod that the note is in. Its links cannot leave it.
     fn pod(self) -> Option<Pod> {
         self.document.path.with_untracked(|path| self.document.app.pod_with(path))
     }
 
-    fn insert_files(self, files: Vec<web_sys::File>, folder: String) {
-        let (note, pod) = (self.document.path.get_untracked(), self.pod());
-        self.document.app.upload(folder, files, move |paths| {
-            let link = |path: &String| self.settings(|settings| settings.attachment_link(&note, path, pod.as_ref()));
-            let links = paths.iter().map(link).collect::<Vec<_>>().join("\n");
-            if !links.is_empty() {
-                self.edit(|_, selection| Change::insert(selection, &links));
-                self.completion.close();
+    /// Shows files of the workspace in the note, or links to them if it has no way to show them.
+    pub fn link_files(self, paths: Vec<String>) {
+        if paths.is_empty() {
+            return;
+        }
+        let (document, note) = (self.document, self.document.path.get_untracked());
+        spawn_local(async move {
+            match document.project.links_to(&paths, &note).await {
+                Ok(links) => {
+                    let is_block = paths.iter().any(|path| Embed::needs_a_line(path));
+                    self.edit(|text, selection| attached(text, selection, &links.join("\n"), is_block));
+                    self.completion.close();
+                }
+                Err(error) => document.app.report(error),
             }
         });
     }

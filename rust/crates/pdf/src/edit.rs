@@ -3,6 +3,8 @@
 use crate::{
     PdfError, PdfFile, Result,
     annotations::{self, Entry},
+    forms,
+    navigation::bookmarks,
     pages::{self, PageTree, study},
     space::PageSpace,
 };
@@ -10,18 +12,33 @@ use lopdf::Document;
 use model::pdf::{PageSize, PdfEdit};
 
 /// Returns the edited file's bytes. `source` is the other PDF for [`PdfEdit::ImportPages`].
-pub fn apply(file: &PdfFile, edit: &PdfEdit, source: Option<&[u8]>) -> Result<Vec<u8>> {
-    if file.is_encrypted() {
-        return Err(PdfError::Encrypted);
+pub fn apply(file: &PdfFile, edit: &PdfEdit, source: Option<&PdfFile>) -> Result<Vec<u8>> {
+    let rights = file.rights();
+    let is_allowed = if matches!(edit, PdfEdit::FillField { .. }) { rights.can_fill } else { rights.can_annotate };
+    if !is_allowed {
+        return Err(PdfError::ReadOnly);
+    }
+    if !edit.keeps_pages() && !rights.can_change_pages {
+        return Err(PdfError::FixedPages);
     }
     let mut document = file.document()?;
-    if edit.keeps_pages() {
+    if let PdfEdit::Bookmark { page, is_on } = *edit {
+        bookmark(file, &mut document, page, is_on)?;
+    } else if let PdfEdit::FillField { id, value } = edit {
+        forms::fill(&mut document, &file.spaces(), id, value)?;
+    } else if edit.keeps_pages() {
         let spaces = file.spaces();
         edit.parts().iter().try_for_each(|part| annotate(&mut document, &spaces, part))?;
     } else {
         rearrange(file, &mut document, edit, source)?;
     }
     save(document)
+}
+
+fn bookmark(file: &PdfFile, document: &mut Document, page: usize, is_on: bool) -> Result<()> {
+    let lines: Vec<String> = file.text(page)?.iter().map(|line| line.text()).collect();
+    let title = is_on.then(|| bookmarks::title(lines.iter().map(String::as_str), page));
+    bookmarks::set(document, page, title.as_deref(), &file.spaces()[page])
 }
 
 fn annotate(document: &mut Document, spaces: &[PageSpace], edit: &PdfEdit) -> Result<()> {
@@ -63,7 +80,7 @@ pub fn extract(file: &PdfFile, pages: &[usize]) -> Result<Vec<u8>> {
     apply(file, &PdfEdit::DeletePages { pages: others }, None)
 }
 
-fn rearrange(file: &PdfFile, document: &mut Document, edit: &PdfEdit, source: Option<&[u8]>) -> Result<()> {
+fn rearrange(file: &PdfFile, document: &mut Document, edit: &PdfEdit, source: Option<&PdfFile>) -> Result<()> {
     let mut tree = PageTree::read(document)?;
     match edit {
         PdfEdit::RotatePages { pages, degrees } => pages::rotate(document, &tree, pages, *degrees)?,
@@ -83,7 +100,9 @@ fn rearrange(file: &PdfFile, document: &mut Document, edit: &PdfEdit, source: Op
         PdfEdit::AddAnnotation { .. }
         | PdfEdit::UpdateAnnotation { .. }
         | PdfEdit::RemoveAnnotations { .. }
-        | PdfEdit::Several { .. } => {}
+        | PdfEdit::Several { .. }
+        | PdfEdit::Bookmark { .. }
+        | PdfEdit::FillField { .. } => {}
     }
     tree.write(document)
 }
@@ -94,7 +113,12 @@ fn neighbour_size(file: &PdfFile, at: usize) -> PageSize {
 }
 
 pub(crate) fn save(mut document: Document) -> Result<Vec<u8>> {
+    // A protected file still asks for the same passwords afterwards.
+    let protection = document.encryption_state.take();
     document.prune_objects();
+    if let Some(protection) = protection {
+        document.encrypt(&protection)?;
+    }
     let mut bytes = Vec::new();
     document.save_modern(&mut bytes)?;
     Ok(bytes)

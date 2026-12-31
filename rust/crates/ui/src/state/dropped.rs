@@ -44,6 +44,26 @@ impl App {
         });
     }
 
+    /// Files dropped into a note. Those of the workspace stay where they are, and all others are copied into `folder`.
+    /// `done` gets the paths of all.
+    pub fn bring_to_note(self, folder: String, files: Vec<File>, done: impl FnOnce(Vec<String>) + 'static) {
+        self.with_places(files, move |places, files| {
+            let place = untrack(|| self.current_workspace());
+            let (Some(paths), Some(place)) = (places, place) else { return self.upload(folder, files, done) };
+            let (mut here, mut elsewhere) = (Vec::new(), Vec::new());
+            for (path, file) in paths.into_iter().zip(files) {
+                if place.contains(&place.local(&path)) { here.push(place.local(&path)) } else { elsewhere.push(file) }
+            }
+            if elsewhere.is_empty() {
+                return done(here);
+            }
+            self.upload(folder, elsewhere, move |copied| {
+                here.extend(copied);
+                done(here);
+            });
+        });
+    }
+
     /// Files dropped on a folder in the list. They are copied, and never moved out of other
     /// places than this workspace.
     pub fn receive(self, folder: String, files: Vec<File>) {
@@ -118,7 +138,7 @@ impl App {
         }
         self.show_dropped(here, pane);
         if !listed.is_empty() {
-            spawn_local(async move { self.list_and_open(&place, listed).await });
+            spawn_local(async move { self.list_and_open(&place, listed, None).await });
         }
         if !copied.is_empty() {
             self.copy_and_open(copied, pane);

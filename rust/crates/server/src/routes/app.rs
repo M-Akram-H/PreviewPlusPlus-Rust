@@ -76,10 +76,13 @@ pub async fn events(
     let update = app.config.updater.state().map(|update| ServerEvent::UpdateChanged { update: Some(update) });
     let floating = app.floating.all();
     let floating = (!floating.is_empty()).then_some(ServerEvent::FloatingChanged { all: floating });
+    let recording =
+        app.recordings.state().map(|recording| ServerEvent::RecordingChanged { recording: Some(recording) });
     // A window that fell behind misses events, and catches up with the next one.
     let events = BroadcastStream::new(events).filter_map(async |event| event.ok());
-    let messages =
-        futures_util::stream::iter(waiting.into_iter().chain(update).chain(floating)).chain(events).map(move |event| {
+    let messages = futures_util::stream::iter(recording.into_iter().chain(waiting).chain(update).chain(floating))
+        .chain(events)
+        .map(move |event| {
             // Belongs to the stream, so both end together.
             let _ = &connection;
             Ok(Event::default().json_data(event).unwrap_or_default())

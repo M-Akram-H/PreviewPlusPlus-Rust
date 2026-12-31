@@ -111,6 +111,20 @@
   line-height: inherit;
 }
 
+/* Text files. The printer cuts them into pages. */
+.print-text,
+.print-rich {
+  margin: 0;
+  background: #ffffff;
+  color: #000000;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.print-text {
+  font: 10pt/1.35 var(--mono);
+}
+
 .print-title h1 {
   margin: 0 0 0.7em !important;
   font-size: 1.6em;
@@ -233,6 +247,7 @@
   .writing,
   .problem-bar,
   .notices,
+  .recording-bar,
   .update-strip,
   .hidden:not(.reading) {
     display: none !important;
@@ -251,6 +266,11 @@
 
   .print-sheet:last-child {
     break-after: auto;
+  }
+
+  .print-sheet.flowing {
+    overflow: visible;
+    break-inside: auto;
   }
 
   .print-sheet > img {

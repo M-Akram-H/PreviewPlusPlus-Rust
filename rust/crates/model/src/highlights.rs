@@ -29,6 +29,7 @@ pub struct Highlight {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HighlightKind {
+    Bookmark,
     Highlight,
     Underline,
     Strikethrough,
@@ -53,6 +54,7 @@ impl HighlightKind {
 
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Bookmark => "Bookmark",
             Self::Highlight => "Highlight",
             Self::Underline => "Underline",
             Self::Strikethrough => "Strikethrough",
@@ -65,6 +67,7 @@ impl HighlightKind {
     /// Whether the settings let the left island list it.
     pub const fn is_listed(self, listed: Listed) -> bool {
         match self {
+            Self::Bookmark => listed.bookmarks,
             Self::Highlight | Self::Underline | Self::Strikethrough => listed.highlights,
             Self::StickyNote | Self::Note => listed.notes,
             Self::TextBox => listed.text_boxes,
@@ -79,6 +82,7 @@ impl From<MarkKind> for HighlightKind {
             MarkKind::Underline => Self::Underline,
             MarkKind::Strikethrough => Self::Strikethrough,
             MarkKind::Note => Self::Note,
+            MarkKind::Bookmark => Self::Bookmark,
         }
     }
 }

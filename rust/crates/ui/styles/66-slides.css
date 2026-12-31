@@ -1,0 +1,83 @@
+/* A note as slides, over the whole screen.
+   Swift: renderSlides in MarkdownSlides.swift */
+
+.slides {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  background: var(--sheet);
+  color: var(--ink-full);
+}
+
+.slides > .note-page {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  padding: 0;
+  outline: none;
+  user-select: text;
+}
+
+/* All slides lie on top of each other. The hidden ones keep their size, so formulas and diagrams can be drawn. */
+.slide {
+  --text-size: calc(min(2.5vw, 4.2vh) * var(--fit, 1));
+
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: safe center;
+  overflow: hidden auto;
+  padding: 6vh 9vw;
+  font-size: var(--text-size);
+}
+
+.slide:not(.shown) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.slide > div {
+  width: 100%;
+  min-width: 0;
+}
+
+.slide > div > :last-child {
+  margin-bottom: 0;
+}
+
+.slide h1 {
+  font-size: 2.1em;
+}
+
+.slide img {
+  width: auto;
+  max-height: 66vh;
+  object-fit: contain;
+  cursor: default;
+}
+
+.slide .diagram svg {
+  max-height: 60vh;
+}
+
+.slide .embedded-pdf {
+  height: 72vh !important;
+}
+
+/* Nothing can be changed on a slide. */
+.slide :is(.embedded-grip, .fold) {
+  display: none;
+}
+
+.slide-place {
+  position: absolute;
+  right: 24px;
+  bottom: 18px;
+  color: var(--muted);
+  font: 500 13px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 image.workspace = true
+model.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(not(windows))'.dependencies]

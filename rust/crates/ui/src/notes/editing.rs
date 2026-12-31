@@ -41,9 +41,10 @@ pub fn continue_list(text: &str, cursor: usize) -> Option<Change> {
 fn list_marker(line: &str) -> Option<(usize, String)> {
     for bullet in ["- ", "* ", "+ "] {
         let Some(rest) = line.strip_prefix(bullet) else { continue };
-        let is_task = ["[ ] ", "[x] ", "[X] "].iter().any(|checkbox| rest.starts_with(checkbox));
-        let next = if is_task { format!("{bullet}[ ] ") } else { bullet.to_owned() };
-        return Some((next.len(), next));
+        // Many type `- []` for an empty box.
+        let checkbox = ["[ ] ", "[x] ", "[X] ", "[] "].into_iter().find(|checkbox| rest.starts_with(checkbox));
+        let next = if checkbox.is_some() { format!("{bullet}[ ] ") } else { bullet.to_owned() };
+        return Some((bullet.len() + checkbox.map_or(0, str::len), next));
     }
     if line.starts_with("> ") {
         return Some((2, "> ".to_owned()));
@@ -157,6 +158,11 @@ pub fn toggle_prefix(text: &str, cursor: usize, prefix: &str) -> Change {
 pub fn toggle_task(text: &str, line: usize) -> Option<Change> {
     let start = start_of_line(text, line);
     let content = &text[start..line_end(text, start)];
+    let item = content.trim_start_matches([' ', '\t', '>']);
+    if ["- [] ", "* [] ", "+ [] "].iter().any(|empty| item.starts_with(empty)) {
+        let mark = start + content.len() - item.len() + 3;
+        return Some(Change::insert(mark..mark, "x"));
+    }
     let position = ["[ ]", "[x]", "[X]"].iter().filter_map(|checkbox| content.find(checkbox)).min()?;
     let mark = start + position + 1;
     let text = if text[mark..].starts_with(' ') { "x" } else { " " };
@@ -174,6 +180,8 @@ mod tests {
         assert_eq!(after("* [ ] a").as_deref(), Some("* [ ] a\n* [ ] "));
         assert_eq!(after("9. a").as_deref(), Some("9. a\n10. "));
         assert_eq!(after("- [x] a").as_deref(), Some("- [x] a\n- [ ] "));
+        assert_eq!(after("- [] a").as_deref(), Some("- [] a\n- [ ] "));
+        assert_eq!(after("- [] ").as_deref(), Some(""));
         assert_eq!(after("- a\n- ").as_deref(), Some("- a\n"), "an empty item ends the list");
         assert_eq!(after("plain"), None);
     }
@@ -231,6 +239,8 @@ mod tests {
 
     #[test]
     fn tasks_are_ticked_in_the_right_line() {
+        let empty = toggle_task("a [ ]\n  - [] [x]", 1).unwrap();
+        assert_eq!(empty.apply("a [ ]\n  - [] [x]"), "a [ ]\n  - [x] [x]");
         let text = "- [ ] a\n- [x] ü";
         assert_eq!(toggle_task(text, 0).unwrap().apply(text), "- [x] a\n- [x] ü");
         assert_eq!(toggle_task(text, 1).unwrap().apply(text), "- [ ] a\n- [ ] ü");

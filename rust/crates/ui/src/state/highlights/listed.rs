@@ -1,10 +1,10 @@
 //! The list itself, and what a search leaves of it.
 
 use model::{
-    highlights::{Highlight, HighlightedFile},
+    highlights::{Highlight, HighlightKind, HighlightedFile},
     settings::Listed,
 };
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 /// A file, ready to be searched.
 #[derive(Debug, PartialEq)]
@@ -38,6 +38,14 @@ impl Shown {
     pub fn entries(&self) -> impl Iterator<Item = &Highlight> {
         self.numbers.iter().filter_map(|number| self.file.file.highlights.get(*number))
     }
+
+    /// What is meant by copying: these ones, or else all but the bookmarks.
+    pub fn meant<'a>(&'a self, ids: Option<&'a HashSet<String>>) -> impl Iterator<Item = &'a Highlight> {
+        self.entries().filter(move |entry| match ids {
+            Some(ids) => ids.contains(&entry.id),
+            None => entry.kind != HighlightKind::Bookmark,
+        })
+    }
 }
 
 /// The entries with these words, or every entry of a file with such a name. The words come without accents and
@@ -58,7 +66,7 @@ pub fn matching(files: &[Arc<ListedFile>], words: &str, listed: Listed) -> Vec<S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use model::{document::DocumentKind, highlights::HighlightKind, pdf::InkColor, search::Place};
+    use model::{document::DocumentKind, pdf::InkColor, search::Place};
 
     fn file(path: &str, entries: &[(HighlightKind, &str)]) -> Arc<ListedFile> {
         let highlight = |(kind, excerpt): &(HighlightKind, &str)| Highlight {
@@ -97,5 +105,15 @@ mod tests {
         assert_eq!(found("", text_boxes), ["Résumé of counts"]);
         assert!(found("nothing like this", all).is_empty());
         assert_eq!(matching(&files, "", all).len(), 2);
+    }
+
+    #[test]
+    fn bookmarks_are_copied_only_if_they_were_chosen() {
+        let file = file("Owls.pdf", &[(HighlightKind::Bookmark, "Page one"), (HighlightKind::StickyNote, "Hunts")]);
+        let shown = matching(&[file], "", Listed::default());
+        let meant =
+            |ids: Option<&HashSet<String>>| shown[0].meant(ids).map(|entry| entry.excerpt.clone()).collect::<Vec<_>>();
+        assert_eq!(meant(None), ["Hunts"]);
+        assert_eq!(meant(Some(&["Owls.pdf#Page one".to_owned()].into())), ["Page one"]);
     }
 }

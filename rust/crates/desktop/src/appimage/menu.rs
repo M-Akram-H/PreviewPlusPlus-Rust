@@ -3,11 +3,14 @@
 //!
 //! A package brings all of this along. An AppImage has to put it into the user's own folders.
 
+use crate::icon_menu::{escaped, with_workspaces};
+use server::QuickPlace;
 use std::{
     fs, io,
     os::unix::fs::symlink,
     path::{Path, PathBuf},
     process::Command,
+    sync::{Mutex, PoisonError},
 };
 
 /// What the package for Fedora installs, too.
@@ -25,12 +28,15 @@ pub struct Menu {
     data: PathBuf,
     /// `~/.local/bin/ppp`, where many systems look for programs.
     command: PathBuf,
+    /// What the right-click menu of its icon offers.
+    places: Mutex<Vec<QuickPlace>>,
 }
 
 impl Menu {
     /// An AppImage that was moved since then gets its entry back.
     pub fn of(appimage: PathBuf) -> Option<Self> {
-        let menu = Self { appimage, data: dirs::data_dir()?, command: dirs::executable_dir()?.join("ppp") };
+        let (data, command) = (dirs::data_dir()?, dirs::executable_dir()?.join("ppp"));
+        let menu = Self { appimage, data, command, places: Mutex::default() };
         if menu.leads_nowhere()
             && let Err(error) = menu.add()
         {
@@ -47,7 +53,7 @@ impl Menu {
         // A `ppp` that somebody else has put there stays. Only the entry from before says whose it is.
         let is_ours = self.command_is_ours();
         write(&self.data.join(ICON_FILE), ICON)?;
-        write(&self.data.join(ENTRY_FILE), entry(&self.appimage).as_bytes())?;
+        self.write_entry()?;
         self.tell_the_system();
         if is_ours {
             fs::remove_file(&self.command)?;
@@ -57,6 +63,17 @@ impl Menu {
             symlink(&self.appimage, &self.command)?;
         }
         Ok(())
+    }
+
+    /// Puts workspaces into the right-click menu of the icon, now or as soon as there is an entry.
+    pub fn show(&self, places: &[QuickPlace]) -> io::Result<()> {
+        places.clone_into(&mut self.places.lock().unwrap_or_else(PoisonError::into_inner));
+        if self.is_there() { self.write_entry() } else { Ok(()) }
+    }
+
+    fn write_entry(&self) -> io::Result<()> {
+        let places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
+        write(&self.data.join(ENTRY_FILE), with_workspaces(&entry(&self.appimage), &places).as_bytes())
     }
 
     pub fn remove(&self) -> io::Result<()> {
@@ -122,11 +139,6 @@ fn quoted(path: &str) -> String {
     quoted + "\""
 }
 
-/// As in every line of such a file.
-fn escaped(value: &str) -> String {
-    value.replace('\\', r"\\").replace('\n', r"\n")
-}
-
 fn unescaped(value: &str) -> String {
     let mut plain = String::new();
     let mut letters = value.chars();
@@ -152,7 +164,8 @@ mod tests {
     fn menu(temp: &TempDir, name: &str) -> Menu {
         let appimage = temp.path().join(name);
         fs::copy("/bin/sh", &appimage).unwrap();
-        Menu { appimage, data: temp.path().join("share"), command: temp.path().join("bin/ppp") }
+        let (data, command) = (temp.path().join("share"), temp.path().join("bin/ppp"));
+        Menu { appimage, data, command, places: Mutex::default() }
     }
 
     #[test]
@@ -164,6 +177,9 @@ mod tests {
         menu.add().unwrap();
         assert!(menu.is_there() && menu.data.join(ICON_FILE).exists());
         assert_eq!(fs::read_link(&menu.command).unwrap(), menu.appimage);
+        menu.show(&[QuickPlace { id: uuid::Uuid::nil(), name: "Physics".into() }]).unwrap();
+        assert!(menu.is_there());
+        assert!(fs::read_to_string(menu.data.join(ENTRY_FILE)).unwrap().contains("\nName=Physics\nExec=\""));
         menu.remove().unwrap();
         assert!(!menu.is_there() && !menu.data.join(ICON_FILE).exists());
         assert!(fs::symlink_metadata(&menu.command).is_err());

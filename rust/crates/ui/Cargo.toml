@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 graph.workspace = true
+find.workspace = true
 highlight.workspace = true
 latex.workspace = true
 mermaid.workspace = true
@@ -36,7 +37,7 @@ features = [
     "CompositionEvent", "CssStyleDeclaration", "CustomEvent",
     "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DomRect", "DomRectList", "DragEvent", "Element",
     "File", "FileList", "FileReader", "FocusOptions", "FontFaceSet", "GainNode", "HtmlAnchorElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlDocument", "HtmlElement", "HtmlIFrameElement",
-    "HtmlImageElement", "HtmlInputElement", "ImageData", "InputEvent", "IntersectionObserver", "IntersectionObserverEntry",
+    "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlSelectElement", "ImageData", "InputEvent", "IntersectionObserver", "IntersectionObserverEntry",
     "IntersectionObserverInit", "KeyboardEvent", "KeyboardEventInit", "Location", "MediaQueryList", "MessageEvent", "MouseEvent", "Navigator", "Node", "NodeList", "OscillatorNode",
     "PointerEvent", "Range", "ResizeObserver", "ResizeObserverEntry", "ScrollBehavior", "ScrollIntoViewOptions", "ScrollLogicalPosition",
     "Performance", "ScrollToOptions", "Selection", "Storage", "TextMetrics", "Url", "WebGl2RenderingContext", "WebGlBuffer", "WebGlProgram",

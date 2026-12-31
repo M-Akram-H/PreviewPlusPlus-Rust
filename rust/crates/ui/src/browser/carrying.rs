@@ -1,5 +1,5 @@
-//! Tabs that are dragged from the list in one window to the list in another. The windows share nothing but what a drag
-//! carries.
+//! Tabs that are dragged from the list in one window to the list in another, and files that are dragged into notes. The
+//! windows share nothing but what a drag carries.
 
 use uuid::Uuid;
 use wasm_bindgen::JsCast;
@@ -7,6 +7,19 @@ use web_sys::{DragEvent, Element};
 
 /// Only this app knows what to do with it.
 const TAB: &str = "application/x-previewplusplus-tab";
+
+/// A file of the workspace, by its path.
+const FILE: &str = "application/x-previewplusplus-file";
+
+pub fn carry_path(event: &DragEvent, path: &str) {
+    if let Some(data) = event.data_transfer() {
+        let _ = data.set_data(FILE, path);
+    }
+}
+
+pub fn carried_path(event: &DragEvent) -> Option<String> {
+    event.data_transfer()?.get_data(FILE).ok().filter(|path| !path.is_empty())
+}
 
 pub fn carry_tab(event: &DragEvent, window: Uuid, pane: Uuid) {
     if let Some(data) = event.data_transfer() {

@@ -21,6 +21,7 @@ mod find;
 mod follower;
 mod geometry;
 mod keyboard;
+mod locked;
 mod note;
 mod page;
 mod page_pill;

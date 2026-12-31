@@ -99,6 +99,14 @@ impl App {
         self.documents.with_untracked(|all| all.values().map(|(_, document)| *document).collect())
     }
 
+    /// The note at `path`, if this window shows it.
+    pub fn note_at(self, path: &str) -> Option<Editor> {
+        self.shown_documents().into_iter().find_map(|document| match document {
+            OpenDocument::Note(note) => note.document.is_at(path).then_some(note),
+            _ => None,
+        })
+    }
+
     pub fn focused_document(self) -> Option<OpenDocument> {
         self.document(self.focused_pane()?)
     }

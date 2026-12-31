@@ -1,20 +1,23 @@
 //! A PDF as the server knows it, and the changes to it.
 
 mod changes;
+mod entries;
 mod pictures;
 mod queue;
 
 use super::geometry::selection::Texts;
 use crate::{
     api::{Project, Result},
-    browser,
+    browser::{self, Debounce},
     state::App,
 };
 use changes::Change;
+use entries::Entry;
 use leptos::{prelude::*, task::spawn_local};
 use model::{
+    app::ApiError,
     document::FileVersion,
-    pdf::{Annotation, PageLink, PdfInfo},
+    pdf::{Annotation, PageLink, PdfInfo, PdfRights},
 };
 use queue::Queue;
 use std::{
@@ -29,13 +32,17 @@ pub struct PdfDocument {
     pub path: Memo<String>,
     /// `None` while loading.
     pub info: RwSignal<Option<PdfInfo>>,
-    pub problem: RwSignal<Option<String>>,
+    pub problem: RwSignal<Option<ApiError>>,
     /// What is on the pages, with the changes that are still on their way.
     pub annotations: Memo<Vec<Annotation>>,
     /// The annotations that the file has.
     saved: RwSignal<Vec<Annotation>>,
     /// What the pictures of the pages do not show yet.
     changes: RwSignal<Vec<Change>>,
+    /// What the form does not have yet, or the pictures do not show.
+    entries: RwSignal<Vec<Entry>>,
+    /// The next moment to save what is being typed into the form.
+    typing: Debounce,
     pub texts: RwSignal<Texts>,
     pub links: RwSignal<Vec<PageLink>>,
     requested: StoredValue<HashSet<usize>>,
@@ -57,6 +64,8 @@ impl PdfDocument {
             annotations: Memo::new(move |_| saved.with(|saved| changes.with(|new| changes::apply(saved, new)))),
             saved,
             changes,
+            entries: RwSignal::new(Vec::new()),
+            typing: Debounce::saving(900),
             texts: RwSignal::new(Texts::new()),
             links: RwSignal::new(Vec::new()),
             requested: StoredValue::new(HashSet::new()),
@@ -76,7 +85,7 @@ impl PdfDocument {
 
     /// Whether something new has not reached the file yet.
     pub fn is_saving(self) -> bool {
-        self.changes.with_untracked(|changes| changes.iter().any(|change| !change.is_saved))
+        self.changes.with_untracked(|changes| changes.iter().any(|change| !change.is_saved)) || self.has_new_entries()
     }
 
     pub fn page_count(self) -> usize {
@@ -93,8 +102,18 @@ impl PdfDocument {
         self.info.with(|info| info.as_ref()?.pages.get(page).map(|page| (page.width, page.height)))
     }
 
+    /// What the author of the file allows.
+    pub fn rights(self) -> PdfRights {
+        self.info.with(|info| info.as_ref().map(|info| info.rights)).unwrap_or_default()
+    }
+
     pub fn is_read_only(self) -> bool {
-        self.info.with(|info| info.as_ref().is_some_and(|info| info.read_only))
+        !self.rights().can_annotate
+    }
+
+    pub fn can_be_saved(self) -> bool {
+        let rights = self.rights();
+        rights.can_annotate || rights.can_fill
     }
 
     /// Like `is_read_only`, for code that does not have to hear of changes.
@@ -127,9 +146,17 @@ impl PdfDocument {
                         self.read_links(&path).await;
                     }
                 }
-                Err(error) => drop(self.problem.try_set(Some(error.message))),
+                Err(error) => drop(self.problem.try_set(Some(error))),
             }
         });
+    }
+
+    /// Opens the file with its password.
+    pub async fn unlock(self, password: &str) -> Result<()> {
+        let path = self.path.get_untracked();
+        self.project.unlock_pdf(&path, password).await?;
+        self.refresh();
+        Ok(())
     }
 
     /// Fetches a page's words, once.

@@ -7,7 +7,7 @@
 //! alone. Here it always opens the closest one, so it is known which one was meant.
 
 mod moves;
-mod spelling;
+pub(crate) mod spelling;
 
 pub use moves::Moves;
 
@@ -41,13 +41,13 @@ impl<'a> Rewriter<'a> {
     /// `index` knows the files where they are now.
     pub fn new(index: &'a Index, moves: &'a Moves) -> Self {
         let mut affected: HashSet<String> = moves.names().flat_map(spellings).collect();
-        for path in index.entries.keys() {
+        for path in index.paths() {
             // When a folder moves, another one of several notes with the same name may be the closest.
             if moves.before(path) != *path && index.names.is_shared(path) {
                 affected.extend(spellings(model::file::file_name(path)));
             }
         }
-        let before = Names::of(index.entries.keys().map(|path| moves.before(path)));
+        let before = Names::of(index.paths().map(|path| moves.before(path)));
         Self { index, moves, before, affected }
     }
 

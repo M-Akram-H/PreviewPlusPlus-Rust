@@ -29,6 +29,8 @@ extern "C" {
     fn selected_text(this: &Reader) -> String;
     #[wasm_bindgen(method, catch)]
     fn opening(this: &Reader) -> Result<Option<String>, JsValue>;
+    #[wasm_bindgen(method, js_name = clickedParagraph)]
+    fn clicked_paragraph(this: &Reader) -> String;
     #[wasm_bindgen(method, js_name = takeSelection)]
     fn take_selection(this: &Reader) -> Option<String>;
 }
@@ -109,10 +111,13 @@ pub enum Message {
     Website {
         address: String,
     },
-    /// Selected words were clicked with the right button, here in the window.
+    /// The page was clicked with the right button, here in the window.
     Menu {
         x: f64,
         y: f64,
+        has_selection: bool,
+        /// The bookmark on the paragraph that was clicked.
+        bookmark: Option<Uuid>,
     },
 }
 
@@ -171,6 +176,11 @@ impl OpenPage {
 
     pub fn opening(&self) -> Option<Opening> {
         serde_json::from_str(&self.reader.opening().ok()??).ok()
+    }
+
+    /// The start of the paragraph that was clicked last with the right button.
+    pub fn clicked_paragraph(&self) -> Option<Passage> {
+        serde_json::from_str(&self.reader.clicked_paragraph()).ok()
     }
 
     /// The selected words. They are not selected any more then.

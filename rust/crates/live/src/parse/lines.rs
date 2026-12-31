@@ -75,12 +75,14 @@ fn item(line: &str) -> Option<Item> {
     let width: usize = line[..indent].chars().map(|char| if char == '\t' { 2 } else { 1 }).sum();
     let depth = width / 2;
     if rest.starts_with(['-', '+', '*']) && rest[1..].starts_with(' ') {
-        let mut signs = rest[2..].chars();
-        let task = match (signs.next(), signs.next(), signs.next()) {
-            (Some('['), Some(state @ (' ' | 'x' | 'X')), Some(']')) => Some(state != ' '),
-            _ => None,
+        let words = &rest[2..];
+        let boxes = [("[ ]", false), ("[x]", true), ("[X]", true)];
+        let (task, marker) = match boxes.iter().find(|(sign, _)| words.starts_with(sign)) {
+            Some((_, is_done)) => (Some(*is_done), 5 + usize::from(rest[5..].starts_with(' '))),
+            // A box as well, with nothing between its brackets yet.
+            None if words.starts_with("[] ") => (Some(false), 5),
+            None => (None, 2),
         };
-        let marker = if task.is_none() { 2 } else { 5 + usize::from(rest[5..].starts_with(' ')) };
         return Some(Item { depth, indent, marker, is_ordered: false, task });
     }
     let digits = rest.len() - rest.trim_start_matches(|char: char| char.is_ascii_digit()).len();
@@ -106,6 +108,8 @@ mod tests {
         let task = item("    - [x] a").expect("an item");
         assert_eq!((task.depth, task.indent, task.marker, task.task), (2, 4, 6, Some(true)));
         assert_eq!(item("- [ ]").map(|item| item.marker), Some(5));
+        assert_eq!(item("- [] a").map(|item| (item.marker, item.task)), Some((5, Some(false))));
+        assert_eq!(item("- []").and_then(|item| item.task), None);
         assert_eq!(item("\t12. a").map(|item| (item.depth, item.marker, item.is_ordered)), Some((1, 4, true)));
         assert_eq!((item("-a"), item("1.a"), item("2024 was")), (None, None, None));
     }

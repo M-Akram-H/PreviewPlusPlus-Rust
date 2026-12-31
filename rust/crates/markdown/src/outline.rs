@@ -1,17 +1,21 @@
 //! What a note contains.
 
 use crate::{
+    readable::without_hidden,
     resolver::is_external,
-    syntax::{Lines, Slugs, TAG, options},
+    syntax::{Lines, Slugs, options, tags},
 };
 use model::markdown::Heading;
 use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd, TextMergeWithOffset};
+use std::borrow::Cow;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outline {
     pub headings: Vec<Heading>,
     pub links: Vec<NoteLink>,
     pub tags: Vec<NoteTag>,
+    /// Other names for the note, from its properties.
+    pub aliases: Vec<String>,
 }
 
 /// A link or embedded file inside the workspace.
@@ -30,6 +34,19 @@ pub struct NoteTag {
 }
 
 pub fn outline(text: &str) -> Outline {
+    let mut outline = parts(text);
+    // A link in a comment still has to follow its note, but a heading in one is none.
+    if let Cow::Owned(readable) = without_hidden(text) {
+        outline.headings = parts(&readable).headings;
+    }
+    outline
+}
+
+pub(crate) fn headings(text: &str) -> Vec<Heading> {
+    parts(&without_hidden(text)).headings
+}
+
+fn parts(text: &str) -> Outline {
     let lines = Lines::of(text);
     let mut outline = Outline::default();
     let mut slugs = Slugs::default();
@@ -57,18 +74,21 @@ pub fn outline(text: &str) -> Outline {
                     outline.links.push(NoteLink { target: dest_url.into_string(), wiki, line });
                 }
             }
-            Event::Text(metadata) if in_metadata => front_matter_tags(&metadata, line, &mut outline.tags),
+            Event::Text(metadata) if in_metadata => {
+                let named = |(name, line)| NoteTag { name, line };
+                outline.tags.extend(properties(&["tags", "tag"], &metadata, line).into_iter().map(named));
+                outline
+                    .aliases
+                    .extend(properties(&["aliases", "alias"], &metadata, line).into_iter().map(|(name, _)| name));
+            }
             Event::Text(words) if !in_code => {
                 if let Some((.., title)) = &mut heading {
                     title.push_str(&words);
                 }
                 let starts_word = text[..range.start].chars().next_back().is_none_or(char::is_whitespace);
-                for found in TAG.captures_iter(&words) {
-                    if found[0].starts_with('#') && !starts_word {
-                        continue;
-                    }
-                    let position = range.start + found.get(1).map_or(0, |tag| tag.start());
-                    outline.tags.push(NoteTag { name: found[2].to_owned(), line: lines.at(position.min(text.len())) });
+                for found in tags(&words, starts_word) {
+                    let line = lines.at((range.start + found.start).min(text.len()));
+                    outline.tags.push(NoteTag { name: words[found.start + 1..found.end].to_owned(), line });
                 }
             }
             Event::Code(words) | Event::InlineMath(words) => {
@@ -82,28 +102,28 @@ pub fn outline(text: &str) -> Outline {
     outline
 }
 
-/// `tags: [a, b]`, `tags: a, b` and the form with one tag per line.
-fn front_matter_tags(metadata: &str, first_line: usize, tags: &mut Vec<NoteTag>) {
+/// The values of a property and their lines: `tags: [a, b]`, `tags: a, b` and the form with one value per line.
+fn properties(keys: &[&str], metadata: &str, first_line: usize) -> Vec<(String, usize)> {
+    let mut found = Vec::new();
     let mut in_list = false;
     for (index, line) in metadata.lines().enumerate() {
         let line = line.trim();
-        let values = if let Some(item) = line.strip_prefix("- ").filter(|_| in_list) {
-            item
-        } else if let Some((key, rest)) = line.split_once(':').filter(|(key, _)| matches!(*key, "tags" | "tag")) {
-            debug_assert!(!key.is_empty());
+        // One value of a list is one name, even with a comma in it.
+        let values: Vec<&str> = if let Some(item) = line.strip_prefix("- ").filter(|_| in_list) {
+            vec![item]
+        } else if let Some((_, rest)) =
+            line.split_once(':').filter(|(key, _)| keys.contains(&key.to_lowercase().as_str()))
+        {
             in_list = rest.trim().is_empty();
-            rest
+            rest.trim_matches([' ', '[', ']']).split(',').collect()
         } else {
             in_list = false;
             continue;
         };
-        for name in values.split(',') {
-            let name = name.trim_matches([' ', '"', '\'', '#', '[', ']']);
-            if !name.is_empty() {
-                tags.push(NoteTag { name: name.to_owned(), line: first_line + index });
-            }
-        }
+        let names = values.iter().map(|name| name.trim_matches([' ', '"', '\'', '#'])).filter(|name| !name.is_empty());
+        found.extend(names.map(|name| (name.to_owned(), first_line + index)));
     }
+    found
 }
 
 #[cfg(test)]
@@ -127,6 +147,20 @@ mod tests {
         let names = |note: &str| outline(note).tags.into_iter().map(|tag| tag.name).collect::<Vec<_>>();
         assert_eq!(names("---\ntags: [a, \"b\"]\n---\n"), ["a", "b"]);
         assert_eq!(names("---\ntitle: x\ntags:\n- c\n- d\nother:\n- e\n---\n"), ["c", "d"]);
+    }
+
+    #[test]
+    fn a_note_can_have_other_names() {
+        let names = |note: &str| outline(note).aliases;
+        assert_eq!(names("---\naliases: [LA, \"Linear Algebra\"]\n---\n"), ["LA", "Linear Algebra"]);
+        assert_eq!(names("---\nAlias:\n- One, two\n- Three\ntags: [x]\n---\naliases: no"), ["One, two", "Three"]);
+    }
+
+    #[test]
+    fn comments_have_links_but_no_headings() {
+        let outline = outline("%%\n# No\n[[Hidden]]\n%%\n# Yes ^a");
+        assert_eq!(outline.headings.iter().map(|h| (h.slug.as_str(), h.line)).collect::<Vec<_>>(), [("yes", 4)]);
+        assert_eq!(outline.links[0].target, "Hidden");
     }
 
     #[test]

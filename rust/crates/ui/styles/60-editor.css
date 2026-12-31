@@ -232,6 +232,20 @@
   opacity: 0.6;
 }
 
+.editor .inline-note {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.editor .block-name {
+  color: var(--hl-gray);
+  font-size: 0.8em;
+}
+
+.editor .block-name.quiet {
+  opacity: 0.45;
+}
+
 .editor .source {
   padding: 1px 4px;
   border-radius: 4px;
@@ -247,6 +261,11 @@
   --indent: calc((var(--depth) + 1) * 1.5 * var(--text-size));
   margin-bottom: 0.25em;
   padding-inline-start: var(--indent);
+}
+
+/* Items sit close together, with a small gap after the last one. Numbered ones are often whole sentences. */
+.line.item + .line.item:not(.ordered[style*="--depth: 0"]) {
+  margin-top: -0.25em;
 }
 
 .line.ordered {

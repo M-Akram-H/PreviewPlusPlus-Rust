@@ -1,5 +1,9 @@
 use super::{Command, availability::is_rich};
-use crate::{pdf::Tool, state::App, widgets::Glyph};
+use crate::{
+    pdf::Tool,
+    state::{App, OpenDocument},
+    widgets::Glyph,
+};
 use leptos::prelude::*;
 use model::{
     ask::AskSite,
@@ -17,6 +21,7 @@ impl Command {
             Self::NewSoloWindow => "New Solo Window",
             Self::NewDocument => "New Document…",
             Self::NewNote => "New Untitled Markdown Note",
+            Self::DailyNote => "Open Today’s Daily Note",
             Self::OpenFile => "Open File…",
             Self::OpenWorkspace => "Open Workspace Folder…",
             Self::ImportFiles => "Import Files…",
@@ -37,6 +42,7 @@ impl Command {
             Self::Undo => "Undo",
             Self::Redo => "Redo",
             Self::Find => "Find…",
+            Self::FindAndReplace => "Find and Replace…",
             Self::FindInWorkspace => "Find in Workspace…",
             Self::FindNext => "Find Next",
             Self::FindPrevious => "Find Previous",
@@ -85,10 +91,12 @@ impl Command {
             Self::SwitchTabBack => "Select the Previous Tab in the Switcher",
             Self::MoveTabLeft => "Move Tab Left",
             Self::MoveTabRight => "Move Tab Right",
+            Self::GoToPage => "Go to Page…",
             Self::PreviousPage => "Previous Page or Chapter",
             Self::NextPage => "Next Page or Chapter",
             Self::RotateLeft => "Rotate Left",
             Self::RotateRight => "Rotate Right",
+            Self::CropPicture => "Crop Image",
             Self::Tag(StatusTag::Todo) => "Tag: Todo",
             Self::Tag(StatusTag::Doing) => "Tag: Doing",
             Self::Tag(StatusTag::Done) => "Tag: Done",
@@ -109,6 +117,7 @@ impl Command {
             Self::ImportSignature => "Import Signature…",
             Self::RotatePictureLeft => "Rotate Image Left",
             Self::RotatePictureRight => "Rotate Image Right",
+            Self::ToggleBookmark => "Add Bookmark",
             Self::ExportFlattened => "Export Flattened PDF…",
             Self::ExportRedacted => "Export Redacted Copy…",
             Self::RecognizeText => "Recognize Text in Scans",
@@ -128,6 +137,12 @@ impl Command {
             Self::Checklist => "Checklist (- [ ] )",
             Self::InsertTable => "Insert Table",
             Self::InsertLink => "Insert Link",
+            Self::MoveToNewNote => "Move Selection to New Note",
+            Self::ToggleFold => "Fold or Unfold Heading",
+            Self::FoldAll => "Fold All Headings",
+            Self::PresentSlides => "Present as Slides",
+            Self::RecordAudio => "Record Audio",
+            Self::UnfoldAll => "Unfold All Headings",
             Self::FormulaLibrary => "Formulas and Symbols",
             Self::DiagramLibrary => "Diagrams",
             Self::Underline => "Underline",
@@ -142,6 +157,11 @@ impl Command {
     pub fn title_now(self, app: App) -> &'static str {
         match self {
             Self::CloseTab if app.session.with(|session| session.tabs.is_empty()) => "Close Window",
+            Self::Print if matches!(app.focused_document(), Some(OpenDocument::Book(_))) => "Print Chapter…",
+            Self::ToggleBookmark if app.focused_pdf().is_some_and(|viewer| viewer.is_bookmarked(viewer.page())) => {
+                "Remove Bookmark"
+            }
+            Self::RecordAudio if app.recorder.is_running() => "Stop Recording",
             Self::ReopenClosed if app.reopens_window() => "Reopen Closed Window",
             // Nothing waits for a selection in rich text.
             Self::Bold | Self::Italic if is_rich(app) => self.short_title(),
@@ -160,6 +180,7 @@ impl Command {
             Self::SlideInPages => "Slide In Pages…",
             Self::MergePdf => "Merge PDF…",
             Self::DeletePage => "Delete Page",
+            Self::CropPicture => "Crop",
             Self::AutoFormat => "Auto-Format",
             Self::Bold => "Bold",
             Self::Italic => "Italic",
@@ -187,6 +208,7 @@ impl Command {
             Self::MergePdf => Glyph::Copy,
             Self::RotateLeft => Glyph::RotateLeft,
             Self::RotateRight => Glyph::RotateRight,
+            Self::CropPicture => Glyph::Crop,
             Self::DeletePage => Glyph::Trash,
             Self::Print => Glyph::Print,
             Self::ImportSignature => Glyph::PictureAdd,

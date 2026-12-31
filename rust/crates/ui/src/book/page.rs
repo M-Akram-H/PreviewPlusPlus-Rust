@@ -2,7 +2,7 @@
 
 use super::{
     BookDocument,
-    document::Goal,
+    document::{Clicked, Goal},
     script::{Message, OpenPage, Opening, PageMark, Setup, Target},
     style::{layout, scroll_bar, style},
 };
@@ -46,11 +46,12 @@ pub fn Page(document: BookDocument) -> impl IntoView {
     });
     view! {
         // Scripts are allowed for the listeners of the app only. The server forbids every one of the book.
+        // Dialogs are for the printer.
         <iframe
             class="book-page"
             class:shown=document.is_shown
             aria-label="Chapter"
-            sandbox="allow-same-origin allow-scripts"
+            sandbox="allow-same-origin allow-scripts allow-modals"
             node_ref=document.frame
             on:load=move |_| document.loaded()
         ></iframe>
@@ -243,7 +244,14 @@ impl BookDocument {
             Message::Mark { id } => self.editing.set(Some(id)),
             Message::Link { path, fragment } => return self.follow(&path, fragment),
             Message::Website { address } => open_externally(&address),
-            Message::Menu { x, y } => self.menu.set(Some((x, y))),
+            Message::Menu { x, y, has_selection, bookmark } => {
+                let can_bookmark = !self.is_outside.get_untracked();
+                if !has_selection && !can_bookmark {
+                    return false;
+                }
+                self.clicked.set(Clicked { has_selection, can_bookmark, bookmark });
+                self.menu.set(Some((x, y)));
+            }
         }
         true
     }

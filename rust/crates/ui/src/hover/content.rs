@@ -87,7 +87,7 @@ fn Note(project: Project, path: String) -> impl IntoView {
     let page = NodeRef::<html::Article>::new();
     let rendered = load(async move {
         let text = cut(project.text(&path).await.ok()?.text, MOST_LETTERS_OF_NOTE);
-        project.render(&RenderRequest { path, text }).await.ok()
+        project.render(&RenderRequest { path, text, is_block: false }).await.ok()
     });
     Effect::new(move || {
         if let (Some(page), Some(note)) = (page.get(), rendered.get()) {

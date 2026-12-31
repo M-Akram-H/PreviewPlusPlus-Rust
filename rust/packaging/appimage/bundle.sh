@@ -31,7 +31,7 @@ add() {
     install -D --mode="$(stat -Lc %a "$file")" "$file" "$target"
     added+=("$file")
     while read -r library; do
-        [[ "$(basename "$library")" =~ $from_system ]] || add "$system/$(basename "$library")"
+        [[ "$(basename "$library")" =~ $from_system ]] || add "/usr/lib/${library#*/lib/}"
     done < <(needed_by "$file")
 }
 
@@ -39,7 +39,7 @@ added=()
 install -D --mode=755 --target-directory="$root/usr/bin" "$programs/previewplusplus" "$programs/ppp"
 for program in "$root"/usr/bin/*; do
     while read -r library; do
-        [[ "$(basename "$library")" =~ $from_system ]] || add "$system/$(basename "$library")"
+        [[ "$(basename "$library")" =~ $from_system ]] || add "/usr/lib/${library#*/lib/}"
     done < <(needed_by "$program")
 done
 # What the libraries load only when the app runs: the processes of the web view, ways to type Chinese and the
@@ -49,6 +49,15 @@ for file in "$system"/webkit2gtk-4.1/WebKit*Process "$system"/webkit2gtk-4.1/inj
     "$system"/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-svg.so "$system"/gio/modules/libdconfsettings.so; do
     add "$file"
 done
+# Sound and videos in notes, and the microphone. Each of these can do one thing: read a kind of file, understand
+# a format, or talk to the system.
+for part in coreelements typefindfunctions playback app autodetect pulseaudio \
+    audioconvert audioresample audiomixer audiofx interleave volume videoconvert videoscale \
+    ogg matroska isomp4 wavparse id3demux audioparsers opusparse videoparsersbad \
+    opus vorbis flac mpg123 faad vpx openh264; do
+    add "$system/gstreamer-1.0/libgst$part.so"
+done
+add "$system/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"
 "$system/libgtk-3-0/gtk-query-immodules-3.0" > "$libraries/gtk-3.0/3.0.0/immodules.cache"
 "$system/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders" "$system"/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-svg.so \
     > "$libraries/gdk-pixbuf-2.0/2.10.0/loaders.cache"
@@ -59,13 +68,19 @@ rm "$schemas"/*.xml
 
 # Every file finds the libraries next to it. No variable has to tell it, which other programs would inherit.
 while IFS= read -r -d '' file; do
-    patchelf --set-rpath "\$ORIGIN/$(realpath --relative-to="$(dirname "$file")" "$libraries")" "$file"
+    place="\$ORIGIN/$(realpath --relative-to="$(dirname "$file")" "$libraries")"
+    patchelf --set-rpath "$place:$place/pulseaudio" "$file"
 done < <(find "$root/usr/bin" "$libraries" -type f ! -name '*.cache' -print0)
 # The same for what they load by its full name, such as the processes of the web view. Nobody knows where the
 # AppImage will be, but the app goes to its folder `usr` first (`crates/desktop/src/appimage`). Both names
 # are equally long, so nothing in the files moves.
 grep --recursive --files-with-matches --null --fixed-strings "$system" "$libraries" \
     | LC_ALL=C xargs -0 sed --in-place "s|$system|././/lib/$arch-linux-gnu|g"
+
+# What GStreamer has found out about its parts is kept for the next time. The system's own GStreamer has other parts,
+# so both would forget what the other one knows.
+LC_ALL=C sed --in-place 's|registry\.x86_64\.bin|previewplusplus.bin|g' "$libraries/libgstreamer-1.0.so.0"
+grep --quiet --text previewplusplus.bin "$libraries/libgstreamer-1.0.so.0"
 
 # Not every desktop has libGLESv2, and one from here does not fit to newer drivers. But all have libGL, with the
 # same functions and more.

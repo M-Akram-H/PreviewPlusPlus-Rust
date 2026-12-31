@@ -1,0 +1,53 @@
+/* What is being recorded, at the lower edge of the window.
+   Swift: RecordingBar.swift */
+
+.recording-bar {
+  position: fixed;
+  left: 50%;
+  z-index: 58;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--island) 88%, transparent);
+  box-shadow: 0 3px 16px rgb(0 0 0 / 10%);
+  font-size: 11px;
+  font-weight: 500;
+  translate: -50%;
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+/* Messages go above it. */
+.recording-bar + .notices .notice {
+  margin-bottom: 44px;
+}
+
+.recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.recording-dot.paused {
+  background: var(--muted);
+}
+
+.recording-time {
+  min-width: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-stop {
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+}
+
+.recording-stop:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}

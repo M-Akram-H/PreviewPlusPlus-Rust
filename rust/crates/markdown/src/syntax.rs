@@ -1,12 +1,15 @@
 //! The dialect, shared by the outline and the renderer so they always agree.
 
 pub use live::options;
-use regex::Regex;
-use std::{collections::HashMap, sync::LazyLock};
+use std::{collections::HashMap, ops::Range};
 
-/// A tag starts a word. What comes before the first letter of a text run is checked by the caller.
-pub static TAG: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:^|\s)(#(\p{L}[\p{L}\p{N}_/-]*))").expect("valid pattern"));
+/// The `#tags` in a run of words. `starts_word` is false right after other text.
+pub fn tags(words: &str, starts_word: bool) -> impl Iterator<Item = Range<usize>> + '_ {
+    words.match_indices('#').filter_map(move |(start, _)| {
+        let is_start = words[..start].chars().next_back().map_or(starts_word, char::is_whitespace);
+        live::tag(&words[start..]).filter(|_| is_start).map(|length| start..start + length)
+    })
+}
 
 /// Gives every heading an id that is unique within its note.
 #[derive(Default)]
@@ -39,5 +42,10 @@ impl Lines {
 
     pub fn at(&self, offset: usize) -> usize {
         self.0.partition_point(|&start| start <= offset).saturating_sub(1)
+    }
+
+    /// Where a line begins.
+    pub fn start(&self, line: usize) -> usize {
+        self.0[line]
     }
 }

@@ -55,7 +55,7 @@ fn imports_every_page_of_another_file() {
     let file = plain(&["one", "two"]);
     let source = plain(&["alpha", "beta"]);
     let edit = PdfEdit::ImportPages { source: "other.pdf".into(), at: 1, pages: Vec::new() };
-    let merged = open(pdf::edit::apply(&file, &edit, Some(source.bytes())).unwrap());
+    let merged = open(pdf::edit::apply(&file, &edit, Some(&source)).unwrap());
     assert_eq!(page_texts(&merged), ["one", "alpha", "beta", "two"]);
 }
 
@@ -64,7 +64,7 @@ fn imports_only_the_chosen_pages() {
     let (file, source) = (plain(&["one"]), plain(&["alpha", "beta", "gamma"]));
     let import = |pages| {
         let edit = PdfEdit::ImportPages { source: "other.pdf".into(), at: 1, pages };
-        pdf::edit::apply(&file, &edit, Some(source.bytes()))
+        pdf::edit::apply(&file, &edit, Some(&source))
     };
     assert_eq!(page_texts(&open(import(vec![2, 0]).unwrap())), ["one", "alpha", "gamma"]);
     assert!(import(vec![3]).is_err());

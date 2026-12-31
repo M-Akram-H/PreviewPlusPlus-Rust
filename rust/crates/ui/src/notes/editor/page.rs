@@ -105,6 +105,7 @@ impl Editor {
         if self.is_composing.get_value() || self.press.with_value(Option::is_some) {
             return;
         }
+        self.keep_folds();
         let page = untrack(|| self.sheet());
         self.blocks.ask(page.missing);
         let focus = self.selected.get_value().focus;
@@ -151,8 +152,10 @@ impl Editor {
                 let touched = if self.has_focus() { vec![self.selection()] } else { Vec::new() };
                 let with_pictures = self.settings(|settings| settings.live_preview);
                 self.blocks.known.with(|rendered| {
-                    let view = View { touched: &touched, marks: &marks, rendered, with_pictures };
-                    live::draw(text, &self.note.get(), &view)
+                    self.folds.with(|folds| {
+                        let view = View { touched: &touched, marks: &marks, rendered, with_pictures, folds };
+                        live::draw(text, &self.note.get(), &view)
+                    })
                 })
             }
             DocumentKind::Rtf => {
@@ -288,7 +291,13 @@ impl Editor {
             let index = shown.row_at(focus);
             let row = shown.rows.get(index)?;
             let is_at_end = if is_down { focus >= row.range.end } else { focus <= row.range.start + row.signs };
-            let next = shown.rows.get(if is_down { index + 1 } else { index.checked_sub(1)? })?;
+            let (before, after) = shown.rows.split_at(index);
+            // Over what is folded away.
+            let next = if is_down {
+                after[1..].iter().find(|row| !row.is_away)
+            } else {
+                before.iter().rfind(|row| !row.is_away)
+            }?;
             let is_wanted = next.is_block && is_there && (is_vertical || is_at_end);
             is_wanted.then_some(if is_down { next.range.start } else { next.range.end })
         })
@@ -321,7 +330,11 @@ impl Editor {
 
     /// The row that shows a line, and all lines that it shows.
     fn row_with(self, line: usize) -> Option<(web_sys::Element, Range<usize>)> {
-        let index = self.shown.with_value(|shown| shown.rows.partition_point(|row| row.line <= line).saturating_sub(1));
+        let index = self.shown.with_value(|shown| {
+            let index = shown.rows.partition_point(|row| row.line <= line);
+            // Folded away, it is where its heading is.
+            shown.rows[..index].iter().rposition(|row| !row.is_away).unwrap_or(0)
+        });
         Some((self.host.get_untracked()?.children().item(index as u32)?, self.lines_of(index)?))
     }
 
@@ -338,13 +351,14 @@ impl Editor {
         let first = rows.item(0)?;
         let top = scroller.get_bounding_client_rect().top() + margin_of(&first);
         // Lines follow each other, so half of them can be left out each time.
-        let (mut from, mut to) = (0, rows.length() - 1);
-        while from < to {
-            let middle = (from + to) / 2;
-            let is_above = rows.item(middle).is_some_and(|row| row.get_bounding_client_rect().bottom() <= top + 1.0);
-            if is_above { from = middle + 1 } else { to = middle }
-        }
-        let (bounds, lines) = (rows.item(from)?.get_bounding_client_rect(), self.lines_of(from as usize)?);
+        let seen: Vec<usize> = self.shown.with_value(|shown| {
+            shown.rows.iter().enumerate().filter(|(_, row)| !row.is_away).map(|(index, _)| index).collect()
+        });
+        let is_above = |index: &usize| {
+            rows.item(*index as u32).is_some_and(|row| row.get_bounding_client_rect().bottom() <= top + 1.0)
+        };
+        let from = *seen.get(seen.partition_point(is_above)).or(seen.last())?;
+        let (bounds, lines) = (rows.item(from as u32)?.get_bounding_client_rect(), self.lines_of(from)?);
         let above = top - bounds.top();
         if from == 0 && above < 0.0 {
             return Some(above / (f64::from(scroller.scroll_top()) - above));

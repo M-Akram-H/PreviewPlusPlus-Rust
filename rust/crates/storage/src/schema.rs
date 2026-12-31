@@ -96,6 +96,11 @@ const MIGRATIONS: &[&str] = &[
         position INTEGER NOT NULL,
         PRIMARY KEY (workspace_id, name)
      );",
+    // The menu "Open Recent".
+    "CREATE TABLE opened_files (
+        path TEXT PRIMARY KEY,
+        position INTEGER NOT NULL
+     );",
 ];
 
 pub fn migrate(connection: &mut Connection) -> Result<()> {
@@ -182,6 +187,20 @@ mod tests {
         connection.execute(row, []).unwrap();
         migrate(&mut connection).unwrap();
         let count = "SELECT (SELECT COUNT(*) FROM workspaces), (SELECT COUNT(*) FROM pods)";
+        let known: (u32, u32) = connection.query_row(count, [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        assert_eq!(known, (1, 0));
+    }
+
+    #[test]
+    fn a_file_from_before_open_recent_begins_with_an_empty_list() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..8] {
+            connection.execute_batch(sql).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 8).unwrap();
+        connection.execute("INSERT INTO recents VALUES ('/a.pdf', '\"pdf\"', 'a', 'null', 1)", []).unwrap();
+        migrate(&mut connection).unwrap();
+        let count = "SELECT (SELECT COUNT(*) FROM recents), (SELECT COUNT(*) FROM opened_files)";
         let known: (u32, u32) = connection.query_row(count, [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
         assert_eq!(known, (1, 0));
     }

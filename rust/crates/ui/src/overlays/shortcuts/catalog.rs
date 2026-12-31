@@ -1,4 +1,6 @@
-//! What the guide lists: the menus' shortcuts, then the ones that belong to one place.
+//! What can be searched: the commands of the menus, then the keys that belong to one place.
+//!
+//! Swift: ShortcutGuideCatalog in ShortcutGuideView.swift
 
 use crate::{
     commands::{Command, MENUS, MenuEntry},
@@ -10,13 +12,85 @@ use leptos::prelude::*;
 pub struct Entry {
     pub section: &'static str,
     pub title: String,
-    /// Alternatives, each as its caps.
+    /// Alternatives, each as its caps. Many commands have none.
     pub keys: Vec<Vec<String>>,
+    /// What happens with Enter. `None` for keys that only mean something where they are pressed.
+    pub command: Option<Command>,
+}
+
+impl Entry {
+    fn matches(&self, query: &str) -> bool {
+        if let Some(chord) = chord(query) {
+            return self.keys.iter().any(|keys| sorted(keys.iter().map(|key| canonical(key)).collect()) == chord);
+        }
+        let keys = self.keys.iter().flatten().map(|key| format!("{key} {}", names(key))).collect::<Vec<_>>().join(" ");
+        let text = format!("{} {} {keys}", self.title, self.section).to_lowercase();
+        query.split_whitespace().all(|word| text.contains(&word.to_lowercase()))
+    }
+}
+
+/// The keys in "Ctrl+Shift+B", in an order that does not matter. `None` if these are words.
+fn chord(query: &str) -> Option<Vec<String>> {
+    let query = query.trim();
+    let mut keys: Vec<String> = query.split('+').map(str::trim).filter(|key| !key.is_empty()).map(canonical).collect();
+    if query.ends_with("++") {
+        keys.push("+".to_owned());
+    }
+    (query.contains('+') && keys.len() > 1).then(|| sorted(keys))
+}
+
+fn sorted(mut keys: Vec<String>) -> Vec<String> {
+    keys.sort_unstable();
+    keys
+}
+
+/// One name for each key, whatever it is called.
+fn canonical(key: &str) -> String {
+    let key = key.to_lowercase();
+    let name = match key.as_str() {
+        "control" => "ctrl",
+        "⇧" => "shift",
+        "↩" | "return" => "enter",
+        "escape" => "esc",
+        "⌫" => "backspace",
+        "delete" => "del",
+        "⇥" => "tab",
+        "←" => "left",
+        "→" => "right",
+        "↑" => "up",
+        "↓" => "down",
+        _ => return key,
+    };
+    name.to_owned()
+}
+
+/// What people may call a key.
+fn names(key: &str) -> &'static str {
+    match canonical(key).as_str() {
+        "ctrl" => "control",
+        "shift" => "shift",
+        "enter" => "return enter",
+        "esc" => "escape esc",
+        "backspace" => "backspace",
+        "del" => "delete",
+        "tab" => "tab",
+        "left" => "left",
+        "right" => "right",
+        "up" => "up",
+        "down" => "down",
+        _ => "",
+    }
 }
 
 /// The ones a beginner needs most, on top while nothing is searched.
-const COMMON: [Command; 5] =
-    [Command::QuickOpen, Command::OpenFile, Command::Find, Command::ToggleLeftIsland, Command::DarkPages];
+const COMMON: [Command; 6] = [
+    Command::QuickOpen,
+    Command::FindInWorkspace,
+    Command::OpenFile,
+    Command::Find,
+    Command::ToggleLeftIsland,
+    Command::DarkPages,
+];
 
 /// Handled where they are typed, so there is no command for them.
 /// How the keys are written says [`keys`].
@@ -26,6 +100,8 @@ const CONTEXTUAL: &[(&str, &str, &str)] = &[
     ("Quick Open", "Select the Previous or Next Result", "↑ / ↓"),
     ("Quick Open", "Open the Selected Result in a Tab", "↩"),
     ("Quick Open", "Open the Selected Result in a Split", "Ctrl ↩"),
+    ("Quick Open", "Change Search Scope with an Empty Query", "⌫"),
+    ("Find in Workspace", "Search This Computer with an Empty Query", "⌫"),
     ("Find Options", "Match Case", "Ctrl Alt C"),
     ("Find Options", "Whole Word", "Ctrl Alt W"),
     ("Find Options", "Regular Expression", "Ctrl Alt R"),
@@ -98,9 +174,11 @@ fn keys(keys: &str) -> Vec<Vec<String>> {
 }
 
 pub fn entries(app: App) -> Vec<Entry> {
-    let known = |command: Command, section: &'static str| {
-        let keys = command.shown_keys(app)?.parts();
-        Some(Entry { section, title: command.title().to_owned(), keys: vec![keys] })
+    let known = |command: Command, section: &'static str| Entry {
+        section,
+        title: command.title().to_owned(),
+        keys: command.shown_keys(app).map(|keys| keys.parts()).into_iter().collect(),
+        command: Some(command),
     };
     // Bold is the same in both menus.
     let is_new = |section: &str, command: &Command| {
@@ -108,14 +186,17 @@ pub fn entries(app: App) -> Vec<Entry> {
     };
     let in_menus = MENUS.iter().flat_map(|menu| {
         let commands = menu.entries.iter().flat_map(MenuEntry::commands);
-        commands.filter(|command| is_new(menu.title, command)).filter_map(|command| known(*command, menu.title))
+        commands
+            .filter(|command| is_new(menu.title, command) && command.is_offered(app))
+            .map(|command| known(*command, menu.title))
     });
     let switcher = [Command::SwitchTab, Command::SwitchTabBack];
-    let switcher = switcher.into_iter().filter_map(|command| known(command, "Tabs and Navigation"));
+    let switcher = switcher.into_iter().map(|command| known(command, "Tabs and Navigation"));
     let contextual = CONTEXTUAL.iter().map(|(section, title, shortcut)| Entry {
         section,
         title: (*title).to_owned(),
         keys: keys(shortcut),
+        command: None,
     });
     // Named so that nobody takes them for shortcuts that work everywhere.
     let has_vim = app.settings.with(|settings| settings.notes.vim);
@@ -123,19 +204,17 @@ pub fn entries(app: App) -> Vec<Entry> {
         section: "Vim",
         title: format!("Vim: {title}"),
         keys: keys(shortcut),
+        command: None,
     });
     in_menus.chain(switcher).chain(contextual).chain(vim).collect()
 }
 
 /// The entries that contain every word of `query`, by section.
 pub fn sections(all: &[Entry], query: &str) -> Vec<(&'static str, Vec<Entry>)> {
-    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
-    let matches = |entry: &&Entry| {
-        let keys = entry.keys.iter().map(|keys| keys.join("+")).collect::<Vec<_>>().join(" ");
-        let text = format!("{} {} {keys}", entry.section, entry.title).to_lowercase();
-        words.iter().all(|word| text.contains(word.as_str()))
-    };
-    let common = |entry: &Entry| words.is_empty() && COMMON.iter().any(|command| command.title() == entry.title);
+    let is_browsing = query.trim().is_empty();
+    // Commands without a shortcut come up in a search. Listing them all would bury the shortcuts.
+    let matches = |entry: &&Entry| if is_browsing { !entry.keys.is_empty() } else { entry.matches(query) };
+    let common = |entry: &Entry| is_browsing && entry.command.is_some_and(|command| COMMON.contains(&command));
     let (first, rest): (Vec<Entry>, Vec<Entry>) = all.iter().filter(matches).cloned().partition(common);
     let mut names: Vec<&'static str> = rest.iter().map(|entry| entry.section).collect();
     names.sort_unstable();
@@ -152,7 +231,9 @@ mod tests {
     use super::*;
 
     fn entry(section: &'static str, title: &str, keys: &[&str]) -> Entry {
-        Entry { section, title: title.into(), keys: vec![keys.iter().map(|key| (*key).to_owned()).collect()] }
+        let caps = keys.iter().map(|key| (*key).to_owned()).collect::<Vec<_>>();
+        let keys = Some(caps).filter(|caps| !caps.is_empty()).into_iter().collect();
+        Entry { section, title: title.into(), keys, command: None }
     }
 
     #[test]
@@ -169,6 +250,34 @@ mod tests {
     }
 
     #[test]
+    fn keys_are_found_by_any_of_their_names() {
+        let all = [
+            entry("File", "Save", &["Ctrl", "S"]),
+            entry("File", "Save As", &["Ctrl", "Shift", "S"]),
+            entry("Edit", "Undo", &["Ctrl", "⌫"]),
+            entry("View", "Zoom In", &["Ctrl", "+"]),
+        ];
+        let titles = |query: &str| {
+            sections(&all, query)
+                .into_iter()
+                .flat_map(|(_, entries)| entries)
+                .map(|entry| entry.title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles("Ctrl + S"), ["Save"], "exactly these keys");
+        assert_eq!(titles("shift+control+s"), ["Save As"]);
+        assert_eq!(titles("backspace"), ["Undo"]);
+        assert_eq!(titles("ctrl++"), ["Zoom In"]);
+    }
+
+    #[test]
+    fn commands_without_keys_only_come_up_in_a_search() {
+        let all = [entry("File", "Save", &["Ctrl", "S"]), entry("Markdown", "Fold All Headings", &[])];
+        assert_eq!(sections(&all, " ").len(), 1);
+        assert_eq!(sections(&all, "fold")[0].1[0].title, "Fold All Headings");
+    }
+
+    #[test]
     fn a_slash_is_a_key_or_an_or() {
         assert_eq!(keys("/"), [["/"]]);
         assert_eq!(keys("↑ / ↓"), [["↑"], ["↓"]]);
@@ -177,7 +286,8 @@ mod tests {
 
     #[test]
     fn common_ones_come_first_and_only_once() {
-        let all = [entry("Edit", Command::Find.title(), &["Ctrl", "F"]), entry("Edit", "Undo", &["Ctrl", "Z"])];
+        let find = Entry { command: Some(Command::Find), ..entry("Edit", Command::Find.title(), &["Ctrl", "F"]) };
+        let all = [find, entry("Edit", "Undo", &["Ctrl", "Z"])];
         let found = sections(&all, "");
         assert_eq!(found[0].0, "Common Shortcuts");
         assert_eq!(found[1].1.len(), 1);

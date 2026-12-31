@@ -1,8 +1,9 @@
-use super::held::Held;
+use super::{editing::Steps, held::Held};
 use crate::{api::Project, browser::use_size, find::Find, state::App, widgets::Stage};
 use leptos::{html, prelude::*};
 use model::{
     pdf::{PageMatch, TextLine},
+    picture::{Crop, PictureState},
     session::Zoom,
 };
 use uuid::Uuid;
@@ -18,7 +19,7 @@ pub struct PictureDocument {
     pub pane: Uuid,
     pub path: Memo<String>,
     pub zoom: Memo<Zoom>,
-    /// Quarter turns, clockwise.
+    /// Quarter turns of the view, clockwise.
     pub turns: Memo<u8>,
     /// Size of the picture itself. Zero until it has arrived.
     pub natural: RwSignal<(f64, f64)>,
@@ -36,6 +37,16 @@ pub struct PictureDocument {
     pub matches: RwSignal<Vec<PageMatch>>,
     /// The match that is to be shown as soon as it is found.
     pub(super) goal: StoredValue<Option<usize>>,
+    /// Counts up when there is another picture in the file.
+    pub(super) version: RwSignal<usize>,
+    /// `None` until the server has looked at the file.
+    pub state: RwSignal<Option<PictureState>>,
+    pub(super) steps: StoredValue<Steps>,
+    /// While a change is on its way to the file.
+    pub(super) is_busy: StoredValue<bool>,
+    pub is_cropping: RwSignal<bool>,
+    /// The part of the turned picture to keep.
+    pub(super) crop: RwSignal<Crop>,
 }
 
 impl PictureDocument {
@@ -67,6 +78,12 @@ impl PictureDocument {
             find: Find::new(app),
             matches: RwSignal::default(),
             goal: StoredValue::new(None),
+            version: RwSignal::new(0),
+            state: RwSignal::new(None),
+            steps: StoredValue::default(),
+            is_busy: StoredValue::new(false),
+            is_cropping: RwSignal::new(false),
+            crop: RwSignal::new(Crop::WHOLE),
         };
         picture.keep_place();
         picture
@@ -93,12 +110,13 @@ impl PictureDocument {
 
     /// Turns the view, not the file.
     pub fn turn(self, by: i8) {
+        self.crop.set(Crop::WHOLE);
         self.app.update_view(self.pane, |view| view.turns = (view.turns as i8 + by).rem_euclid(4) as u8);
     }
 }
 
 /// The size of a turned picture. Standing on its side, it is as wide as it was high.
-fn turned((width, height): (f64, f64), turns: u8) -> (f64, f64) {
+pub(super) fn turned((width, height): (f64, f64), turns: u8) -> (f64, f64) {
     if turns % 2 == 1 { (height, width) } else { (width, height) }
 }
 

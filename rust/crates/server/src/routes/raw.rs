@@ -1,13 +1,13 @@
 //! Files as they are, for pictures and downloads.
 
-use super::{Shared, in_project};
+use super::{Shared, in_project, media};
 use crate::error::Result;
 use axum::{
     extract::{Path, Query, State},
-    http::{HeaderName, header},
-    response::IntoResponse,
+    http::{HeaderMap, HeaderName, header},
+    response::{IntoResponse, Response},
 };
-use model::file::file_name;
+use model::{embed::Embed, file::file_name};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use uuid::Uuid;
@@ -19,7 +19,17 @@ pub struct Raw {
     download: bool,
 }
 
-pub async fn serve(State(app): Shared, Path(id): Path<Uuid>, Query(raw): Query<Raw>) -> Result<impl IntoResponse> {
+pub async fn serve(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Query(raw): Query<Raw>,
+    asked: HeaderMap,
+) -> Result<Response> {
+    if matches!(Embed::of(&raw.path, false), Embed::Sound | Embed::Video) && !raw.download {
+        let kind = content_type(&raw.path);
+        let file = in_project(app, id, move |_, project| Ok(project.folder.existing(&raw.path)?)).await?;
+        return media::serve(file, kind, asked.get(header::RANGE)).await;
+    }
     in_project(app, id, move |app, project| {
         // Who wants to have the file gets the file itself.
         let foreign = pictures::Foreign::detect(&raw.path).filter(|_| !raw.download);
@@ -37,7 +47,7 @@ pub async fn serve(State(app): Shared, Path(id): Path<Uuid>, Query(raw): Query<R
             (header::CACHE_CONTROL, "no-cache".to_owned()),
             document_policy(),
         ];
-        Ok((headers, bytes))
+        Ok((headers, bytes).into_response())
     })
     .await
 }
@@ -72,8 +82,20 @@ pub fn content_type(path: &str) -> &'static str {
         "otf" => "font/otf",
         "woff" => "font/woff",
         "woff2" => "font/woff2",
+        "aac" => "audio/aac",
+        "aif" | "aiff" => "audio/aiff",
+        "flac" => "audio/flac",
+        "m4a" => "audio/mp4",
         "mp3" => "audio/mpeg",
-        "mp4" => "video/mp4",
+        "oga" | "ogg" | "opus" => "audio/ogg",
+        "wav" => "audio/wav",
+        "avi" => "video/x-msvideo",
+        "mkv" => "video/x-matroska",
+        "mov" => "video/quicktime",
+        "mp4" | "m4v" => "video/mp4",
+        "mpeg" | "mpg" => "video/mpeg",
+        "ogv" => "video/ogg",
+        "webm" => "video/webm",
         _ => "application/octet-stream",
     }
 }

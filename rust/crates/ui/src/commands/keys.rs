@@ -10,6 +10,9 @@ pub struct Keys {
 }
 
 impl Keys {
+    /// Control and Command together need Alt and Shift here, and those have Focus Mode already.
+    pub const BOOKMARK: Self = Self::ctrl_alt("b").with_shift();
+
     pub const fn plain(key: &'static str) -> Self {
         Self { ctrl: false, alt: false, shift: false, key }
     }

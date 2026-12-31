@@ -41,6 +41,7 @@ impl IntoResponse for AppError {
         let status = match self.0.code {
             ErrorCode::NotSignedIn => StatusCode::UNAUTHORIZED,
             ErrorCode::Forbidden => StatusCode::FORBIDDEN,
+            ErrorCode::Locked => StatusCode::LOCKED,
             ErrorCode::NotFound => StatusCode::NOT_FOUND,
             ErrorCode::Conflict | ErrorCode::AlreadyExists => StatusCode::CONFLICT,
             ErrorCode::Invalid => StatusCode::BAD_REQUEST,
@@ -77,8 +78,10 @@ codes!(LibraryError, error => match error {
     LibraryError::Trash(_) | LibraryError::Watch(_) | LibraryError::Io(_) => ErrorCode::Internal,
 });
 codes!(PdfError, error => match error {
-    PdfError::Unreadable | PdfError::Locked | PdfError::Encrypted => ErrorCode::Unsupported,
-    PdfError::NoSuchPage(_) | PdfError::NoSuchAnnotation => ErrorCode::NotFound,
+    PdfError::Unreadable => ErrorCode::Unsupported,
+    PdfError::Locked | PdfError::WrongPassword => ErrorCode::Locked,
+    PdfError::ReadOnly | PdfError::FixedPages | PdfError::Protected => ErrorCode::Forbidden,
+    PdfError::NoSuchPage(_) | PdfError::NoSuchAnnotation | PdfError::NoSuchField => ErrorCode::NotFound,
     PdfError::LastPage | PdfError::BadPicture | PdfError::BadRedaction => ErrorCode::Invalid,
     PdfError::Structure(_) | PdfError::UnknownPicture | PdfError::NoSignature => ErrorCode::Unsupported,
     PdfError::Write(_) => ErrorCode::Internal,
@@ -89,7 +92,7 @@ codes!(EpubError, error => match error {
     EpubError::Io(_) => ErrorCode::Internal,
 });
 codes!(PictureError, error => match error {
-    PictureError::NoDecoder | PictureError::Unreadable(_) => ErrorCode::Unsupported,
+    PictureError::NoDecoder | PictureError::Unreadable(_) | PictureError::Unchangeable => ErrorCode::Unsupported,
 });
 codes!(OcrError, error => match error {
     OcrError::NotInstalled => ErrorCode::Unsupported,

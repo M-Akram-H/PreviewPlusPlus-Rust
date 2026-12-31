@@ -30,6 +30,16 @@ pub async fn info(State(app): Shared, Path(id): Path<Uuid>, Query(at): Query<At>
     in_project(app, id, move |app, project| Ok(Json(app.documents.pdf_info(project, &at.path)?))).await
 }
 
+/// Takes the password of a file.
+pub async fn unlock(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Query(at): Query<At>,
+    Json(password): Json<String>,
+) -> Result<()> {
+    in_project(app, id, move |app, project| app.documents.unlock_pdf(project, &at.path, &password)).await
+}
+
 #[derive(Deserialize)]
 pub struct Picture {
     path: String,
@@ -90,6 +100,26 @@ pub async fn picture(
     .await
 }
 
+#[derive(Deserialize)]
+pub struct Look {
+    path: String,
+    id: String,
+    scale: f32,
+    #[serde(default)]
+    dark: bool,
+    version: Option<String>,
+}
+
+/// What the page shows for an annotation, without what is around it.
+pub async fn look(State(app): Shared, Path(id): Path<Uuid>, Query(look): Query<Look>) -> Result<impl IntoResponse> {
+    in_project(app, id, move |app, project| {
+        let open = app.documents.pdf(project, &look.path)?;
+        let image = open.file.annotation_look(&look.id, RenderOptions { scale: look.scale, dark: look.dark })?;
+        Ok(png(&image, look.version.as_deref() == Some(open.version.0.as_str())))
+    })
+    .await
+}
+
 pub async fn text(State(app): Shared, Path(id): Path<Uuid>, Query(at): Query<AtPage>) -> Result<Json<Vec<TextLine>>> {
     in_project(app, id, move |app, project| {
         let open = app.documents.pdf(project, &at.path)?;
@@ -130,7 +160,7 @@ pub async fn search(State(app): Shared, Path(id): Path<Uuid>, Query(find): Query
             return Ok(Json(found));
         }
         let open = app.documents.pdf(project, &path)?;
-        let known = app.documents.sections(project, &path, DocumentKind::Pdf);
+        let known = app.documents.sections(&project.folder, &path, DocumentKind::Pdf);
         for (page, text) in known.sections().enumerate() {
             match text {
                 // Finding out where the words are takes much longer than finding out that there are none.

@@ -48,5 +48,7 @@ pub enum ErrorCode {
     AlreadyExists,
     Invalid,
     Unsupported,
+    /// The file needs a password.
+    Locked,
     Internal,
 }

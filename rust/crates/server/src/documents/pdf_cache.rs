@@ -1,7 +1,7 @@
 use crate::error::Result;
 use library::version_of;
 use model::document::FileVersion;
-use pdf::PdfFile;
+use pdf::{PdfError, PdfFile};
 use std::{
     fs::{self, Metadata},
     io,
@@ -18,9 +18,14 @@ pub struct OpenPdf {
     pub version: FileVersion,
 }
 
-/// Keeps recently used PDFs parsed. The most recent one is last.
+/// Keeps recently used PDFs parsed.
 #[derive(Default)]
-pub struct PdfCache(Mutex<Vec<(PathBuf, Stamp, Arc<OpenPdf>)>>);
+pub struct PdfCache {
+    /// The most recent one is last.
+    entries: Mutex<Vec<(PathBuf, Stamp, Arc<OpenPdf>)>>,
+    /// Passwords that opened a file since the app was started. They are never written down.
+    passwords: Mutex<Vec<String>>,
+}
 
 /// Tells whether a file changed without reading it.
 #[derive(Clone, PartialEq)]
@@ -49,8 +54,18 @@ impl PdfCache {
             return Ok(found);
         }
         let bytes = Arc::new(fs::read(path).map_err(library::LibraryError::from)?);
-        let open = Arc::new(OpenPdf { version: version_of(&bytes), file: PdfFile::open(bytes)? });
-        let mut entries = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let version = version_of(&bytes);
+        let file = match PdfFile::open(bytes.clone()) {
+            // A file keeps its password when it is renamed, copied or changed, so all known ones are tried.
+            Err(PdfError::Locked) => {
+                let known = self.passwords.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                let unlocked = known.iter().find_map(|password| PdfFile::unlock(bytes.clone(), password).ok());
+                unlocked.ok_or(PdfError::Locked)?
+            }
+            opened => opened?,
+        };
+        let open = Arc::new(OpenPdf { version, file });
+        let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         entries.retain(|(known, ..)| known != path);
         if entries.len() == CAPACITY {
             entries.remove(0);
@@ -59,8 +74,18 @@ impl PdfCache {
         Ok(open)
     }
 
+    pub fn unlock(&self, path: &Path, password: &str) -> Result<()> {
+        let bytes = Arc::new(fs::read(path).map_err(library::LibraryError::from)?);
+        PdfFile::unlock(bytes, password)?;
+        let mut known = self.passwords.lock().unwrap_or_else(PoisonError::into_inner);
+        if !known.iter().any(|known| known == password) {
+            known.push(password.to_owned());
+        }
+        Ok(())
+    }
+
     fn find(&self, path: &Path, stamp: &Stamp) -> Option<Arc<OpenPdf>> {
-        let mut entries = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         let position = entries.iter().position(|(known, known_stamp, _)| known == path && known_stamp == stamp)?;
         let entry = entries.remove(position);
         let found = entry.2.clone();

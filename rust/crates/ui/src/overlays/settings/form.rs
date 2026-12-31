@@ -84,6 +84,34 @@ pub fn Pick<T: Copy + PartialEq + Send + Sync + 'static>(
     }
 }
 
+/// Words that are typed. They count once the cursor leaves the field, or with Enter.
+#[component]
+pub fn Words(
+    label: &'static str,
+    #[prop(optional)] hint: &'static str,
+    /// Shown while there is nothing in it.
+    #[prop(optional)]
+    placeholder: &'static str,
+    get: impl Fn(&Settings) -> String + Send + Sync + 'static,
+    set: impl Fn(&mut Settings, String) + 'static,
+) -> impl IntoView {
+    let app = use_app();
+    view! {
+        <label class="form-row" title=hint>
+            <span>{label}</span>
+            <input
+                type="text"
+                placeholder=placeholder
+                prop:value=move || app.settings.with(&get)
+                on:change=move |event| {
+                    let words = event_target_value(&event);
+                    app.change_settings(|settings| set(settings, words));
+                }
+            />
+        </label>
+    }
+}
+
 /// One of a few options, all of them in sight.
 #[component]
 pub fn Switch<T: Copy + PartialEq + Send + Sync + 'static>(

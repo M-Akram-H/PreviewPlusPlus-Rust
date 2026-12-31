@@ -1,10 +1,11 @@
-//! All shortcuts, to look through (Swift: ShortcutGuideView.swift).
+//! All commands and shortcuts, to look through and to run (Swift: ShortcutGuideView.swift).
 
 mod catalog;
 
 use super::palette::{PaletteEmpty, PaletteFrame, Scope, show_nearest};
 use crate::{
-    state::use_app,
+    commands::Command,
+    state::{App, use_app},
     widgets::{Glyph, Icon, Keycaps},
 };
 use catalog::{Entry, entries, sections};
@@ -39,7 +40,16 @@ pub fn Shortcuts() -> impl IntoView {
         });
         show_nearest(list, next + headings);
     };
+    let submit = move |_| {
+        // While browsing, Enter runs only what was chosen with the arrow keys.
+        let index =
+            selected.get_untracked().or_else(|| query.with_untracked(|query| (!query.trim().is_empty()).then_some(0)));
+        let entry = found.with_untracked(|found| found.iter().flat_map(|(_, entries)| entries).nth(index?).cloned());
+        run(app, entry.and_then(|entry| entry.command));
+    };
     let row = move |index: usize, entry: Entry| {
+        let command = entry.command;
+        let place = entry.keys.is_empty().then_some(entry.section);
         let keys = entry.keys.into_iter().enumerate().map(|(index, keys)| {
             view! {
                 {(index > 0).then_some("/")}
@@ -47,10 +57,15 @@ pub fn Shortcuts() -> impl IntoView {
             }
         });
         view! {
-            <li class="choice shortcut" class:selected=move || selected.get() == Some(index)>
+            <li
+                class="choice shortcut"
+                class:selected=move || selected.get() == Some(index)
+                class:runs=command.is_some()
+                on:click=move |_| run(app, command)
+            >
                 <Icon glyph=glyph(entry.section) />
                 <span class="choice-text"><strong>{entry.title}</strong></span>
-                <span class="choice-hint">{keys.collect_view()}</span>
+                <span class="choice-hint">{place}{keys.collect_view()}</span>
             </li>
         }
     };
@@ -71,20 +86,38 @@ pub fn Shortcuts() -> impl IntoView {
     view! {
         <PaletteFrame
             scope=Signal::stored(Scope { glyph: Glyph::Keyboard, name: "Shortcuts".into(), ..Default::default() })
-            placeholder="Search keyboard shortcuts".to_owned()
+            placeholder="Search commands and shortcuts".to_owned()
             query
             step
-            submit=|_| {}
-            footer=|| view! { <span class="palette-hint"><Keycaps keys=vec!["↑↓".to_owned()] />"Browse"</span> }
+            submit
+            footer=|| view! {
+                <span class="palette-hint"><Keycaps keys=vec!["↑↓".to_owned()] />"Browse"</span>
+                <span class="palette-hint"><Keycaps keys=vec!["↩".to_owned()] />"Run"</span>
+            }
         >
             <Show
                 when=move || { count.get() > 0 }
-                fallback=|| view! { <PaletteEmpty text="No matching shortcuts." /> }
+                fallback=|| view! { <PaletteEmpty text="No matching commands." /> }
             >
                 <ul class="palette-list" node_ref=list>{rows}</ul>
             </Show>
         </PaletteFrame>
     }
+}
+
+/// Closes the list and does it. Keys that views handle themselves do nothing here.
+fn run(app: App, command: Option<Command>) {
+    let Some(command) = command else { return };
+    app.close_overlay();
+    // The document has the keyboard again after that.
+    let run = move || {
+        if untrack(|| command.is_available(app)) {
+            command.run(app);
+        } else {
+            app.tell(format!("“{}” isn’t available here.", command.title()));
+        }
+    };
+    set_timeout(run, std::time::Duration::ZERO);
 }
 
 fn glyph(section: &str) -> Glyph {

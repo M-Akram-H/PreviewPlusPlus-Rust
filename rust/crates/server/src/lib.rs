@@ -9,6 +9,7 @@
 //! * `floating` knows what floats in windows of its own.
 //! * `left_open` brings back what was open before a crash.
 //! * `opening` finds the right window for a document, and `windows` knows which there are.
+//! * `recordings` records sound into notes.
 //! * `relinking` keeps links working when a file gets another name.
 //! * `terminal` connects a shell with the window that shows it.
 //! * `updates` looks for newer versions of the app.
@@ -26,6 +27,7 @@ mod left_open;
 mod moving;
 mod opening;
 mod projects;
+mod recordings;
 mod relinking;
 mod routes;
 mod state;
@@ -37,7 +39,7 @@ mod windows;
 pub use access::Access;
 pub use assets::text_of;
 pub use config::Config;
-pub use host::{Host, NoHost};
+pub use host::{Host, NoHost, QuickPlace};
 pub use moving::Under;
 pub use state::{App, StartError};
 
@@ -55,6 +57,11 @@ pub async fn serve(
 ) -> io::Result<()> {
     let (stopping, stopped) = oneshot::channel();
     let updates = updates::look_daily(app.clone());
+    let starting = app.clone();
+    tokio::task::spawn_blocking(move || {
+        starting.recover_recordings();
+        starting.update_icon_menu();
+    });
     let server = axum::serve(listener, router(app)).with_graceful_shutdown(async {
         stop.await;
         let _ = stopping.send(());

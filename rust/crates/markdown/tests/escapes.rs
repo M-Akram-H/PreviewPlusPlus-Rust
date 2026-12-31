@@ -7,7 +7,7 @@ use markdown::{RenderStyle, Resolver};
 struct Files;
 
 impl Resolver for Files {
-    fn resolve(&self, target: &str, _: bool) -> Option<String> {
+    fn resolve(&self, target: &str, _: bool, _: &str) -> Option<String> {
         Some(target.to_owned())
     }
     fn file_url(&self, path: &str) -> String {

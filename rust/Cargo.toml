@@ -102,7 +102,7 @@ windows = "0.62"
 # Server
 axum = "0.8"
 rust-embed = { version = "8", features = ["mime-guess"] }
-tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 # Backtraces keep their line numbers, and builds link much faster.
 [profile.dev]

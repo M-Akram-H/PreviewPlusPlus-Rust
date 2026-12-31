@@ -6,7 +6,7 @@
 mod bar;
 mod options;
 
-pub use bar::FindBar;
+pub use bar::{FindBar, Replacing};
 pub use options::{FindOptionsControls, flip_option};
 
 use crate::state::App;
@@ -19,6 +19,9 @@ pub struct Find {
     /// The same in the whole window, like the options.
     pub query: RwSignal<String>,
     pub options: RwSignal<FindOptions>,
+    /// The second row of the bar, in documents that can be changed.
+    pub is_replacing: RwSignal<bool>,
+    pub replacement: RwSignal<String>,
     /// How many matches there are. `None` while looking.
     pub total: RwSignal<Option<usize>>,
     /// Which one is shown, counted from zero.
@@ -35,6 +38,8 @@ impl Find {
             is_open: RwSignal::new(false),
             query: app.find_query,
             options: app.find_options,
+            is_replacing: app.is_replacing,
+            replacement: app.replacement,
             total: RwSignal::new(Some(0)),
             current: RwSignal::new(0),
             problem: RwSignal::new(None),
@@ -65,8 +70,12 @@ impl Find {
         (self.is_open.get() && !query.trim().is_empty()).then(|| (query, self.options.get()))
     }
 
-    /// The match after or before the current one, going around at the ends.
+    /// The match after or before the current one, going around at the ends. Without any there is something to type first.
     pub fn step(self, by: isize) -> Option<usize> {
+        if !self.is_open.get_untracked() {
+            self.open();
+            return None;
+        }
         let count = self.total.get_untracked().filter(|count| *count > 0)? as isize;
         let next = (self.current.get_untracked() as isize + by).rem_euclid(count) as usize;
         self.current.set(next);

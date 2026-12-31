@@ -6,7 +6,11 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use model::link::{Graph, GraphPlaces, LinkTarget, Mention, TagCount};
+use links::Index;
+use model::{
+    document::DocumentKind,
+    link::{Alias, Graph, GraphPlaces, LinkTarget, LinkedNote, Mention, NoteNames, UnlinkedMention},
+};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -26,10 +30,42 @@ pub async fn resolve(State(app): Shared, Path(id): Path<Uuid>, Query(link): Quer
     .await
 }
 
+/// Writes links to files into the note at `path`.
+pub async fn written(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Query(at): Query<At>,
+    Json(files): Json<Vec<String>>,
+) -> Result<Json<Vec<String>>> {
+    in_project(app, id, move |app, project| {
+        let format = app.store.settings()?.notes.link_format;
+        project
+            .with_index(|index| Json(files.iter().map(|file| project.link_to(index, file, &at.path, format)).collect()))
+    })
+    .await
+}
+
 pub async fn backlinks(State(app): Shared, Path(id): Path<Uuid>, Query(at): Query<At>) -> Result<Json<Vec<Mention>>> {
     in_project(app, id, move |_, project| {
         let path = project.to_library(&at.path);
         Ok(Json(named(project, project.with_index(|index| index.backlinks(&path))?)))
+    })
+    .await
+}
+
+/// Where other notes name the one at `path` without a link.
+pub async fn unlinked(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Query(at): Query<At>,
+) -> Result<Json<Vec<UnlinkedMention>>> {
+    in_project(app, id, move |_, project| {
+        let path = project.to_library(&at.path);
+        let mut found = project.with_index(|index| index.unlinked(&path))?;
+        for UnlinkedMention { mention, .. } in &mut found {
+            mention.path = project.local_name(std::mem::take(&mut mention.path));
+        }
+        Ok(Json(found))
     })
     .await
 }
@@ -40,8 +76,31 @@ fn named(project: &Project, mentions: Vec<Mention>) -> Vec<Mention> {
     mentions.into_iter().map(name).collect()
 }
 
-pub async fn tags(State(app): Shared, Path(id): Path<Uuid>) -> Result<Json<Vec<TagCount>>> {
-    in_project(app, id, |_, project| project.with_index(|index| Json(index.tags()))).await
+/// The other names of notes, and all tags.
+pub async fn names(State(app): Shared, Path(id): Path<Uuid>) -> Result<Json<NoteNames>> {
+    in_project(app, id, |_, project| {
+        let names = project.with_index(Index::note_names)?;
+        let local = |alias: Alias| Alias { path: project.local_name(alias.path), ..alias };
+        Ok(Json(NoteNames { aliases: names.aliases.into_iter().map(local).collect(), ..names }))
+    })
+    .await
+}
+
+/// The note that a link names. The answer is empty if it is none, or not there yet.
+pub async fn linked(
+    State(app): Shared,
+    Path(id): Path<Uuid>,
+    Query(link): Query<Link>,
+) -> Result<Json<Option<LinkedNote>>> {
+    in_project(app, id, move |_, project| {
+        let path = project.with_index(|index| project.find(index, &link.target, link.wiki, &link.from))?;
+        let is_note = |path: &String| DocumentKind::detect(path) == Some(DocumentKind::Markdown);
+        let Some(path) = path.filter(is_note) else { return Ok(Json(None)) };
+        let file = library::read_text(&project.folder, &path)?;
+        let headings = markdown::outline(&file.text).headings;
+        Ok(Json(Some(LinkedNote { path, file, headings })))
+    })
+    .await
 }
 
 #[derive(Deserialize)]
