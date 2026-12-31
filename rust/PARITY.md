@@ -151,6 +151,7 @@ Everywhere:
 - A tab that is pulled out of its window leaves its name at the window's edge, because a page cannot draw anything
   outside of its window. On Wayland and in browsers no window knows where the pointer is before the tab is let go: the
   line that shows where it will arrive is left out, and on Wayland the system chooses the place of a new window.
+- With more tabs than fit, the strip scrolls to the open one by itself.
 - A file from elsewhere whose tab moves into the window of a workspace is put on the workspace's list.
 - In full screen the bar opens at the very top, because there is no menu bar above it.
 - Focus Mode is Alt+Shift+B. Everything around the document goes and comes at once, as islands do here, because a

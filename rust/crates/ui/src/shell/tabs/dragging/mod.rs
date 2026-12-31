@@ -114,6 +114,11 @@ impl TabDrag {
         self.lifted.with(Option::is_some)
     }
 
+    /// Whether the button of the mouse is down on a tab, even if that has not moved yet.
+    pub fn is_held(self) -> bool {
+        self.lifted.with_untracked(Option::is_some) || self.grip.try_with_value(Option::is_some) == Some(true)
+    }
+
     pub fn is_settling(self) -> bool {
         self.lifted.with(|lifted| lifted.is_some_and(|lifted| lifted.is_settling))
     }

@@ -124,6 +124,12 @@ pub fn prefers_solid() -> Signal<bool> {
     prefers("(prefers-reduced-transparency: reduce)")
 }
 
+/// Whether somebody wants things to be in their place without moving there, right now.
+pub fn prefers_calm() -> bool {
+    let query = window().match_media("(prefers-reduced-motion: reduce)").ok().flatten();
+    query.is_some_and(|query| query.matches())
+}
+
 /// Whether a media query holds.
 pub(super) fn prefers(what: &str) -> Signal<bool> {
     let query = window().match_media(what).ok().flatten();

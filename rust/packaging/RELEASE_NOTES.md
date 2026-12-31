@@ -68,7 +68,7 @@ All of them are for Intel and AMD computers (x86-64). `SHA256SUMS` contains thei
 - **`Ctrl+F`** starts with the words you have selected.
 - **A new app icon.**
 - **Fixed:** with six windows open, the app stopped loading anything.
-- **Fixed:** the plus at the top sits right behind the last tab, also when files have long names. Tabs get narrower when there are many.
+- **Fixed:** the plus at the top sits right behind the last tab, also when files have long names. Tabs get narrower when there are many, and the strip scrolls to the open one.
 
 ## Known limits
 

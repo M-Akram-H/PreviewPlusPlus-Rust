@@ -2,6 +2,7 @@
 
 mod adders;
 mod dragging;
+mod in_sight;
 mod menu;
 mod strip_menu;
 mod tab;
@@ -33,11 +34,20 @@ pub fn TabBar() -> impl IntoView {
     let is_left_open = Memo::new(move |_| app.is_island_in_layout(Side::Left));
     let is_right_open = Memo::new(move |_| app.is_island_in_layout(Side::Right));
     let overflows = use_overflow(drag.strip, tabs);
+    in_sight::keep_open_tab_in_sight(drag);
     let has_list = move || app.settings.with(|settings| settings.views.is_visible(SidebarPanel::Tabs));
     let wheel = move |event: ev::WheelEvent| {
         // A wheel that only turns up and down pushes the strip sideways.
         if let Some(strip) = drag.strip.get_untracked().filter(|_| event.delta_x() == 0.0) {
             strip.set_scroll_left(strip.scroll_left() + event.delta_y() as i32);
+        }
+    };
+    // A tab at the edge is pressed first, and scrolls once the button is up again.
+    let click = move |event: ev::MouseEvent| {
+        let pressed = browser::closest(event.target(), "[data-tab]").and_then(|tab| tab.get_attribute("data-tab"));
+        let open = app.session.with_untracked(|session| session.active_tab);
+        if pressed.is_some_and(|pressed| pressed.parse().ok() == open) {
+            in_sight::show_open_tab(app, drag, true);
         }
     };
     let menu = PopupAt::new(None);
@@ -62,6 +72,7 @@ pub fn TabBar() -> impl IntoView {
                 class:outside=move || drag.is_outside()
                 node_ref=drag.strip
                 on:wheel=wheel
+                on:click=click
             >
                 <div class="tab-line" role="tablist" aria-label="Open documents">
                     <For each=move || tabs.get() key=|id| *id let(id)>
