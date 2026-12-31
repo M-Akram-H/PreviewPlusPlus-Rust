@@ -133,6 +133,16 @@ async fn groups_from_outside_come_into_the_window_in_front() {
     while !matches!(events.next().await, ServerEvent::Problem { .. }) {}
 }
 
+/// A browser has six ordinary connections to a server, for all windows together. Once each window kept one of them, and
+/// the seventh window stayed empty.
+#[tokio::test]
+async fn an_open_window_takes_no_ordinary_connection() {
+    let app = TestApp::start().await;
+    let address = format!("/api/events?window={}", Uuid::new_v4());
+    let answer = tokio::time::timeout(Duration::from_secs(5), app.get(&address)).await.expect("it would stay open");
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_closed_window_can_come_back() {
     let app = TestApp::start().await;

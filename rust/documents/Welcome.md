@@ -5,7 +5,7 @@ list on the left right away.
 
 - [ ] Drop a PDF into the window and select some text to highlight it
 - [ ] Press `Ctrl+T`, or `Alt+T` in a browser, to jump to any document
-- [ ] Press `Ctrl+Shift+F` to search in all of them
+- [ ] Press `Ctrl+O` to search in all of them
 - [ ] Type two opening brackets in a note to link to another document, like [[Welcome]]
 
 Notes are plain Markdown files. Maths, diagrams and code work without an internet connection:

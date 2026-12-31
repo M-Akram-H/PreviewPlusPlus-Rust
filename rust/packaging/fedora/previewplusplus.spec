@@ -1,5 +1,5 @@
 Name:           previewplusplus
-Version:        0.7.1
+Version:        0.8.0
 Release:        1%{?dist}
 Summary:        Read and annotate PDFs, and write linked notes next to them
 # Ours first, then those of the libraries. Their texts are in THIRD-PARTY-LICENSES.txt.
@@ -21,6 +21,7 @@ Recommends:     libheif-tools
 # Play sound and videos in notes, and record.
 Recommends:     gstreamer1-plugins-base
 Recommends:     gstreamer1-plugins-good
+Recommends:     gstreamer1-plugins-bad-free
 Recommends:     gstreamer1-plugin-openh264
 # Asks for the password when the app updates itself.
 Recommends:     polkit
@@ -70,6 +71,14 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/com.previewplusplus.a
 %{_prefix}/lib/sushi/plugins-1/previewplusplus.js
 
 %changelog
+* Thu Dec 31 2026 Preview++ contributors - 0.8.0-1
+- Records into a note, presents a note as slides, and shows notes, sound and videos inside notes
+- Fills in forms in PDFs, sets bookmarks, and annotates PDFs that have a password
+- Finds and replaces, runs commands from Ctrl+K, and searches in files with Ctrl+O
+- Makes daily notes and notes from templates, folds headings, and finds mentions that are no links yet
+- Crops pictures, and keeps turned ones
+- Opens workspaces from the right-click menu of its icon, which is new as well
+
 * Mon Dec 28 2026 Preview++ contributors - 0.7.1-1
 - Puts $, quotes and brackets around selected words in a note with Ctrl+Shift+4 to 9
 

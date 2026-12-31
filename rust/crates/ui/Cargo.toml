@@ -21,7 +21,7 @@ vim.workspace = true
 serde_json.workspace = true
 uuid = { workspace = true, features = ["js"] }
 console_error_panic_hook = "0.1"
-gloo-net = { version = "0.8", default-features = false, features = ["eventsource", "http", "json"] }
+gloo-net = { version = "0.8", default-features = false, features = ["http", "json", "websocket"] }
 futures-util = { version = "0.3", default-features = false }
 js-sys = "0.3"
 leptos = { version = "0.8", features = ["csr"] }

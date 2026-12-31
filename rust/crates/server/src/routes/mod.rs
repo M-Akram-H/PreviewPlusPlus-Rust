@@ -3,6 +3,7 @@
 mod app;
 mod books;
 mod elsewhere;
+mod events;
 mod files;
 mod floating;
 mod fonts;
@@ -57,7 +58,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/logout", post(access::logout))
         .route("/capabilities", get(app::capabilities))
         .route("/menu", put(app::put_in_menu))
-        .route("/events", get(app::events))
+        .route("/events", get(events::listen))
         .route("/settings", get(app::settings).put(app::save_settings))
         .nest("/update", update_routes())
         .route("/folders", get(workspaces::folders))

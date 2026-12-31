@@ -12,6 +12,13 @@ pub fn encode(text: &str) -> String {
     js_sys::encode_uri_component(text).into()
 }
 
+/// The address of a WebSocket. Older browsers want all of it.
+pub fn socket(address: &str) -> String {
+    let origin = leptos::prelude::window().location().origin().unwrap_or_default();
+    // "https" becomes "wss".
+    format!("{}{address}", origin.replacen("http", "ws", 1))
+}
+
 /// What the find bar asks for, as a part of an address.
 pub fn finding(query: &str, options: FindOptions) -> String {
     let FindOptions { match_case, whole_word, regex, relaxed } = options;

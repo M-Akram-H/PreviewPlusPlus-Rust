@@ -18,7 +18,7 @@ pub use app::*;
 pub use door::needs_password;
 pub use floating::*;
 pub use recording::*;
-pub use request::{Result, encode};
+pub use request::{Result, encode, socket};
 pub use signatures::*;
 pub use tabs::*;
 pub use updates::*;

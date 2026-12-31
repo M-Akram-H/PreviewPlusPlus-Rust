@@ -3,7 +3,9 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode, header},
     response::Response,
+    serve::Listener,
 };
+use futures_util::StreamExt;
 use http_body_util::BodyExt;
 use library::TrashCan;
 use model::{
@@ -24,6 +26,8 @@ use std::{
     },
 };
 use tempfile::TempDir;
+use tokio::io::DuplexStream;
+use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
 use tower::ServiceExt;
 use update::{Install, Source, UpdateError, Updater};
 use uuid::Uuid;
@@ -274,23 +278,43 @@ impl Source for Pretend {
 }
 
 /// What a window hears from the server.
-pub struct Events(Body);
+pub struct Events(WebSocketStream<DuplexStream>);
 
 impl TestApp {
     pub async fn events(&self, address: &str) -> Events {
-        let request = request(Method::GET, address).body(Body::empty()).unwrap();
-        Events(self.router.clone().oneshot(request).await.unwrap().into_body())
+        // A line inside of this process, so that tests can let time fly.
+        let (here, there) = tokio::io::duplex(64 * 1024);
+        tokio::spawn(axum::serve(Once(Some(there)), self.router.clone()).into_future());
+        Events(client_async(format!("ws://localhost{address}"), here).await.unwrap().0)
     }
 }
 
 impl Events {
     pub async fn next(&mut self) -> ServerEvent {
         loop {
-            let frame = self.0.frame().await.unwrap().unwrap().into_data().unwrap();
             // Everything else is a sign of life.
-            if let Some(event) = std::str::from_utf8(&frame).unwrap().strip_prefix("data: ") {
-                return serde_json::from_str(event.trim()).unwrap();
+            if let Message::Text(event) = self.0.next().await.unwrap().unwrap() {
+                return serde_json::from_str(&event).unwrap();
             }
         }
+    }
+}
+
+/// Takes a single visitor.
+struct Once(Option<DuplexStream>);
+
+impl Listener for Once {
+    type Io = DuplexStream;
+    type Addr = ();
+
+    async fn accept(&mut self) -> (DuplexStream, ()) {
+        match self.0.take() {
+            Some(visitor) => (visitor, ()),
+            None => std::future::pending().await,
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<()> {
+        Ok(())
     }
 }

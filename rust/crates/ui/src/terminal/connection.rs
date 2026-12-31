@@ -1,5 +1,6 @@
 //! The line between a shell on the server and its screen here.
 
+use crate::api;
 use model::terminal::{TerminalNews, TerminalRequest};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -40,8 +41,8 @@ impl Said {
 impl Connection {
     /// `at` is a folder, or a file to start beside.
     pub fn open(at: &str, columns: usize, rows: usize, heard: impl Fn(Heard) + Clone + 'static) -> Option<Self> {
-        let at = crate::api::encode(at);
-        let socket = WebSocket::new(&format!("/api/terminal?at={at}&columns={columns}&rows={rows}")).ok()?;
+        let address = format!("/api/terminal?at={}&columns={columns}&rows={rows}", api::encode(at));
+        let socket = WebSocket::new(&api::socket(&address)).ok()?;
         socket.set_binary_type(BinaryType::Arraybuffer);
         let waiting = Rc::new(RefCell::new(Some(Vec::new())));
         let opened = Closure::<dyn Fn()>::new({

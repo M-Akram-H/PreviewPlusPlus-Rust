@@ -10,8 +10,8 @@ to look before calling something finished, and to tick off what gets done.
 - **Partly**: works, but something named here is missing.
 - **Missing**: there is nothing yet.
 
-The Swift files named here are in the repository of the macOS app. The last look at it was on 28 December
-2026, at version 2.2.0, commit [`27a5b6c`](https://github.com/CptChangotra/PreviewPlusPlus/commit/27a5b6c).
+The Swift files named here are in the repository of the macOS app. The last look at it was on 31 December
+2026, at version 2.3.1, commit [`c942359`](https://github.com/CptChangotra/PreviewPlusPlus/commit/c942359).
 
 ## The window
 
@@ -25,9 +25,10 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Pills above a document | `NavigationPillView`, `WorkspaceDocumentControls` | `shell/pills` | Same |
 | Menus and shortcuts | `PreviewCommands` | `commands` | Same, but for the list under “Decided differently” |
 | Quick open | `QuickOpenAddressBar` | `overlays/quick_open` | Works, with the search on the whole computer |
-| Search in the workspace | `WorkspaceContentSearchView` | `overlays/search` | Works, with options, file types and copying. Results of a long search show up while it goes on |
+| Search in the workspace, and on the whole computer | `WorkspaceContentSearchView`, `WorkspaceContentSearch` | `overlays/search`, `server/documents/search` | Works, with options, file types and copying. Results of a long search show up while it goes on |
 | Names of buttons under the pointer | `ChromeButton` | `widgets/hover_label` | Same |
-| Shortcut guide | `ShortcutGuideView` | `overlays/shortcuts` | Same |
+| All commands and shortcuts, to look through and to run | `ShortcutGuideView` | `overlays/shortcuts` | Same |
+| Open Recent | `AppCoordinator`, `PreviewCommands` | `state/opened_files`, `storage/opened_files` | Same |
 | Settings, eight tabs | `SettingsView` | `overlays/settings` | Same, and light or dark for the whole app |
 | Light or dark for each kind of document | `DocumentAppearance`, `DocumentAppearanceChoices` | `model/settings/appearance`, `state/preferences` | Same. Code follows the choice for text |
 | The wave between light and dark | `AppearanceSweep`, `SystemAppearanceWave`, `EPUBPageWave`, `InteractivePDFView+PageAppearanceWave` | `js/wave.js`, `state/look`, `pdf/dark_pages` | Same, see “Decided differently” |
@@ -41,6 +42,7 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Picture in Picture | `PictureInPictureView` | `shell/floating` | Works: details not compared |
 | Tour | `TutorialCardView` | `tour` | Works |
 | Own window frame with buttons in the island | `WindowChromeConfigurator` | `shell/frame`, `desktop/window/frame` | Works |
+| Workspaces in the menu of the app's icon | `DockTilePlugIn`, `AppCoordinator` | `desktop/icon_menu` | Works: not tried on Windows yet, see “Decided differently” |
 | Files dropped on the window | `WorkspaceWindowView`, `SidebarDropTargets` | `state/dropped` | Works |
 
 ## The left island
@@ -61,6 +63,14 @@ The Swift files named here are in the repository of the macOS app. The last look
 | Part | Swift, in `Sources/PreviewMarkdown` | Rust | State |
 | :--- | :--- | :--- | :--- |
 | Editor that shows the finished note while typing | `Editor/MarkdownEditorCoordinator+Live`, `MarkdownSyntaxHighlighter` | `live`, `ui/notes/editor` | Same |
+| Notes, sections and paragraphs inside a note | `MarkdownExcerpt`, `MarkdownFileEmbed` | `markdown/excerpt`, `live/excerpt`, `ui/notes/embeds` | Same |
+| Sound and videos inside a note, any file dropped | `EmbeddedMediaView`, `WorkspaceSessionController+Markdown` | `server/routes/media`, `ui/notes/attachments` | Same, with the player of the web view |
+| Recording into a note | `NoteRecorder`, `RecordingFile`, `RecordingBar`, `NoteRecording` | `server/recordings`, `js/record.js`, `state/recording`, `shell/recording_bar` | Works, without transcripts |
+| Slides | `MarkdownSlides`, `MarkdownSlidesView`, `SlidesWindow` | `markdown/slides`, `ui/notes/slides` | Works, over the window instead of in one of its own |
+| Daily notes, templates, a selection moved to a new note | `MarkdownTemplate`, `WorkspaceSessionController+NewNotes` | `ui/notes/template`, `ui/notes/splitting`, `state/new_notes` | Same |
+| Folded headings | `MarkdownFolding` | `live/folding`, `ui/notes/editor/folding` | Same |
+| Find and Replace | `WorkspaceSessionController+Search`, `MarkdownEditorController` | `find/template`, `ui/notes/replacing` | Same, in code as well |
+| Outgoing links, unlinked mentions, all tags | `NoteLinksView`, `WorkspaceLinkIndex+Links`, `LinkedTexts` | `links`, `ui/tools/links` | Same |
 | PDFs inside a note | `EmbeddedPDF`, `EmbeddedPDFWebBridge` | `ui/notes/embeds` | Works, with resizing, selecting and highlighting |
 | Lists, pairs, completion | `MarkdownList`, `MarkdownPairs`, `MarkdownAutocompleteEngine` | `ui/notes` | Same |
 | Reading view, callouts, tables, code colours | `Rendering`, `CodeSyntaxHighlighter` | `markdown`, `highlight` | Same |
@@ -73,12 +83,15 @@ The Swift files named here are in the repository of the macOS app. The last look
 
 | Part | Swift, in `Sources/PreviewPDF` | Rust | State |
 | :--- | :--- | :--- | :--- |
-| Reading, zoom, dark pages, selection | `PDFCanvas` | `pdf`, `ui/pdf` | Works |
+| Reading, zoom, dark pages, selection | `PDFCanvas`, `PDFDarkMarks` | `pdf`, `ui/pdf` | Works |
 | Highlight, underline, strike through, notes, ink, eraser | `PDFDocumentEngine+Annotations`, `PDFInkEraser` | `pdf/annotations`, `ui/pdf` | Works |
-| Text boxes | `TextBoxController`, `TextBoxSettingsView` | `fonts`, `ui/pdf` | Works, with fonts, styles, frames, fills and defaults |
+| Text boxes | `TextBoxController`, `TextBoxSettingsView`, `TextBoxVisibleStyle` | `fonts`, `ui/pdf`, `pdf/annotations/visible` | Works, with fonts, styles, frames, fills and defaults. Those of other programs keep their look when they are moved |
 | Pictures on a page | `ImageObjectController` | `ui/pdf` | Works, with rotating, cropping and layers |
 | Signatures | `SignaturePadView`, `SavedSignature` | `overlays/signature`, `state/signatures` | Works |
 | Pages: add, delete, move, merge, extract, slide in | `PDFDocumentEngine+Pages` | `pdf/pages` | Works |
+| Forms, and buttons that show and hide things | `PDFFormActions`, and PDFKit | `pdf/forms`, `ui/pdf/page/form` | Works. What a form calculates with JavaScript is left out |
+| Bookmarks, Go to Page | `PDFDocumentEngine+Bookmarks` | `pdf/navigation/bookmarks`, `ui/pdf/actions/bookmarks` | Same |
+| PDFs with a password | `LockedPDFView` | `pdf/rights`, `ui/pdf/locked` | Same |
 | Redaction | `PDFRedaction` | `pdf`, `ui/pdf/redaction` | Works |
 | Export flattened, convert to Markdown | `WorkspaceSessionController+DocumentExport` | `pdf`, `state` | Works |
 | Rail with thumbnails | `MarkdownWorkspaceView`, settings | `ui/pdf` | Works |
@@ -87,8 +100,8 @@ The Swift files named here are in the repository of the macOS app. The last look
 
 | Part | Swift | Rust | State |
 | :--- | :--- | :--- | :--- |
-| Books | `EPUBReaderView`, `EPUBAppearancePanelView` | `epub`, `ui/book` | Works, with the search through a whole book and Copy with Source |
-| Pictures | `ImageViewerView` | `pictures`, `ui/picture` | Works, HEIC and TIFF included |
+| Books | `EPUBReaderView`, `EPUBAppearancePanelView`, `EPUBSelectionReader` | `epub`, `ui/book` | Works, with the search through a whole book, bookmarks, printing and Copy with Source |
+| Pictures, turned and cropped | `ImageViewerView`, `ImageCropView`, `ImageEditor` | `pictures`, `ui/picture` | Works, HEIC and TIFF included |
 | Graph | `WorkspaceGraphView`, `GraphLayoutEngine` | `graph`, `ui/graph` | Same |
 | Rich text | `RTFDocument` | `rtf`, `ui/notes/rich` | Works. Files with tables or footnotes are read-only |
 | JSON | `PlainTextDocumentView` | `ui/notes/json` | Works |
@@ -117,6 +130,8 @@ What only exists on a Mac, and what takes its place:
 | The system's accent colour in links | a quiet blue |
 | Reveal in Finder | Show in Files or in Explorer, or Download in a browser |
 | ⌥⌘←/→ and ⌥⌘↑/↓, taken by other uses of Ctrl+Alt | Alt+Shift+←/→ and Alt+Shift+↑/↓ |
+| ⌃G for Go to Page, taken by Go to Line | Alt+G |
+| The menu of the app in the Dock | the right-click menu of its icon in the dash, the app menu, the taskbar or the start menu |
 
 ## Decided differently
 
@@ -147,6 +162,11 @@ Everywhere:
   screen is F11 and in the View menu.
 - The window can be moved by every empty spot at its upper edge, and some of it stays empty however many
   tabs there are. A double click there maximizes it.
+- Open File… and Open Workspace… are two commands (Ctrl+Shift+O and Ctrl+Alt+O). A dialog of GNOME or Windows offers files or
+  folders, never both.
+- The menu of the app's icon needs an icon that the system knows. The AppImage has one after “Add to the App Menu”. On
+  Fedora, the app puts an entry with the workspaces into `~/.local/share/applications`, in place of the one of the
+  package, for as long as there are any. On Windows they are a list of tasks.
 - The search on the whole computer looks at documents, desktop and downloads first, then at the rest of
   the home folder, four folders deep. In a container it stays in the documents.
 
@@ -158,6 +178,11 @@ PDFs:
 - Marks can be selected and deleted by clicking on them.
 
 Notes and rich text:
+- Recordings are Ogg files with Opus, which every browser can make and play. macOS makes M4A files, which play here as well.
+- The window that records has to stay open. Closing it ends the recording, which still ends up in the note. On macOS the
+  app itself records.
+- Any file can be dropped into a note, and scripts and programs open in no other app by a click: the app only shows where
+  they are, as on macOS.
 - Printing asks for a title but not for an author, which a printer's dialog cannot store.
 - The width in `![[file.pdf|300]]` only changes the picture that is shown before the PDF is loaded.
 - Rich text with tables or footnotes opens read-only. On macOS, saving it loses them.
@@ -180,8 +205,10 @@ Files from elsewhere:
 
 ## Not there
 
-- Translating PDFs. macOS does it with a translator of its own, on the computer. Linux and Windows offer none to apps,
+- Translating PDFs, notes and texts. macOS does it with a translator of its own, on the computer. Linux and Windows offer none to apps,
   and one from the internet would see what you read.
+- Transcripts of recordings. macOS writes down what was said with speech models of its own. Windows' own understands
+  short commands rather than lectures, and Linux has none.
 - “Author” in the print sheet, “Share…”, “More Fonts…” and app icons in Open With, for the reasons above.
 - A copy of files from elsewhere, for when the original is gone. macOS keeps one in a cache. Here such a
   tab says that its file is missing.

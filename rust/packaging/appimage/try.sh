@@ -108,6 +108,12 @@ wait_until "the window shows a note" shows Lecture.md
 "$HOME/bin/ppp" hello.py
 wait_until "the running app takes over the next file" shows hello.py
 check "it gets into the menu" ask menu --request PUT --data true
+# As in the settings of a workspace.
+place="$(ask workspaces --data "{\"root\": \"$HOME/notes\"}" | grep -o '"id": *"[^"]*"' | head -1 | cut -d '"' -f 4)"
+ask settings | sed "s/\"icon_workspaces\": *\[\]/\"icon_workspaces\": [\"$place\"]/" > /tmp/settings.json
+check "a workspace gets into the menu of its icon" ask settings --request PUT --data @/tmp/settings.json
+check "the entry has it" grep --quiet "open-workspace?id=$place" \
+    "$HOME/.local/share/applications/com.previewplusplus.app.desktop"
 check "the entry is in order" desktop-file-validate "$HOME/.local/share/applications/com.previewplusplus.app.desktop"
 check "“Open With” knows it" grep --quiet 'text/markdown=.*com.previewplusplus' "$HOME/.local/share/applications/mimeinfo.cache"
 check "ppp is where the terminal finds it" sh -c "'$HOME/.local/bin/ppp' --version > /dev/null"

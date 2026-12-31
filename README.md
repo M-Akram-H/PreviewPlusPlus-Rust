@@ -88,7 +88,9 @@ and about building from source, is in [rust/README.md](rust/README.md).
 - **Split panes**: Drag a tab to the side of a document, or press `Ctrl+\`.
 - **Focus Mode (`Alt+Shift+B`)**: Hides everything but the document. Point at the top edge for your tabs and controls.
 - **Move tabs between windows**: Drag a tab onto another window, or pull it out into its own. Unsaved edits and undo history go with it. Also in the tab's right-click menu under **Move to Window**.
-- **Find anything**: Quick Open (`Ctrl+T`), search inside every file (`Ctrl+Shift+F`), hold `Ctrl` over a file to preview it.
+- **Find anything**: Quick Open (`Ctrl+T`), search inside every file (`Ctrl+O`), hold `Ctrl` over a file to preview it. `Backspace` with nothing typed searches your whole computer.
+- **Run any command (`Ctrl+K`)**: Type what you want to do and press `Enter`. The list shows the shortcuts, too.
+- **Workspaces in the app's icon**: Right-click it and pick one, even while the app is closed. Choose which ones in **Settings → Workspaces**.
 - **Pods**: Add a folder from outside a workspace, such as your book library, to search it and link to its files.
 - **Import**: **File → Import Files…** and **Import Folder…** copy whatever you choose into your workspace.
 - **All your highlights in one list (`Alt+3`)**: Search the highlights and notes from every PDF and EPUB in a workspace, and copy them with links back to the source.
@@ -103,15 +105,24 @@ and about building from source, is in [rust/README.md](rust/README.md).
 - **Edit pages**: Merge, reorder, rotate or delete pages, or add blank, ruled and grid ones.
 - **Look before you jump**: Hold `Ctrl` over a link in a PDF to see where it leads.
 - **True redaction**: Exports a copy with the marked content actually removed. The original stays untouched.
+- **Fill in forms**: What you type, tick or choose is saved in the file. Buttons that show and hide parts of a page work as well.
+- **Bookmarks (`Ctrl+Alt+Shift+B`)**: They are part of the PDF, so other readers show them. **Go to Page** is `Alt+G`.
+- **PDFs with a password**: Unlock them, and annotate them if their author allows it.
 - **Search scans**: Finds text in scanned PDFs and images, on your computer.
 
 ### Notes
 - **Markdown and LaTeX**: Live editor with slash commands. Math, tables and images show up right where you write them.
+- **Record a lecture (`Alt+Shift+R`)**: It records into the open note while you write or switch tabs, and survives a crash.
+- **Present as slides (`Ctrl+Alt+P`)**: `---` between empty lines starts a new slide. Without any, each heading gets one.
+- **Drop any file into a note**: PDFs, pictures, sound and videos show right there, everything else becomes a link.
+- **Notes inside notes**: `![[Note]]` shows another note, `![[Note#Heading]]` a section, `![[Note#^name]]` a paragraph.
+- **Daily notes and templates**: Set them up in **Settings → Markdown**. A selection can become a note of its own.
+- **Find and Replace (`Ctrl+Alt+F`)**, headings that fold, `%%comments%%` that only you see, and `^[quick footnotes]`.
 - **Signs around words**: Select some words and press `Ctrl+Shift+4` for `$…$`, or `5` to `9` for quotes and brackets.
 - **Formulas without knowing LaTeX**: Pick from about 850 symbols, or type a word such as `/fraction`. Mistakes are explained, mostly with a button that corrects them.
 - **Diagrams without knowing Mermaid**: Pick a flowchart, sequence, mind map, plan, chart or one of many building blocks, and it fits itself into your diagram. `Tab` goes from word to word, the picture grows along below, and mistakes are explained with a button that corrects them.
 - **Vim motions**: Modes, counts, text objects and `.`. Off by default: **Settings → Markdown**.
-- **Linked notes**: `[[wikilinks]]` with suggestions, backlinks, `#tags` and a knowledge graph (`Ctrl+Alt+Shift+G`). Links keep working after you rename, move or tag a file in the app.
+- **Linked notes**: `[[wikilinks]]` with suggestions, also for headings and paragraphs, backlinks, mentions that are no links yet, `#tags` and a knowledge graph (`Ctrl+Alt+Shift+G`). Links keep working after you rename, move or tag a file in the app.
 - **Copy with Source (`Alt+Shift+C`)**: Paste a quote into a note with a link back to its page, or to the passage in a book.
 
 <p align="center">
@@ -128,11 +139,11 @@ and about building from source, is in [rust/README.md](rust/README.md).
 </p>
 
 ### And more
-- **EPUBs and images**: Read and view them in the same window. Books can't run scripts or go online.
+- **EPUBs and images**: Read and view them in the same window. Books can't run scripts or go online. Bookmark a paragraph, crop or turn a picture.
 - **Status tags**: Mark files `todo`, `doing` or `done`.
 - **Ask ChatGPT, Claude or Gemini**: Copies your document's text and opens the site. No API key, and nothing is sent until you paste. Can be turned off in **Settings**.
 
-Press `Ctrl+K` for the list of all shortcuts, with a search. In a browser some of them have other keys,
+Press `Ctrl+K` for all commands and their shortcuts. In a browser some of them have other keys,
 because browsers keep a few for themselves.
 
 ## `ppp` CLI

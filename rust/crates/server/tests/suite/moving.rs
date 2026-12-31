@@ -12,7 +12,7 @@ use model::{
 };
 use serde_json::json;
 use server::Under;
-use std::sync::atomic::Ordering;
+use std::{sync::atomic::Ordering, time::Duration};
 use uuid::Uuid;
 
 /// A window that listens, and what it hears.
@@ -187,5 +187,7 @@ async fn the_menu_names_the_other_windows_by_age() {
     assert_eq!(others(windows[2].0).await, [named(0, &app.workspace.name), named(1, "b.md")]);
     let first = windows[0].0;
     drop(windows.remove(1));
-    assert_eq!(others(first).await.len(), 1, "a window that is gone is none");
+    // A window that is gone is none, as soon as the server has noticed.
+    let forgotten = async { while others(first).await.len() > 1 {} };
+    assert!(tokio::time::timeout(Duration::from_secs(5), forgotten).await.is_ok());
 }

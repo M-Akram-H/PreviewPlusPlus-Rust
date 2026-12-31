@@ -4,22 +4,17 @@ use super::{Shared, blocking};
 use crate::{
     Access,
     error::{AppError, Result},
-    windows::Connection,
 };
 use axum::{
     Json,
     extract::{Query, State},
-    response::sse::{Event, KeepAlive, Sse},
 };
-use futures_util::{Stream, StreamExt};
 use model::{
     app::{Capabilities, ErrorCode},
     event::ServerEvent,
     settings::Settings,
 };
 use serde::Deserialize;
-use std::convert::Infallible;
-use tokio_stream::wrappers::BroadcastStream;
 use uuid::Uuid;
 
 pub async fn capabilities(State(app): Shared) -> Result<Json<Capabilities>> {
@@ -63,29 +58,4 @@ pub async fn save_settings(State(app): Shared, Query(from): Query<From>, Json(se
         Ok(())
     })
     .await
-}
-
-/// A stream of [`ServerEvent`]s.
-pub async fn events(
-    State(app): Shared,
-    Query(from): Query<From>,
-) -> Sse<impl Stream<Item = std::result::Result<Event, Infallible>>> {
-    let connection = from.window.map(|window| Connection::new(app.clone(), window));
-    let (waiting, events) = app.listen();
-    // Read after listening has begun, so that no change falls in between.
-    let update = app.config.updater.state().map(|update| ServerEvent::UpdateChanged { update: Some(update) });
-    let floating = app.floating.all();
-    let floating = (!floating.is_empty()).then_some(ServerEvent::FloatingChanged { all: floating });
-    let recording =
-        app.recordings.state().map(|recording| ServerEvent::RecordingChanged { recording: Some(recording) });
-    // A window that fell behind misses events, and catches up with the next one.
-    let events = BroadcastStream::new(events).filter_map(async |event| event.ok());
-    let messages = futures_util::stream::iter(recording.into_iter().chain(waiting).chain(update).chain(floating))
-        .chain(events)
-        .map(move |event| {
-            // Belongs to the stream, so both end together.
-            let _ = &connection;
-            Ok(Event::default().json_data(event).unwrap_or_default())
-        });
-    Sse::new(messages).keep_alive(KeepAlive::default())
 }

@@ -10,7 +10,7 @@ use crate::{
     steering::Steering,
 };
 use futures_util::StreamExt;
-use gloo_net::eventsource::futures::EventSource;
+use gloo_net::websocket::{Message, futures::WebSocket};
 use leptos::{prelude::*, task::spawn_local};
 use model::{event::ServerEvent, moving::Destination, session::Session, window::Start, workspace::WorkspaceKind};
 use std::time::Duration;
@@ -207,12 +207,11 @@ impl App {
 
     /// Reacts to what happens outside this window, until the server does not let it listen any more.
     pub(super) async fn listen(self) {
-        let Ok(mut source) = EventSource::new(&format!("/api/events?window={}", self.window)) else { return };
-        let Ok(mut messages) = source.subscribe("message") else { return };
+        let Ok(mut messages) = WebSocket::open(&api::socket(&format!("/api/events?window={}", self.window))) else {
+            return;
+        };
         while let Some(message) = messages.next().await {
-            // After a broken connection the browser comes back by itself. This is one that it has given up.
-            let Ok((_, message)) = message else { return };
-            let text = message.data().as_string().unwrap_or_default();
+            let Ok(Message::Text(text)) = message else { return };
             match serde_json::from_str(&text) {
                 Ok(ServerEvent::FilesChanged { workspace, paths })
                     if self.workspace.get_untracked() == Some(workspace) =>

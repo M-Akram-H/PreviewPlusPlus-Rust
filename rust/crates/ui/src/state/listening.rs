@@ -1,7 +1,5 @@
-//! Hears what happens outside this window for as long as it is there, also after the server has refused that once.
-//!
-//! When a connection breaks, the browser comes back by itself. It gives up when it gets a refusal instead, for example
-//! because the password has changed.
+//! Hears what happens outside this window for as long as it is there, also after the connection broke, or after the
+//! server has refused it, for example because the password has changed.
 
 use super::App;
 use crate::{api, browser};

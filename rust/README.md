@@ -80,7 +80,8 @@ refuses it. The build takes about ten minutes the first time.
 
 The desktop app keeps its own data in `~/.local/share/previewplusplus` and moves deleted files to the
 system's trash. Scanned pages can be read when `tesseract` is installed. In GNOME's file manager, the
-space bar shows notes and books at a glance.
+space bar shows notes and books at a glance. Sound and videos in notes, and recording, need the plugins of GStreamer,
+which `dnf` installs along with the app.
 
 ## On any other Linux
 
@@ -98,6 +99,8 @@ deleting the file removes the app. Your documents and the app's own data in `~/.
   you may change.
 - **If it does not start** and says something about FUSE, install the package `fuse3`, or start it with
   `--appimage-extract-and-run`.
+- **Sound and videos** in notes play, and recording works, with PulseAudio or PipeWire. Videos of newer phones in
+  HEVC do not.
 - **Scans** can be read when `tesseract` is installed, which some systems call `tesseract-ocr`. Photos in HEIC need
   the tools of `libheif`, which Ubuntu and Debian call `libheif-examples`.
 
@@ -195,12 +198,15 @@ ppp serve --help           run the browser version without Docker
 - **Redaction** writes a copy in which every page is a picture. Nothing hidden is left in it, and
   its text can no longer be selected.
 - **Saving** rewrites the whole PDF, so a digital signature in it is no longer valid afterwards.
-- **Encrypted PDFs** can be read but not changed.
+- **PDFs with a password** can be annotated if their author allows it, and keep it. Their forms can be filled in, too.
 - **Rich text** with tables or footnotes can be read but not changed. macOS loses them when saving.
 - **Photos in HEIC** need a decoder. Fedora does not include it: `libheif-freeworld` from RPM Fusion. On
   Windows it is the “HEIF Image Extensions” from the Microsoft Store, if they are not there already.
-- **In a browser** there is no terminal, and files are copied to the server before they are opened.
+- **In a browser** there is no terminal, and files are copied to the server before they are opened. Browsers only let a
+  page record on `localhost` or over HTTPS.
 - **On Windows**, files can be copied from the app's list into the Explorer, but not dragged there.
+- **Translations and transcripts** are missing. macOS makes them with models of its own, which Linux and Windows do not
+  have.
 - **The code editor** and the version for the browser exist only here.
 - **The design** is that of the macOS app. Fonts, icons and glass effects that belong to Apple are
   replaced by similar ones, and ⌘ becomes Ctrl.

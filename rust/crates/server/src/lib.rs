@@ -46,7 +46,7 @@ pub use state::{App, StartError};
 use std::{future::Future, io, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::oneshot};
 
-/// How long requests may take to finish after `stop`. Open windows hold an event stream that never ends.
+/// How long requests may take to finish after `stop`. A film that somebody watches can take hours.
 const GRACE: Duration = Duration::from_secs(2);
 
 /// Serves requests until `stop` completes.

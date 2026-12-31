@@ -54,7 +54,7 @@ done
 for part in coreelements typefindfunctions playback app autodetect pulseaudio \
     audioconvert audioresample audiomixer audiofx interleave volume videoconvert videoscale \
     ogg matroska isomp4 wavparse id3demux audioparsers opusparse videoparsersbad \
-    opus vorbis flac mpg123 faad vpx openh264; do
+    opus vorbis flac mpg123 faad vpx openh264 debugutilsbad subenc; do
     add "$system/gstreamer-1.0/libgst$part.so"
 done
 add "$system/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"

@@ -27,14 +27,14 @@ Each has one job. Arrows only point downwards: nothing in a lower row knows abou
 | Server | `server` | routes, access control, open workspaces, undo history |
 | | `shell` | a login shell for the terminal |
 | | `glance` | the page that a file manager shows of a note or a book |
-| Documents | `pdf` | reads, renders, annotates, rearranges and redacts |
+| Documents | `pdf` | reads, renders, annotates, rearranges and redacts, and fills in forms |
 | | `fonts` | finds fonts and turns text into shapes for text boxes |
 | | `markdown` | outline, links and tags of notes, and their HTML |
 | | `live` | draws a note while it is being edited, line by line |
-| | `find` | looks for words, with the options of the find bar |
+| | `find` | looks for words, with the options of the find bar, and replaces them |
 | | `epub` | reads books |
 | | `rtf` | reads, changes and writes rich text |
-| | `pictures` | turns TIFF and HEIC into what browsers know |
+| | `pictures` | turns TIFF and HEIC into what browsers know, and turns and crops pictures |
 | | `ocr` | reads scans, with Tesseract or with Windows |
 | | `links` | which document links to which |
 | | `graph` | where the points of the graph lie and how they move |
@@ -88,6 +88,8 @@ functions:
 | :--- | :--- | :--- |
 | The web view | WebKitGTK | WebView2, a part of Windows |
 | `desktop/src/files` | GTK's clipboard and list of apps, the file manager over D-Bus | the clipboard, apps and dialogs of Explorer |
+| `desktop/src/icon_menu` | the app's entry in the menu of the system | the jump list of the taskbar |
+| `desktop/src/window/microphone` | WebKit asks the window for each page | WebView2 does |
 | `ocr` | Tesseract | Windows' text recognition |
 | `pictures`, for HEIC | the programs of libheif | Windows' decoders |
 | `shell` | the login shell | PowerShell |
@@ -138,10 +140,14 @@ Solo window with files from anywhere. Each has a session of its own, which says 
 The page draws everything, also the buttons that close the window. It sends words such as `drag` to
 the window (`ui/src/browser/frame.rs`, `desktop/src/window/frame.rs`), and hears in events how the
 window is shown. Printing goes the same way: the page prepares the sheets, and the window opens the
-system's dialog, because WebKit does not let a page print that is still listening to its server.
+system's dialog, because only the window can tell it which paper was chosen.
 
 The terminal is a shell of the server's crate `shell`. Its characters travel over a web socket,
 `crates/terminal` keeps the screen, and the interface draws it. Only the desktop app has it.
+
+**Nothing may keep an ordinary connection open.** The web view has six of them to the server, for all windows
+together. Once they are taken, no window loads anything any more. What lasts as long as a window, such as
+`/api/events`, goes over a web socket, which does not count.
 
 **The AppImage** brings its own web view along, which looks for its parts below the folder the app is in.
 `desktop/src/appimage` goes there at the start, and `packaging/appimage/bundle.sh` decides what is inside and what
@@ -204,6 +210,12 @@ The text on screen is always the text of the file. Formatting only adds to it, o
 What cannot be drawn on the page itself, such as an embedded note, is asked from the server once and
 kept.
 
+**Folded lines** stay in the text and on the page, only that nobody sees them (`live/src/folding.rs`). So searching,
+copying and saving know nothing about them. What a change or the cursor reaches unfolds.
+
+**Slides** (`ui/src/notes/slides.rs`) are the finished note, cut by the server (`markdown/src/slides.rs`) and laid over
+the window. All of them are there at once, so formulas and diagrams are drawn once.
+
 **Edit and Read Only** are two pages with lines of other heights. The server says which lines each block of the finished
 note comes from. `notes/position.rs` finds the line at the top with that, and `notes/hold.rs` keeps it there while
 formulas and pictures are still being drawn.
@@ -214,12 +226,32 @@ connects them to the keys. `crates/highlight` knows the languages, each describe
 `notes/envelope.rs` takes line ends off a file before it is edited and puts them back, and
 `library/src/encoding.rs` does the same for the encoding.
 
+## Recording
+
+There is one microphone, so there is one recording for the whole app. A window listens (`ui/js/record.js`), packs the
+sound as Opus and sends it every second. `server/src/recordings` puts it at the end of an Ogg file in the app's own
+folder right away, so a crash costs a second at most: the next start finishes what is still there. In the end the file
+goes to where the attachments of the note are, and the server writes a line into the note that shows it. A window in
+which somebody is writing in that note takes the line over, as it does with every change from outside. All windows show
+the same bar, because they hear of each step as an event. When the window that listens is gone, the recording ends.
+
+`server/src/routes/media.rs` gives sound and videos to the players in notes, in the parts they ask for.
+
+On Linux the web view needs plugins of GStreamer for all of that. Fedora's package recommends them, and
+`packaging/appimage/bundle.sh` has a list of those that the AppImage brings along.
+
 ## Other documents
 
 - **Books** are shown chapter by chapter in a frame. Scripts in a book never run: its pages carry a
   policy of their own. `js/book.js` marks passages, follows links and passes on keys and the pointer.
 - **Rich text** is a text with stretches of looks (`crates/rtf`). The interface edits both
   together, and writes the file from them.
+- **Forms** in a PDF have fields on top of the page (`ui/src/pdf/page/form.rs`). What is in them is a part of the page's
+  picture, and only shown by the field itself while something else is being entered. `pdf/src/forms` draws that into the
+  file, as every reader expects.
+- **Annotations of other programs** are never drawn anew without need. A text box that is only moved keeps its picture
+  (`pdf/src/annotations/carried.rs`). To edit one, its font, size and colour are read from that picture (`visible.rs`).
+- **PDFs with a password** keep it. The server has it in its memory while the document is open.
 - **PDFs in a note** are the ordinary viewer in a smaller frame (`ui/src/pdf/embedded`).
 - **Previews in the file manager** come from `ppp glance`, which `packaging/sushi` calls.
 
@@ -231,7 +263,9 @@ connects them to the keys. `crates/highlight` knows the languages, each describe
 - **All highlights of a workspace** are read file by file on the server, and the list
   (`ui/src/state/highlights`) grows while that goes on. What was read is kept until the file changes.
 - **The search in the workspace** answers in parts of a fifth of a second, so that the first results show up at once.
-  Files whose text is known come first, scans that still have to be read last.
+  Files whose text is known come first, scans that still have to be read last. On the whole computer
+  (`server/src/documents/search/computer.rs`) nothing is known before, so notes and texts come first there.
+- **Mentions that are no links yet** are searched by `links/src/unlinked.rs` in the texts that the graph has read anyway.
 
 ## Formulas
 
